@@ -1,4 +1,4 @@
-import {TABLE,SIZES,normalizeSize} from './physics.mjs?v=power-play-1';
+import {TABLE,SIZES,normalizeSize} from './physics.mjs?v=skill-storm-1';
 
 export const COURT = TABLE;
 const {width: W, height: H, goalWidth, puckRadius, postRadius} = TABLE;
@@ -8,6 +8,14 @@ const ice = {solid:'#89edff', pale:'#eafcff', rgb:'108,220,255', dark:'#124e70',
 const fire = {solid:'#ff847b', pale:'#fff2e6', rgb:'255,105,97', dark:'#6e2936', base:'#b84e59'};
 const rushGold = {solid:'#ffc96b', pale:'#fff4d8', rgb:'255,198,93'};
 const skillViolet = {solid:'#e6b5ff', pale:'#f9eaff', rgb:'220,155,255'};
+const skillJade = {solid:'#63f8bd', pale:'#dcfff1', rgb:'87,242,186'};
+const skillAmber = {solid:'#ff834c', pale:'#fff0cf', rgb:'255,119,57'};
+const splitColors = [
+  skillJade,
+  {solid:'#68f4f2', pale:'#dafefd', rgb:'80,235,247'},
+  {solid:'#bedf76', pale:'#f2ffcb', rgb:'194,221,96'},
+];
+const tierColor = tier => tier === 3 ? skillAmber : tier === 2 ? skillJade : skillViolet;
 const tau = Math.PI * 2;
 const clamp = (x,min,max) => Math.max(min,Math.min(max,x));
 const rgba = (color,alpha) => 'rgba('+color.rgb+','+clamp(alpha,0,1)+')';
@@ -31,6 +39,13 @@ function disk(context,x,y,r,fill){
   context.beginPath();
   context.arc(x,y,r,0,tau);
   context.fill();
+}
+function ring(context,x,y,r,color,width=1,start=0,end=tau){
+  context.beginPath();
+  context.arc(x,y,r,start,end);
+  context.strokeStyle=color;
+  context.lineWidth=width;
+  context.stroke();
 }
 function ellipse(context,x,y,w,h,fill){
   context.fillStyle=fill;
@@ -207,7 +222,7 @@ function buildSurface(viewSide,quality){
   return canvas;
 }
 
-function paintMallet(context,mallet,color,quality,armed,breathe){
+function paintMallet(context,mallet,color,quality,tier,breathe){
   const {x,y}=mallet;
   const r=Number.isFinite(mallet.radius)&&mallet.radius>6 ? mallet.radius : SIZES[normalizeSize(mallet.size)].radius;
   if(quality!=='low'){
@@ -215,16 +230,18 @@ function paintMallet(context,mallet,color,quality,armed,breathe){
     context.fillStyle=radial(context,x,y+2,glow,[[0,rgba(color,.26)],[.7,rgba(color,.14)],[1,rgba(color,0)]]);
     context.fillRect(x-glow,y+2-glow,glow*2,glow*2);
   }
-  if(armed){
-    const glow=r+12;
+  if(tier){
+    const accent=tierColor(tier),glow=r+16;
     if(quality!=='low'){
-      context.fillStyle=radial(context,x,y,glow,[[0,rgba(skillViolet,0)],[.56,rgba(skillViolet,0)],[.8,rgba(skillViolet,.32*breathe)],[1,rgba(skillViolet,0)]]);
+      context.fillStyle=radial(context,x,y,glow,[[0,rgba(accent,0)],[.56,rgba(accent,0)],[.8,rgba(accent,.37*breathe)],[1,rgba(accent,0)]]);
       context.fillRect(x-glow,y-glow,glow*2,glow*2);
     }
-    context.strokeStyle=rgba(skillViolet,breathe);
-    context.lineWidth=2;
-    context.beginPath();context.arc(x,y,r+5,-Math.PI*.88,-Math.PI*.12);context.stroke();
-    context.beginPath();context.arc(x,y,r+5,Math.PI*.12,Math.PI*.88);context.stroke();
+    const segments=tier+1;
+    for(let i=0;i<segments;i++){
+      const start=(-.25+i/segments)*tau;
+      ring(context,x,y,r+5,rgba(accent,breathe),1.7+tier*.36,start+.17,start+tau/segments-.17);
+    }
+    if(tier===3)ring(context,x,y,r+10,rgba(accent,.4),1);
   }
   ellipse(context,x+2.6,y+6,r+3,r,'rgba(3,8,15,.72)');
   ellipse(context,x,y+2,r,r-1,'#0a1420');
@@ -305,6 +322,98 @@ function paintRush(context,elapsed,reduced){
   context.beginPath();context.ellipse(W/2,H/2,83+181*(1-emergence),87+308*(1-emergence),0,0,tau);context.stroke();
 }
 
+function paintGuide(context,puck,tick,color){
+  const g=puck.guide;
+  if(!g||g.endTick<=tick)return;
+  const progress=clamp((tick-g.startTick)/Math.max(1,g.endTick-g.startTick),0,1);
+  const a=1-progress;
+  const controlX=g.controlX*a+g.targetX*progress,controlY=g.controlY*a+g.targetY*progress;
+  context.save();
+  context.beginPath();context.rect(0,0,W,H);context.clip();
+  context.beginPath();context.moveTo(puck.x,puck.y);context.quadraticCurveTo(controlX,controlY,g.targetX,g.targetY);
+  context.strokeStyle=rgba(color,.62);context.lineWidth=2;
+  context.setLineDash([5,8]);context.stroke();
+  context.restore();
+}
+
+function paintDirection(context,puck,vx,vy,color,held){
+  const speed=Math.hypot(vx,vy);
+  if(!(speed>40))return;
+  const dx=vx/speed,dy=vy/speed;
+  const reach=held?74:45;
+  const start=puckRadius+6;
+  const endX=puck.x+dx*reach,endY=puck.y+dy*reach;
+  context.save();
+  context.beginPath();context.rect(0,0,W,H);context.clip();
+  context.setLineDash(held?[6,5]:[]);
+  line(context,puck.x+dx*start,puck.y+dy*start,endX,endY,rgba(color,held?.76:.46),held?2.3:1.35);
+  context.setLineDash([]);
+  line(context,endX,endY,endX-13*dx+6*dy,endY-13*dy-6*dx,rgba(color,.85),1.7);
+  line(context,endX,endY,endX-13*dx-6*dy,endY-13*dy+6*dx,rgba(color,.85),1.7);
+  context.restore();
+}
+
+function paintSkillTell(context,puck,tick,color,reduced,quality){
+  const held=puck.holdUntil>tick;
+  if(puck.guide?.endTick>tick)paintGuide(context,puck,tick,color);
+  else if(held)paintDirection(context,puck,puck.holdVx,puck.holdVy,color,true);
+  else if(puck.skillTier>=2)paintDirection(context,puck,puck.vx,puck.vy,color,false);
+  if(!held)return;
+  const left=puck.holdUntil-tick;
+  const countdown=clamp(left/(puck.skillTier===1?50:80),.025,1);
+  const strength=reduced?.75:.7+.11*Math.sin(left/3.5);
+  const track=puckRadius+11;
+  ring(context,puck.x,puck.y,track,rgba(color,.25),2);
+  ring(context,puck.x,puck.y,track,rgba(color,strength),2.5,-tau/4,-tau/4+tau*countdown);
+  if(quality!=='low'&&!reduced)ring(context,puck.x,puck.y,track+5+3*countdown,rgba(color,.28*strength),1);
+  for(const angle of [Math.PI*.25,Math.PI*.75,Math.PI*1.25,Math.PI*1.75]){
+    const dx=Math.cos(angle),dy=Math.sin(angle);
+    line(context,puck.x+dx*(track+5),puck.y+dy*(track+5),puck.x+dx*(track+10),puck.y+dy*(track+10),rgba(color,.67),1.6);
+  }
+}
+
+function paintStorm(context,event,progress,reduced,quality){
+  const fade=1-progress,color=skillAmber;
+  roundRect(context,-14,-14,W+28,H+28,15);
+  context.strokeStyle=rgba(color,(reduced?.40:.9)*fade);
+  context.lineWidth=reduced?2:3.2;context.stroke();
+  if(reduced)return;
+  if(quality!=='low'){
+    const glow=78+106*progress;
+    context.fillStyle=radial(context,event.x,event.y,glow,[[0,rgba(color,.3*fade)],[.62,rgba(color,.08*fade)],[1,rgba(color,0)]]);
+    context.fillRect(event.x-glow,event.y-glow,2*glow,2*glow);
+  }
+  const reach=38+81*progress;
+  for(const [dx,dy] of [[1,1],[1,-1],[-1,1],[-1,-1]]){
+    line(context,event.x+dx*11,event.y+dy*14,event.x+dx*reach,event.y+dy*reach*1.16,rgba(color,.36*fade),7*fade+2);
+    line(context,event.x+dx*15,event.y+dy*18,event.x+dx*reach,event.y+dy*reach*1.16,rgba(color,.93*fade),1.3);
+  }
+}
+
+function paintSplit(context,event,pucks,progress,reduced){
+  if(!Array.isArray(event.puckIds))return;
+  const palette=event.tier===3?skillAmber:skillJade;
+  const fade=1-progress;
+  context.save();
+  context.beginPath();context.rect(0,0,W,H);context.clip();
+  context.setLineDash([6,7]);
+  for(const puck of pucks){
+    if(!event.puckIds.includes(puck.id))continue;
+    line(context,event.x,event.y,puck.x,puck.y,rgba(palette,fade*(reduced?.4:.61)),2);
+    if(!reduced)ring(context,puck.x,puck.y,puckRadius+6+progress*11,rgba(palette,fade*.7),1.5);
+  }
+  context.restore();
+}
+
+function paintCounter(context,event,progress,reduced){
+  const reach=16+(reduced?0:32*progress),fade=1-progress;
+  ring(context,event.x,event.y,reach,rgba(skillJade,.8*fade),2,-tau*.42,tau*.32);
+  ring(context,event.x,event.y,reach*.68,rgba(skillJade,.53*fade),1.5,tau*.17,tau*.77);
+  const side=event.side===0?-1:1;
+  line(context,event.x-10,event.y-5*side,event.x,event.y+6*side,rgba(skillJade,.9*fade),2);
+  line(context,event.x,event.y+6*side,event.x+10,event.y-5*side,rgba(skillJade,.9*fade),2);
+}
+
 function pulseEffects(context,effects,viewSide,reduced,quality,now,state){
   const goalLights=[0,0];
   if(state.phase==='rush'){
@@ -315,25 +424,38 @@ function pulseEffects(context,effects,viewSide,reduced,quality,now,state){
     const t=Math.max(0,(now-event.time)/1000);
     const energy=clamp(event.speed/1370,.18,1);
     if(event.type==='hit'||event.type==='skill'){
-      const powered=event.type==='skill',bright=powered?skillViolet:event.side===undefined?ice:teamColor(event.side,viewSide);
-      const life=powered?.39:.18+energy*.16;
+      const powered=event.type==='skill',tier=event.tier??1;
+      const bright=powered?tierColor(tier):event.side===undefined?ice:teamColor(event.side,viewSide);
+      const life=powered?.34+tier*.07:.18+energy*.16;
       if(t>life)continue;
       const progress=t/life;
-      context.strokeStyle=rgba(bright,(1-progress)*(.44+.34*energy)*(reduced?.63:1));
-      context.lineWidth=powered?3:1+energy*2;
-      const radius=5+progress*(powered?55:16+22*energy);
-      context.beginPath();context.arc(event.x,event.y,radius,0,tau);context.stroke();
+      const radius=5+(reduced?.45:1)*progress*(powered?32+tier*23:16+22*energy);
+      const alpha=(1-progress)*(.44+.34*energy)*(reduced?.63:1);
+      ring(context,event.x,event.y,radius,rgba(bright,alpha),powered?2+tier*.5:1+energy*2);
       if(powered&&!reduced&&quality!=='low'){
-        context.lineWidth=1.2;
-        context.beginPath();context.arc(event.x,event.y,radius*.63,0,tau);context.stroke();
+        ring(context,event.x,event.y,radius*.63,rgba(bright,alpha*.65),1.2);
       }
       if(energy>.52 && !reduced && quality!=='low'){
-        for(let n=0;n<9;n++){
-          const angle=n*tau/9+event.id*.52,r=(6+n*.6)+(27+n*4)*progress;
+        const particles=powered?7+tier*4:9;
+        for(let n=0;n<particles;n++){
+          const angle=n*tau/particles+event.id*.52,r=(6+n*.6)+(27+n*4)*progress;
           disk(context,event.x+r*Math.cos(angle),event.y+r*Math.sin(angle),1.2+(n%3)*.46,rgba(bright,.8*(1-progress)));
         }
       }
     }
+    if(event.type==='arm'&&t<.28){
+      ring(context,event.x,event.y,26+(reduced?0:t*120),rgba(tierColor(event.tier),(.28-t)*(reduced?1:2.2)),1.6);
+    }
+    if(event.type==='split'){
+      if(t<.42)paintSplit(context,event,state.pucks??[],t/.42,reduced);
+      if(event.tier===3&&t<.78)paintStorm(context,event,t/.78,reduced,quality);
+    }
+    if(event.type==='release'&&t<.33){
+      const progress=t/.33,accent=tierColor(event.tier);
+      ring(context,event.x,event.y,16+progress*(reduced?10:35),rgba(accent,.86*(1-progress)),2.2);
+      if(event.tier===3&&!reduced)ring(context,event.x,event.y,20+progress*47,rgba(accent,.37*(1-progress)),1.4);
+    }
+    if(event.type==='counter'&&t<.46)paintCounter(context,event,t/.46,reduced);
     if(event.type==='wall'||event.type==='post'){
       if(t>.46)continue;
       const sideWall=event.x<22||event.x>W-22;
@@ -490,7 +612,7 @@ export function createRinkRenderer(canvas){
       if(Number.isFinite(event.id)&&event.id<=serial)return;
       if(Number.isFinite(event.id))serial=event.id;
       if(event.type==='serve'||event.type==='rush')trails.clear();
-      if(!['hit','wall','post','goal','skill','rush'].includes(event.type))return;
+      if(!['hit','wall','post','goal','skill','rush','arm','split','release','counter'].includes(event.type))return;
       events.push({...event, time:performance.now(),speed:Number.isFinite(event.speed)?event.speed:0});
       if(events.length>20)events.shift();
     },
@@ -518,7 +640,11 @@ export function createRinkRenderer(canvas){
       g.translate(TX,TY);
       while(events.length&&now-events[0].time>1130)events.shift();
       const rush=state.phase==='rush',inMotion=state.phase==='play'||rush;
-      const accentFor=puck=>puck.specialUntil>state.tick?skillViolet:rush?rushGold:null;
+      const isSpecial = puck => puck.specialUntil > state.tick || puck.holdUntil > state.tick || puck.guide?.endTick > state.tick;
+      const accentFor = puck => {
+        if(!isSpecial(puck))return rush?rushGold:null;
+        return puck.skillTier===2 ? splitColors[(puck.id??0)%splitColors.length] : tierColor(puck.skillTier);
+      };
       if(!inMotion)trails.clear();
       else{
         const active=new Set();
@@ -534,10 +660,14 @@ export function createRinkRenderer(canvas){
         for(const id of trails.keys())if(!active.has(id))trails.delete(id);
       }
       pulseEffects(g,events,viewSide,reducedMotion,grade,now,state);
+      for(const puck of pucks){
+        if(isSpecial(puck))paintSkillTell(g,puck,state.tick,accentFor(puck),reducedMotion,grade);
+      }
       const breathe=reducedMotion?.8:.74+.22*Math.sin(now/180);
       for(let i=0;i<mallets.length;i++){
-        const armed=state.skill?.[i]?.armedUntil>state.tick;
-        paintMallet(g,mallets[i],teamColor(i,viewSide),grade,armed,breathe);
+        const gauge=state.skill?.[i];
+        const tier=gauge?.armedUntil>state.tick ? gauge.tier||1 : 0;
+        paintMallet(g,mallets[i],teamColor(i,viewSide),grade,tier,breathe);
       }
       for(const puck of pucks)paintPuck(g,puck,grade,accentFor(puck));
       if(background.vignette)context.clearRect(0,0,width,height);

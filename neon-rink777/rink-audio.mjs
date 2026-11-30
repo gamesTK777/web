@@ -131,6 +131,12 @@ export function createRinkAudio(){
     tone(time+.003,970,890,.115,.19,'sine');
     if(impact>.55||boosted)tone(time,238,94,.1,boosted?.34:.22,'triangle');
   }
+  function flourish(time,notes,gap,duration,peak,type='triangle') {
+    for(const [index,note] of notes.entries()){
+      const pitch=frequency(note);
+      tone(time+index*gap,pitch,pitch,duration,peak,type);
+    }
+  }
   function event(e){
     if(muted||document.hidden||audio?.state!=='running'||voices.size>30)return;
     const t=audio.currentTime+.007,impact=limit((e.speed||0)/1050,.12,1);
@@ -140,17 +146,28 @@ export function createRinkAudio(){
         break;
       case 'skill':
         crack(t,1,true);
-        tone(t+.016,241,664,.22,.2,'sawtooth');
+        if(e.tier===3) {
+          tone(t,164,38,.35,.39);
+          flourish(t+.018,[45,57,64,70,81],.046,.22,.16,'sawtooth');
+        } else if(e.tier===2) {
+          flourish(t+.019,[69,81,74],.035,.142,.21,'square');
+        } else {
+          tone(t+.012,723,242,.167,.21);
+        }
         break;
       case 'arm':
-        tone(t,387,530,.12,.18,'triangle');
-        tone(t+.069,553,890,.116,.13,'triangle');
+        flourish(t,e.tier===3?[45,57,64,76]:e.tier===2?[57,64,76]:[60,72],.054,.115,.18);
+        break;
+      case 'release':
+        tone(t,257,1328,.19,e.tier===3?.26:.24,'triangle');
+        hiss(t+.017,2300,1.1,.097,.18,.005);
+        break;
+      case 'counter':
+        crack(t,.62,false);
+        flourish(t+.025,[67,74,79],.035,.144,.21);
         break;
       case 'rush':
-        for(const [index,note] of [50,57,62,69,74].entries()){
-          const pitch=frequency(note);
-          tone(t+index*.047,pitch,pitch,.23,.23,'sawtooth');
-        }
+        flourish(t,[50,57,62,69,74],.047,.23,.23,'sawtooth');
         break;
       case 'wall':
         tone(t,1050,580,.071,.11+.14*impact,'triangle');

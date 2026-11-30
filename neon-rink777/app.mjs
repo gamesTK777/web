@@ -1,7 +1,7 @@
-import {TABLE, DT, createMatch, stepMatch, createCPU, cpuTarget, clampMallet, activateSkill, cpuWantsSkill, normalizeRule, normalizeSize} from './physics.mjs?v=power-play-1';
-import {createRinkRenderer} from './rink-art.mjs?v=power-play-1';
-import {createRinkAudio} from './rink-audio.mjs?v=power-play-1';
-import {createOnlineClient, defaultOnlineUrl, normalizeOnlineUrl} from './online.mjs?v=power-play-1';
+import {TABLE, DT, createMatch, stepMatch, createCPU, cpuTarget, clampMallet, activateSkill, cpuWantsSkill, normalizeRule, normalizeSize, SKILL_TIERS, availableSkillTier} from './physics.mjs?v=skill-storm-1';
+import {createRinkRenderer} from './rink-art.mjs?v=skill-storm-1';
+import {createRinkAudio} from './rink-audio.mjs?v=skill-storm-1';
+import {createOnlineClient, defaultOnlineUrl, normalizeOnlineUrl} from './online.mjs?v=skill-storm-1';
 import {DEFAULT_ONLINE_URL} from './config.mjs';
 
 const $ = id => document.getElementById(id);
@@ -17,9 +17,14 @@ const allowedQuality = ['auto','high','low'];
 const difficultyNames = {easy:'やさしい',normal:'ふつう',hard:'つよい'};
 const ruleOptions = {
   classic:{name:'クラシック', description:'シンプルな7点先取。'},
-  skill:{name:'必殺技バトル', description:'ラリーと失点でゲージをためて、次の一打を強化。'},
+  skill:{name:'必殺技バトル', description:'ゲージを最大300％までためて、軌道が変わる必殺技で攻めます。'},
   rush:{name:'パックラッシュ', description:'先に4点に届くとパックが6個に。必殺技と連続得点で逆転を狙えます。'}
 };
+const skillHints = [
+  '一瞬止まったパックが、弧を描いてゴールに向かう。',
+  'パックが3方向に分裂。どれも得点できる。',
+  '5個のパックで連続攻撃。時間差で両サイドから襲いかかる。',
+];
 const sizeOptions = {small:'小・機動力',medium:'中・バランス',large:'大・守備範囲'};
 const settings = {quality:'auto',muted:false,music:.62,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches};
 let trialRule='classic',trialSizes=['medium','medium'],onlineSize='medium';
@@ -38,6 +43,7 @@ let chosenMatch={rule:'classic',sizes:['medium','medium']};
 let screen = 'home', dialogType = '', latest, endpoint, networkMessage = '', terminalRoom = false;
 let last = 0, accumulator = 0, lastEvent = 0, pendingFinish = null, cameraStart = 0, demoClock = 0;
 let lastPhase = '';
+let skillNotice=null;
 const keys = new Set(), pointers = new Map();
 let targets = [null,null], mousePoint = null;
 const keySets = [['KeyA','KeyD','KeyW','KeyS'],['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']];
@@ -124,7 +130,7 @@ function beginOffline(newMode,newInput='dual',options=chosenMatch) {
   chosenMatch=options;
   match=createMatch(options); latest=match;
   cpu=mode==='solo' ? createCPU(difficulty,1) : null;
-  lastEvent=0;pendingFinish=null;accumulator=0;
+  lastEvent=0;pendingFinish=null;accumulator=0;skillNotice=null;
   resetInput();view.resetEffects();closePanel();showMatch();updateLayout(true);
   updateScore(match);canvas.focus({preventScroll:true});
 }
@@ -142,11 +148,21 @@ function selectField(id,labelText,values,selected,onChange) {
 }
 function ruleChooser(sheet) {
   const description=node('p',ruleOptions[trialRule].description,'rule-note');
+  const guide=node('details',null,'skill-guide');guide.hidden=trialRule==='classic';
+  guide.append(node('summary','3つの必殺技とカウンター'));
+  const moves=node('dl');
+  for (const [i,text] of skillHints.entries()) {
+    const tier=i+1,model=SKILL_TIERS[tier];
+    const label=node('dt',model.cost+'％　'+model.name);label.dataset.tier=String(tier);
+    moves.append(label,node('dd',text));
+  }
+  guide.append(moves,node('p','発動時のゲージに応じて技が決まり、5秒以内の次の強打に乗ります。相手の技を打ち返すと、カウンターでゲージを獲得します。'));
   const choices=Object.fromEntries(Object.entries(ruleOptions).map(([key,rule])=>[key,rule.name]));
   sheet.append(selectField('matchRule','試合ルール',choices,trialRule,value=>{
     trialRule=normalizeRule(value);
     description.textContent=ruleOptions[trialRule].description;
-  }),description);
+    guide.hidden=trialRule==='classic';
+  }),description,guide);
 }
 function matchSetup(sheet,local) {
   ruleChooser(sheet);
@@ -370,7 +386,7 @@ function receiveRoom(next) {
   if (['match','finished'].includes(next.phase)) {
     mode='online';
     if (!previous || previous.match!==next.match) {
-      lastEvent=0;pendingFinish=null;latest=null;view.resetEffects();
+      lastEvent=0;pendingFinish=null;latest=null;skillNotice=null;view.resetEffects();
     }
     showMatch();
     if (dialogType==='connection'||dialogType==='room'||(dialogType==='result' && next.phase==='match')) closePanel();
@@ -484,16 +500,27 @@ function updateScore(state) {
       const charge=Math.floor(skill.charge),armed=skill.armedUntil>state.tick;
       const control=mode==='local'||i===side;
       const trigger=container.firstElementChild,meter=container.lastElementChild;
-      const ready=charge>=100&&!armed;
-      container.dataset.armed=String(armed);
-      container.dataset.ready=String(ready);
+      const tier=armed?(skill.tier||1):availableSkillTier(charge);
+      const ready=tier>0&&!armed;
+      container.dataset.armed=String(armed);container.dataset.ready=String(ready);container.dataset.tier=String(tier);
       trigger.disabled=!control||!ready||!canControl();
-      setText(trigger.firstElementChild,armed?'次の一打を強化':ready&&control?'必殺技 発動': '必殺技 '+charge+'%');
-      if(meter.value!==charge)meter.value=charge;
+      setText(trigger.firstElementChild,tier?SKILL_TIERS[tier].name:'必殺技');
+      const remaining=armed?Math.max(1,Math.ceil((skill.armedUntil-state.tick)*DT)):null;
+      setText(trigger.lastElementChild,armed?'構え · '+remaining+'秒':charge+'％'+(ready&&control?' · 発動':''));
+      if(meter.value!==charge) {
+        meter.value=charge;
+        meter.style.setProperty('--fill',charge/3+'%');
+        meter.setAttribute('aria-valuetext',charge+'％。最大300％');
+      }
     }
   }
   setText($('matchLabel'),mode==='local'?'この端末で2人':mode==='solo'?'CPU対戦 · '+difficultyNames[difficulty]:'オンライン対戦');
   setText($('ruleLabel'),ruleOptions[modeRule].name+' · 7点先取');
+  const notice=$('skillMessage');
+  notice.hidden=modeRule==='classic';
+  const active=skillNotice&&performance.now()<skillNotice.until;
+  setText(notice,active?skillNotice.text:'');
+  notice.dataset.tier=active?skillNotice.tier:'0';
   $('roomPill').hidden=mode!=='online';setText($('roomPill'),room?.code || '');
   const hint=mode==='local'?{dual:'1P WASD　/　2P 矢印キー',mouse:'1P マウス　/　2P 矢印キー',touch:'両端から各自のマレットをドラッグ'}[inputStyle]
     :touchScreen.matches?'自陣をドラッグ':'マウス または WASD／矢印キー';
@@ -533,6 +560,12 @@ let lastDemoEvent=0;
 function matchEvent(event) {
   view.event(event);
   audio.event(event);
+  if(event.type==='skill'||event.type==='counter') {
+    const owner=mode==='local'?(event.side+1)+'P':event.side===arenaSide()?'あなた':'相手';
+    const tier=event.tier||1;
+    const label=event.type==='counter'?'カウンター'+(event.gain>0?' ＋'+event.gain+'％':''):SKILL_TIERS[tier]?.name;
+    if(label)skillNotice={text:owner+' · '+label,tier,until:performance.now()+1700};
+  }
 }
 function frame(now) {
   const dt=last?Math.min(.054,(now-last)/1000):0;last=now;

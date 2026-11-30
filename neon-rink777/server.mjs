@@ -274,13 +274,13 @@ export function createRinkServer({
     debt -= steps*stepMilliseconds;
     for(const room of rooms.values()) {
       if(roomPhase(room) !== 'match') continue;
-      const previousTick = room.state.tick, oldEvent = room.state.eventId, previousPhase = room.state.phase;
+      const previousTick = room.state.tick, previousPhase = room.state.phase;
       for(let index=0;index<steps && room.state.phase!=='finished';index++) {
         const phase = room.state.phase;
         stepMatch(room.state,room.targets);
         if(phase!==room.state.phase && (room.state.phase==='serve' || room.state.phase==='rush')) resetTargets(room);
       }
-      if(Math.floor(room.state.tick/4) !== Math.floor(previousTick/4) || oldEvent!==room.state.eventId || previousPhase!==room.state.phase) frame(room);
+      if(Math.floor(room.state.tick/4) !== Math.floor(previousTick/4) || room.sentEventId!==room.state.eventId || previousPhase!==room.state.phase) frame(room);
       if(room.state.phase==='finished') {
         room.activeAt = Date.now();
         broadcastRoom(room);

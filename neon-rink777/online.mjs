@@ -1,4 +1,4 @@
-import {advanceMallet, clampMallet, normalizeRule, normalizeSize, DT} from './physics.mjs?v=power-play-1';
+import {advanceMallet, clampMallet, normalizeRule, normalizeSize, DT} from './physics.mjs?v=skill-storm-1';
 
 const INTERPOLATION_MS = 84;
 const INPUT_INTERVAL = 1000/60;
@@ -44,7 +44,13 @@ function interpolatePucks(snapshot,before,after,weight) {
   const pucks = snapshot.pucks.map(puck=>{
     const from=before.pucks?.find(candidate=>candidate.id===puck.id);
     const to=after.pucks?.find(candidate=>candidate.id===puck.id);
-    return from && to ? {...puck,...blend(from,to,weight)} : puck;
+    if(!from || !to) return puck;
+    // A stop or release is an instantaneous server decision. Delaying it by
+    // the interpolation window would show a moving puck that is already held.
+    const holdUntil=puck.holdUntil || 0;
+    if(holdUntil>snapshot.tick || holdUntil!==(from.holdUntil || 0) || holdUntil!==(to.holdUntil || 0) ||
+        holdUntil>before.tick || holdUntil>after.tick) return puck;
+    return {...puck,...blend(from,to,weight)};
   });
   return {pucks,puck:pucks.find(puck=>puck.id===snapshot.puck?.id) ?? pucks[0] ?? snapshot.puck};
 }

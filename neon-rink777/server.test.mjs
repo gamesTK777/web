@@ -5,7 +5,7 @@ import {setTimeout as pause} from 'node:timers/promises';
 import {WebSocket as Ws} from 'ws';
 import {createRinkServer} from './server.mjs';
 import {createOnlineClient, normalizeOnlineUrl} from './online.mjs';
-import {SIZES, createMatch} from './physics.mjs';
+import {SIZES, createMatch, availableSkillTier} from './physics.mjs';
 
 const timeout = 5500;
 async function until(predicate,message,limit = timeout) {
@@ -37,6 +37,7 @@ async function network(t,options){
       if(m.type==='frame') {
         wire.state = m.snapshot;wire.match = m.match;
         wire.events.push(...m.snapshot.events.map(e=>({...e,match:m.match})));
+        if(m.snapshot.events.some(event=>event.type==='split')) wire.splitState=m.snapshot;
       }
     });
     await once(ws,'open');
@@ -72,6 +73,13 @@ async function concedeFromTop(wire) {
   await position(wire,1,420,396);
   await position(wire,1,260,396);
   wire.move(260,230);
+}
+async function startWithBank(net,rule){
+  const [a,b]=await start(net,{host:{rule}});
+  await Promise.all([position(a,0,290,740),position(b,1,460,112)]);
+  a.move(290,468);
+  await until(()=>a.state.score[0]===1,'opening bank');
+  return [a,b];
 }
 
 test('same-origin transport confirms bank, authoritative score, configured sizes and rematch', {timeout:30_000}, async t=>{
@@ -159,15 +167,13 @@ test('chosen rule and mallet sizes are authoritative and skill needs a full mete
   assert.equal(a.state.mallets[1].y,440-SIZES.large.radius);
 });
 
-test('both peers get one charged hit and the same six-puck rush', {timeout:18_000}, async t=>{
+test('both peers get one tier-1 shot after real hits and conceded goals', {timeout:12_000}, async t=>{
   const net=await network(t);
-  const [a,b]=await start(net,{host:{rule:'rush'}});
-  await Promise.all([position(a,0,290,740),position(b,1,460,112)]);
-  a.move(290,468);
-  await until(()=>a.state.score[0]===1,'opening bank');
+  const [a,b]=await startWithBank(net,'skill');
   await concedeFromTop(b);
   await until(()=>b.state.score[0]===2&&b.state.phase==='serve','second point and serve');
-  assert.equal(b.state.skill[1].charge,100);
+  assert.equal(availableSkillTier(b.state.skill[1].charge),1);
+  const charge=b.state.skill[1].charge;
   b.send('skill',{match:0});
   b.send('ping');
   await until(()=>b.messages.some(m=>m.type==='pong'),'stale action processed');
@@ -175,23 +181,58 @@ test('both peers get one charged hit and the same six-puck rush', {timeout:18_00
   b.send('skill',{match:1});
   b.send('skill',{match:1});
   await until(()=>a.events.some(e=>e.type==='arm')&&b.events.some(e=>e.type==='arm'),'charged power is armed on both peers');
-  assert.equal(a.state.skill[1].charge,0);
+  assert.equal(a.state.skill[1].charge,charge-100);
   await concedeFromTop(b);
-  await until(()=>a.state.score[0]===3&&b.state.score[0]===3,'charged point');
-  assert.equal(a.events.filter(e=>e.type==='arm').length,1);
   const shots=wire=>wire.events.filter(e=>e.type==='skill');
-  assert.equal(shots(a).length,1);
+  await until(()=>shots(a).length===1&&shots(b).length===1,'charged shot on both peers');
+  assert.equal(a.events.filter(e=>e.type==='arm').length,1);
   assert.deepEqual(shots(a),shots(b));
   assert.equal(shots(a)[0].side,1);
-  await concedeFromTop(b);
+  assert.equal(shots(a)[0].tier,1);
+});
+
+test('both peers see the same six-puck rush', {timeout:18_000}, async t=>{
+  const net=await network(t);
+  const [a,b]=await startWithBank(net,'rush');
+  for(let score=2;score<=4;score++){
+    await concedeFromTop(b);
+    await until(()=>a.state.score[0]===score&&b.state.score[0]===score,'shared score '+score);
+  }
   await until(()=>a.state.phase==='rush'&&b.state.phase==='rush','shared six puck rush');
-  assert.deepEqual(a.state.pucks.map(p=>p.id),[0,1,2,3,4,5]);
+  assert.equal(new Set(a.state.pucks.map(p=>p.id)).size,6);
   assert.deepEqual(a.state.pucks.map(p=>p.id),b.state.pucks.map(p=>p.id));
   assert.deepEqual(a.state.score,[4,0]);
   assert.deepEqual(b.state.score,[4,0]);
 });
 
-test('interpolation follows puck IDs and never restores a lost puck or expired effect', async t=>{
+test('real online hits and conceded goals earn tier 2 and split the same pucks for both peers', {timeout:23_000}, async t=>{
+  const net=await network(t);
+  const [a,b]=await startWithBank(net,'skill');
+  for(let score=2;score<=3;score++) {
+    await concedeFromTop(b);
+    await until(()=>b.state.score[0]===score&&b.state.phase==='serve','earn charge and resume serve');
+  }
+  assert.equal(availableSkillTier(b.state.skill[1].charge),2);
+  assert.equal(a.state.skill[1].charge,b.state.skill[1].charge);
+  b.send('skill',{match:1,side:0,tier:3});
+  b.send('skill',{match:1});
+  await until(()=>a.state.skill[1].tier===2&&b.state.skill[1].tier===2,'server chooses earned tier');
+  assert.equal(a.state.skill[0].tier,0);
+  await concedeFromTop(b);
+  const split=wire=>wire.events.find(e=>e.type==='split');
+  await until(()=>split(a)&&split(b),'both peers see split');
+  assert.deepEqual(split(a),split(b));
+  assert.equal(split(a).side,1);
+  assert.equal(split(a).tier,2);
+  const ids=wire=>wire.splitState.pucks.map(puck=>puck.id);
+  assert.equal(ids(a).length,3);
+  assert.equal(new Set(ids(a)).size,ids(a).length);
+  assert.deepEqual(ids(a),ids(b));
+  assert.equal(a.events.filter(e=>e.type==='arm').length,1);
+  assert.equal(b.events.filter(e=>e.type==='arm').length,1);
+});
+
+test('interpolation respects held puck positions, topology and one-time events', async t=>{
   const native=globalThis.WebSocket;
   let socket;
   class SimulatedSocket extends EventTarget {
@@ -203,7 +244,8 @@ test('interpolation follows puck IDs and never restores a lost puck or expired e
     close(){this.readyState=3;}
   }
   globalThis.WebSocket=SimulatedSocket;
-  const client=createOnlineClient({url:'ws://localhost:8787/rink'});
+  const events=[];
+  const client=createOnlineClient({url:'ws://localhost:8787/rink',onEvent:event=>events.push(event)});
   t.after(()=>{
     client.destroy();
     globalThis.WebSocket=native;
@@ -228,14 +270,22 @@ test('interpolation follows puck IDs and never restores a lost puck or expired e
   client.move(0,0);
   assert.deepEqual(socket.sent.at(-1),{type:'input',match:1,x:SIZES.small.radius,y:440+SIZES.small.radius});
   state.tick=124;
-  state.pucks=[{...state.pucks[1],specialUntil:0,x:310}];
+  state.pucks=[{...state.pucks[1],specialUntil:0,holdUntil:160,x:310}];
+  state.events=[{id:1,type:'split',tier:2,puckId:1}];
   receive({type:'frame',match:1,snapshot:state});
   const sample=client.sample();
   assert.deepEqual(sample.pucks.map(puck=>puck.id),[1]);
-  assert.ok(sample.pucks[0].x>=300&&sample.pucks[0].x<=310);
+  assert.equal(sample.pucks[0].x,310);
   assert.equal(sample.pucks[0].specialUntil,0);
   assert.equal(sample.mallets[0].size,'small');
   assert.equal(sample.mallets[1].size,'large');
+  state.tick=162;
+  state.pucks=[{...state.pucks[0],holdUntil:0,x:318},{...state.puck,id:4,x:410}];
+  receive({type:'frame',match:1,snapshot:state});
+  const released=client.sample();
+  assert.deepEqual(released.pucks.map(puck=>puck.id),[1,4]);
+  assert.equal(released.pucks[0].x,318);
+  assert.equal(events.filter(event=>event.type==='split').length,1);
   client.activateSkill();
   assert.deepEqual(socket.sent.at(-1),{type:'skill',match:1});
 });

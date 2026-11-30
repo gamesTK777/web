@@ -17,6 +17,12 @@ export const SIZES = Object.freeze({
   medium: Object.freeze({radius: TABLE.malletRadius, speed: TABLE.maxMalletSpeed}),
   large: Object.freeze({radius: 35, speed: 935}),
 });
+export const SKILL_TIERS = Object.freeze({
+  1: Object.freeze({name: 'ストップカーブ', cost: 100}),
+  2: Object.freeze({name: 'スプリットショット', cost: 200}),
+  3: Object.freeze({name: 'クロスストーム', cost: 300}),
+});
+export const availableSkillTier = charge => Number.isFinite(charge) ? Math.max(0, Math.min(3, Math.floor(charge / 100))) : 0;
 export const normalizeRule = value => typeof value === 'string' && Object.hasOwn(RULES, value) ? value : 'classic';
 export const normalizeSize = value => typeof value === 'string' && Object.hasOwn(SIZES, value) ? value : 'medium';
 
@@ -30,6 +36,8 @@ const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 const POWER_DURATION = Math.round(5 / DT);
 const RUSH_DURATION = Math.round(14 / DT);
 const POWER_SPEED = 2250;
+const MAX_GAUGE = SKILL_TIERS[3].cost;
+const COUNTER_CHARGE = 52;
 
 export function clampMallet(side, x, y, size = 'medium') {
   const {radius} = SIZES[normalizeSize(size)];
@@ -60,8 +68,14 @@ function stationary(x, y) {
   return {x, y, vx: 0, vy: 0};
 }
 
-function makePuck(id, x, y, vx = 0, vy = 0) {
-  return {id, x, y, vx, vy, specialUntil: 0};
+function makePuck(state, x, y, vx = 0, vy = 0) {
+  return {
+    id: state.nextPuckId++, x, y, vx, vy,
+    skillSide: null, skillTier: 0, specialUntil: 0,
+    holdUntil: 0, holdVx: 0, holdVy: 0, guideUntil: 0, guide: null,
+    lastHitSide: null, lastHitX: x, bankRewarded: false,
+    cleanupAfter: 0, restWatch: null,
+  };
 }
 
 function homeMallets(state) {
@@ -77,16 +91,16 @@ function putOnRink(state) {
   state.phaseTime = 0;
   state.rushUntil = 0;
   state.cornerWatch = null;
-  state.puck = makePuck(0, width / 2, middle + (state.serveSide === 0 ? 126 : -126));
+  state.puck = makePuck(state, width / 2, middle + (state.serveSide === 0 ? 126 : -126));
   state.pucks = [state.puck];
   homeMallets(state);
 }
 
 export function createMatch({firstServe = 0, rule = 'classic', sizes = ['medium', 'medium']} = {}) {
   const state = {
-    tick: 0, score: [0, 0], serveSide: firstServe === 1 ? 1 : 0, winner: null, events: [], eventId: 0,
+    tick: 0, score: [0, 0], serveSide: firstServe === 1 ? 1 : 0, winner: null, events: [], eventId: 0, nextPuckId: 0,
     rule: normalizeRule(rule), sizes: [normalizeSize(sizes?.[0]), normalizeSize(sizes?.[1])],
-    skill: [0, 1].map(() => ({charge: 0, armedUntil: 0, lastChargeTick: -120})),
+    skill: [0, 1].map(() => ({charge: 0, armedUntil: 0, tier: 0, lastChargeTick: -120, lastBankTick: -120})),
     rushUsed: false, rushUntil: 0,
   };
   putOnRink(state);
@@ -103,11 +117,13 @@ function emit(state, type, x, y, speed, detail) {
 
 export function activateSkill(state, side) {
   const gauge = state.skill?.[side], mallet = state.mallets[side];
-  if (state.rule === 'classic' || !gauge || !mallet || gauge.charge < 100 ||
+  const tier = availableSkillTier(gauge?.charge);
+  if (state.rule === 'classic' || !tier || !mallet ||
       gauge.armedUntil > state.tick || !['serve', 'play', 'rush'].includes(state.phase)) return false;
-  gauge.charge = 0;
+  gauge.charge -= SKILL_TIERS[tier].cost;
+  gauge.tier = tier;
   gauge.armedUntil = state.tick + POWER_DURATION;
-  emit(state, 'arm', mallet.x, mallet.y, 0, {side});
+  emit(state, 'arm', mallet.x, mallet.y, 0, {side, tier});
   return true;
 }
 
@@ -124,10 +140,137 @@ function startRush(state) {
     [136, 55, 167, 289], [0, 90, -168, 249], [-138, 62, -140, 302],
   ];
   const direction = state.serveSide === 1 ? 1 : -1;
-  state.pucks = launches.map(([x, y, vx, vy], id) =>
-    makePuck(id, width / 2 + x * direction, middle + y * direction, vx * direction, vy * direction));
+  state.pucks = launches.map(([x, y, vx, vy]) =>
+    makePuck(state, width / 2 + x * direction, middle + y * direction, vx * direction, vy * direction));
   state.puck = state.pucks[0];
   emit(state, 'rush', width / 2, middle, 0, {count: state.pucks.length});
+}
+
+function addCharge(state, side, amount) {
+  const gauge = state.skill[side];
+  const previous = gauge.charge;
+  gauge.charge = Math.min(MAX_GAUGE, gauge.charge + amount);
+  return gauge.charge - previous;
+}
+
+function markSkill(state, puck, side, tier, seconds = 2.1) {
+  puck.skillSide = side;
+  puck.skillTier = tier;
+  puck.specialUntil = state.tick + Math.round(seconds / DT);
+}
+
+function discardGuidance(puck) {
+  puck.holdUntil = 0;
+  puck.holdVx = puck.holdVy = 0;
+  puck.guideUntil = 0;
+  puck.guide = null;
+}
+
+function clearSkill(puck) {
+  discardGuidance(puck);
+  puck.specialUntil = 0;
+  puck.skillTier = 0;
+  puck.skillSide = null;
+}
+
+function stopCurve(state, puck, side) {
+  const defender = state.mallets[1 - side];
+  const targetX = defender.x < width / 2 ? rightPost - 30 : leftPost + 30;
+  const targetY = side === 0 ? -puckRadius - 3 : height + puckRadius + 3;
+  const controlX = clamp(puck.x + (targetX > width / 2 ? -125 : 125), 54, width - 54);
+  const controlY = puck.y + (targetY - puck.y) * .46;
+  const hold = Math.round(.32 / DT);
+  const flight = Math.max(.57, Math.abs(targetY - puck.y) / 950);
+  const startTick = state.tick + hold;
+  const endTick = startTick + Math.round(flight / DT) - 1;
+  puck.holdUntil = startTick;
+  puck.guideUntil = endTick;
+  puck.guide = {startX:puck.x, startY:puck.y, controlX, controlY, targetX, targetY, startTick, endTick};
+  puck.holdVx = 2 * (controlX - puck.x) / flight;
+  puck.holdVy = 2 * (controlY - puck.y) / flight;
+  puck.vx = puck.vy = 0;
+}
+
+function placeExtra(state, origin, side, offsetX, offsetY) {
+  const direction = side === 0 ? -1 : 1;
+  for (const additional of [0, 30, -30, 60, -60, 90, -90, 120]) {
+    const x = clamp(origin.x + offsetX, puckRadius + 5, width - puckRadius - 5);
+    const y = clamp(origin.y + (offsetY + additional) * direction, puckRadius + 25, height - puckRadius - 25);
+    if (state.pucks.some(puck => Math.hypot(x - puck.x, y - puck.y) < puckRadius * 2 + 5)) continue;
+    if (state.mallets.some(mallet => Math.hypot(x - mallet.x, y - mallet.y) < puckRadius + mallet.radius + 5)) continue;
+    return {x, y};
+  }
+  return null;
+}
+
+function addShotLanes(state, origin, side, tier) {
+  const targetY = side === 0 ? -puckRadius - 3 : height + puckRadius + 3;
+  const targetEdge = edge => edge < 0 ? leftPost + 42 : rightPost - 42;
+  const maxPucks = state.phase === 'rush' ? 10 : 5;
+  const ids = [origin.id];
+  for (const edge of [-1, 1]) {
+    for (const delayed of tier === 3 ? [false, true] : [false]) {
+      if (state.pucks.length >= maxPucks) break;
+      const spawn = placeExtra(state, origin, side, edge * (delayed ? 104 : 45), delayed ? 60 : 37);
+      if (!spawn) continue;
+      let targetX = targetEdge(delayed ? -edge : edge);
+      if (tier === 3 && !delayed) {
+        // Reflect the aim across the rail and account for the loss of lateral
+        // speed at contact. Opposite banks reach the net at different times.
+        const rail = edge < 0 ? puckRadius : width - puckRadius;
+        targetX = rail + (rail - targetX) / .95;
+      }
+      const bank = tier === 3 && !delayed;
+      const speed = bank ? (edge < 0 ? 1310 : 1050) : 1310;
+      const ratio = speed / Math.hypot(targetX - spawn.x, targetY - spawn.y);
+      const vx = (targetX - spawn.x) * ratio, vy = (targetY - spawn.y) * ratio;
+      const puck = makePuck(state, spawn.x, spawn.y, delayed ? 0 : vx, delayed ? 0 : vy);
+      markSkill(state, puck, side, tier);
+      puck.lastHitSide = side;
+      if (state.phase !== 'rush') puck.cleanupAfter = state.tick + Math.round(6 / DT);
+      if (delayed) {
+        puck.holdUntil = state.tick + Math.round((edge < 0 ? .24 : .47) / DT);
+        puck.holdVx = vx;
+        puck.holdVy = vy;
+      }
+      state.pucks.push(puck);
+      ids.push(puck.id);
+    }
+  }
+  if (ids.length > 1) emit(state, 'split', origin.x, origin.y, Math.hypot(origin.vx, origin.vy),
+    {side, tier, puckId:origin.id, count:ids.length, puckIds:ids});
+}
+
+function removeRestingExtras(state) {
+  if (state.pucks.length < 2) return;
+  state.pucks = state.pucks.filter(puck => {
+    if (!puck.cleanupAfter) return true;
+    if (!puck.restWatch || Math.hypot(puck.x - puck.restWatch.x, puck.y - puck.restWatch.y) > 8) {
+      puck.restWatch = {x:puck.x, y:puck.y, since:state.tick};
+    }
+    return state.tick < puck.cleanupAfter || state.tick - puck.restWatch.since < Math.round(1.2 / DT);
+  });
+}
+
+function preparePowerFlight(state, puck) {
+  const releasing = puck.holdUntil > 0 && state.tick >= puck.holdUntil;
+  if (releasing) {
+    puck.holdUntil = 0;
+    puck.vx = puck.holdVx;
+    puck.vy = puck.holdVy;
+  }
+  const guide = puck.guide;
+  if (guide && state.tick >= guide.startTick && state.tick <= guide.endTick) {
+    const t = (state.tick - guide.startTick + 1) / (guide.endTick - guide.startTick + 1);
+    const before = 1 - t;
+    const x = before * before * guide.startX + 2 * before * t * guide.controlX + t * t * guide.targetX;
+    const y = before * before * guide.startY + 2 * before * t * guide.controlY + t * t * guide.targetY;
+    puck.vx = (x - puck.x) / DT;
+    puck.vy = (y - puck.y) / DT;
+  }
+  if (releasing) emit(state, 'release', puck.x, puck.y, Math.hypot(puck.vx, puck.vy),
+    {tier:puck.skillTier, side:puck.skillSide, puckId:puck.id});
+  if (puck.specialUntil && state.tick >= puck.specialUntil) clearSkill(puck);
 }
 
 // First approaching circle contact in the given time window. Work in the
@@ -157,6 +300,9 @@ function firstContact(puck, paths, elapsed, remaining) {
   }
   for (const path of paths) {
     const mx = path.x + path.vx * elapsed, my = path.y + path.vy * elapsed;
+    // The player's own follow-through cannot cancel a set curve or send a
+    // delayed lane early. Opposing mallets and other pucks still collide.
+    if (path.side === puck.skillSide && (puck.holdUntil > 0 || puck.guide)) continue;
     consider(sweepCircle(x - mx, y - my, vx - path.vx, vy - path.vy, puckRadius + path.radius), 'hit', {path});
   }
 
@@ -193,11 +339,9 @@ function awardGoal(state, puck, side) {
   state.score[side] += 1;
   state.serveSide = 1 - side;
   if (state.score[side] === targetScore) state.winner = side;
-  if (state.rule !== 'classic') {
-    const loser = state.skill[state.serveSide];
-    loser.charge = Math.min(100, loser.charge + 38);
-  }
-  emit(state, 'goal', puck.x, side === 0 ? 0 : height, speed, {side, score: state.score.slice(), puckId: puck.id});
+  if (state.rule !== 'classic') addCharge(state, state.serveSide, 60);
+  emit(state, 'goal', puck.x, side === 0 ? 0 : height, speed,
+    {side, score: state.score.slice(), puckId: puck.id, tier:puck.skillTier});
   if (state.phase === 'rush') {
     state.pucks.splice(state.pucks.indexOf(puck), 1);
     if (state.pucks.length && state.winner === null) {
@@ -245,7 +389,7 @@ function resolveContact(state, puck, contact, elapsed) {
   if (contact.edge) puck[contact.edge] = contact.value;
   puck.vx += (1 + restitution) * impact * nx;
   puck.vy += (1 + restitution) * impact * ny;
-  let powered = false;
+  let tier = 0, counter = null;
   if (path) {
     const tangentCarry = (vy * nx - vx * ny) * .13;
     puck.vx -= tangentCarry * ny;
@@ -259,21 +403,42 @@ function resolveContact(state, puck, contact, elapsed) {
       (puck.x < leftPost || puck.x > rightPost)) {
       puck.vx += (puck.x < width / 2 ? 1 : -1) * Math.min(78, impact * .34);
     }
-    if (impact >= 30) puck.specialUntil = 0;
+    if (puck.skillTier) {
+      if (puck.skillSide !== path.side && impact > 12) {
+        counter = {tier:puck.skillTier, skillSide:puck.skillSide, gain:addCharge(state, path.side, COUNTER_CHARGE)};
+      }
+      clearSkill(puck);
+    }
     if (state.rule !== 'classic' && impact >= 30) {
       const gauge = state.skill[path.side];
-      powered = gauge.armedUntil > state.tick;
-      if (powered) {
+      tier = gauge.armedUntil > state.tick ? gauge.tier : 0;
+      if (tier) {
         gauge.armedUntil = 0;
-        puck.specialUntil = state.tick + Math.round(1.25 / DT);
-        const oldSpeed = Math.hypot(puck.vx, puck.vy) || 1;
-        const boost = Math.max(1340, oldSpeed * 1.48) / oldSpeed;
-        puck.vx *= boost;
-        puck.vy *= boost;
+        gauge.tier = 0;
+        markSkill(state, puck, path.side, tier);
+        if (tier > 1) {
+          const oldSpeed = Math.hypot(puck.vx, puck.vy) || 1;
+          const enhancedSpeed = tier === 2 ? Math.max(1430, oldSpeed * 1.32) : clamp(oldSpeed * 1.14, 1470, 1780);
+          const boost = enhancedSpeed / oldSpeed;
+          puck.vx *= boost;
+          puck.vy *= boost;
+        }
       } else if (impact >= 74 && state.tick - gauge.lastChargeTick >= 31) {
-        gauge.charge = Math.min(100, gauge.charge + 17 + Math.round(Math.min(1, impact / 900) * 13));
+        addCharge(state, path.side, 33 + Math.round(Math.min(1, impact / 900) * 15));
         gauge.lastChargeTick = state.tick;
       }
+      puck.lastHitSide = path.side;
+      puck.lastHitX = puck.x;
+      puck.bankRewarded = false;
+    }
+  } else {
+    if (puck.guide) discardGuidance(puck);
+    if (state.rule !== 'classic' && type === 'wall' && impact >= 100 && !puck.bankRewarded && puck.lastHitSide !== null &&
+        nx !== 0 && Math.min(puck.x, width - puck.x) <= puckRadius + 1 &&
+        Math.abs(puck.x - puck.lastHitX) > 60 && state.tick - state.skill[puck.lastHitSide].lastBankTick >= 48) {
+      addCharge(state, puck.lastHitSide, 12);
+      state.skill[puck.lastHitSide].lastBankTick = state.tick;
+      puck.bankRewarded = true;
     }
   }
   const speed = limitPuckSpeed(puck, state.tick);
@@ -281,13 +446,18 @@ function resolveContact(state, puck, contact, elapsed) {
     state.phase = 'play';
     emit(state, 'serve', puck.x, puck.y, speed, {side: path.side, puckId: puck.id});
   }
-  if (impact > 12) {
-    emit(state, powered ? 'skill' : type, puck.x - nx * puckRadius, puck.y - ny * puckRadius,
-      speed, {puckId: puck.id, side: path?.side, impact});
-  }
+  const impactX = puck.x - nx * puckRadius, impactY = puck.y - ny * puckRadius;
   puck.x += nx * contactPadding;
   puck.y += ny * contactPadding;
   containPuck(puck);
+  if (counter) emit(state, 'counter', impactX, impactY, speed,
+    {...counter, side:path.side, puckId:puck.id});
+  if (tier === 1) stopCurve(state, puck, path.side);
+  if (impact > 12) {
+    emit(state, tier ? 'skill' : type, impactX, impactY, speed,
+      {puckId:puck.id, side:path?.side, tier:tier || puck.skillTier, impact});
+  }
+  if (tier > 1) addShotLanes(state, puck, path.side, tier);
 }
 
 function puckPairContact(pucks, limit) {
@@ -314,6 +484,8 @@ function resolvePuckPair(puck, peer, tick) {
   puck.vy += impact * ny;
   peer.vx -= impact * nx;
   peer.vy -= impact * ny;
+  if (puck.holdUntil || puck.guide) discardGuidance(puck);
+  if (peer.holdUntil || peer.guide) discardGuidance(peer);
   limitPuckSpeed(puck, tick);
   limitPuckSpeed(peer, tick);
   // Equal-mass pucks pass some energy on, but the charged shot belongs to
@@ -327,9 +499,9 @@ function resolvePuckPair(puck, peer, tick) {
 }
 
 function stepPucks(state, paths, pucks) {
+  for (const puck of pucks) preparePowerFlight(state, puck);
   let elapsed = 0;
-  const limit = 14 + (pucks.length - 1) * 6;
-  for (let i = 0; i < limit && elapsed < DT; i++) {
+  for (let i = 0; i < 14 + (pucks.length - 1) * 6 && elapsed < DT; i++) {
     let contact = null;
     const remaining = DT - elapsed;
     for (const puck of pucks) {
@@ -364,6 +536,12 @@ function stepPucks(state, paths, pucks) {
 export function stepMatch(state, targets = []) {
   if (state.phase === 'finished') return state;
   state.tick += 1;
+  for (const gauge of state.skill) {
+    if (gauge.armedUntil && state.tick >= gauge.armedUntil) {
+      gauge.armedUntil = 0;
+      gauge.tier = 0;
+    }
+  }
   if (state.phase === 'goal') {
     state.phaseTime = Math.max(0, state.phaseTime - DT);
     if (state.phaseTime < .000001) {
@@ -386,12 +564,13 @@ export function stepMatch(state, targets = []) {
   });
   if (state.phase !== 'rush' && state.pucks[0] !== state.puck) state.pucks = [state.puck];
   stepPucks(state, paths, state.pucks);
+  if (state.phase === 'play') removeRestingExtras(state);
   const {puck} = state;
   // A kinematic paddle can hold the puck in a corner against both rails.
   // Give possession to that end after two seconds of a dead puck, with no point.
   const inCorner = Math.min(puck.x, width - puck.x) < puckRadius + 11 &&
     Math.min(puck.y, height - puck.y) < puckRadius + 11;
-  if (state.phase === 'play' && inCorner) {
+  if (state.phase === 'play' && state.pucks.length === 1 && inCorner) {
     if (!state.cornerWatch || Math.hypot(puck.x - state.cornerWatch.x, puck.y - state.cornerWatch.y) > 8) {
       state.cornerWatch = {x: puck.x, y: puck.y, tick: state.tick};
     }
@@ -428,7 +607,7 @@ function reflect(x) {
 }
 
 function chooseCPUPuck(state, side) {
-  if (state.phase !== 'rush') return state.puck;
+  if (state.pucks.length < 2) return state.puck;
   const paddle = state.mallets[side];
   const home = side === 0 ? height : 0;
   const direction = side === 0 ? 1 : -1;
@@ -436,9 +615,11 @@ function chooseCPUPuck(state, side) {
   for (const puck of state.pucks) {
     let priority = Math.hypot(puck.x - paddle.x, puck.y - paddle.y);
     if ((puck.y - middle) * direction < 0) priority += 250;
-    if (puck.vy * direction > 60) {
-      const approach = (home - puck.y) / puck.vy;
-      const danger = Math.abs(reflect(puck.x + puck.vx * approach) - width / 2);
+    const vx = puck.holdUntil ? puck.holdVx : puck.vx;
+    const vy = puck.holdUntil ? puck.holdVy : puck.vy;
+    if (vy * direction > 60) {
+      const approach = (home - puck.y) / vy;
+      const danger = Math.abs((puck.guide?.targetX ?? reflect(puck.x + vx * approach)) - width / 2);
       if (approach > 0 && approach < 1.4 && danger < goalWidth / 2 + 22) priority -= 420 - approach * 160;
     }
     if (priority < score) {
@@ -518,9 +699,15 @@ export function cpuTarget(state, cpu) {
 }
 
 export function cpuWantsSkill(state, cpu) {
-  if (state.rule === 'classic' || state.skill[cpu.side].charge < 100 || state.skill[cpu.side].armedUntil > state.tick ||
+  const gauge = state.skill[cpu.side], tier = availableSkillTier(gauge.charge);
+  if (state.rule === 'classic' || !tier || gauge.armedUntil > state.tick ||
     state.phase === 'goal' || state.phase === 'finished') return false;
   if (state.phase === 'serve' && state.serveSide !== cpu.side) return false;
+  const danger = state.score[1 - cpu.side] >= 5 || state.score[cpu.side] >= 5;
+  if (!danger && cpu.difficulty !== 'easy') {
+    const nearNextTier = tier === 1 && gauge.charge >= 152 || tier === 2 && gauge.charge >= 251;
+    if (nearNextTier || cpu.difficulty === 'hard' && tier === 1 && state.score[0] + state.score[1] < 4) return false;
+  }
   const paddle = state.mallets[cpu.side];
   const puck = chooseCPUPuck(state, cpu.side);
   const front = cpu.side === 0 ? paddle.y - puck.y : puck.y - paddle.y;
