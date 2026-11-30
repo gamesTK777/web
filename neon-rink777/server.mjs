@@ -4,7 +4,7 @@ import {randomBytes, randomInt} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 import {WebSocket, WebSocketServer} from 'ws';
-import {createMatch, stepMatch, clampMallet, DT} from './physics.mjs';
+import {createMatch, stepMatch, clampMallet, activateSkill, normalizeRule, normalizeSize, SIZES, DT} from './physics.mjs';
 
 const HTTP_TYPES = {html:'text/html; charset=utf-8',mjs:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',svg:'image/svg+xml',png:'image/png',webp:'image/webp',jpg:'image/jpeg',woff2:'font/woff2'};
 const FRONTEND = /^(?:index\.html|(?!(?:server|.*\.test)\.mjs$)[\w-]+\.(?:css|mjs)|assets\/[\w-]+\.(?:svg|png|webp|jpg|woff2))$/;
@@ -104,8 +104,9 @@ export function createRinkServer({
     const deadline = Math.min(...room.players.filter(player => player && !player.ws).map(player => player.deadline));
     return {
       code:room.code,
+      rule:room.rule,
       phase:roomPhase(room),
-      players:room.players.map(player => player ? {connected:!!player.ws, ready:player.ready} : null),
+      players:room.players.map(player => player ? {connected:!!player.ws, ready:player.ready, size:player.size} : null),
       match:room.match,
       winner:room.state?.winner ?? null,
       graceMs:Number.isFinite(deadline) ? Math.max(0, deadline-Date.now()) : null,
@@ -142,8 +143,8 @@ export function createRinkServer({
   function resetTargets(room) {
     room.targets = [null,null];
   }
-  function attach(ws, connection, room, side, previous) {
-    const player = previous ?? {token:randomBytes(24).toString('base64url'),ready:false};
+  function attach(ws, connection, room, side, previous, size) {
+    const player = previous ?? {token:randomBytes(24).toString('base64url'),ready:false,size:normalizeSize(size)};
     player.ws = ws;
     player.deadline = null;
     room.players[side] = player;
@@ -155,12 +156,12 @@ export function createRinkServer({
     broadcastRoom(room);
     frame(room,true);
   }
-  function createRoom(ws, connection) {
+  function createRoom(ws, connection, message) {
     if(rooms.size >= maximumRooms) {error(ws,'unavailable');return;}
     const code = makeCode();
-    const room = {code,players:[null,null],targets:[null,null],match:0,state:null,sentEventId:0,activeAt:Date.now()};
+    const room = {code,rule:normalizeRule(message.rule),players:[null,null],targets:[null,null],match:0,state:null,sentEventId:0,activeAt:Date.now()};
     rooms.set(code,room);
-    attach(ws,connection,room,0);
+    attach(ws,connection,room,0,null,message.size);
   }
   function joinRoom(ws, connection, message, resuming) {
     const code = typeof message.code === 'string' ? message.code.toUpperCase().trim() : '';
@@ -179,7 +180,7 @@ export function createRinkServer({
       return;
     }
     if(room.players.every(Boolean)) {error(ws,'full');return;}
-    attach(ws,connection,room,1);
+    attach(ws,connection,room,1,null,message.size);
   }
   function setReady(room, side) {
     const phase = roomPhase(room);
@@ -187,7 +188,7 @@ export function createRinkServer({
     if(room.players[side].ready) return;
     room.players[side].ready = true;
     if(room.players.every(player => player?.ws && player.ready)) {
-      room.state = createMatch({firstServe:room.match % 2});
+      room.state = createMatch({firstServe:room.match % 2,rule:room.rule,sizes:room.players.map(player=>player.size)});
       room.match++;
       room.sentEventId = 0;
       resetTargets(room);
@@ -212,7 +213,7 @@ export function createRinkServer({
     if(message.type === 'ping') { send(ws,{type:'pong'}); return; }
     const room = connection.room;
     if(!room) {
-      if(message.type === 'create' && connection.rateCount <= 5) createRoom(ws,connection);
+      if(message.type === 'create' && connection.rateCount <= 5) createRoom(ws,connection,message);
       if(message.type === 'join' && connection.rateCount <= 5) joinRoom(ws,connection,message,false);
       if(message.type === 'resume' && connection.rateCount <= 5) joinRoom(ws,connection,message,true);
       return;
@@ -222,12 +223,22 @@ export function createRinkServer({
       removeRoom(room,'departed',ws);
     } else if(message.type === 'ready') {
       setReady(room,side);
-    } else if(message.type === 'input' && roomPhase(room) === 'match' && message.match === room.match) {
+    } else if(message.type === 'size') {
+      const player = room.players[side];
+      if(roomPhase(room)==='lobby' && !player.ready && typeof message.size==='string' && Object.hasOwn(SIZES,message.size) && player.size!==message.size) {
+        player.size=message.size;
+        broadcastRoom(room);
+      }
+    } else if(roomPhase(room) !== 'match' || message.match !== room.match) {
+      return;
+    } else if(message.type === 'skill') {
+      if(activateSkill(room.state,side)) room.activeAt=now;
+    } else if(message.type === 'input') {
       if(message.clear === true) {
         room.targets[side] = null;
         room.activeAt = now;
       } else if(Number.isFinite(message.x) && Number.isFinite(message.y)) {
-        room.targets[side] = clampMallet(side,message.x,message.y);
+        room.targets[side] = clampMallet(side,message.x,message.y,room.players[side].size);
         room.activeAt = now;
       }
     }
@@ -267,7 +278,7 @@ export function createRinkServer({
       for(let index=0;index<steps && room.state.phase!=='finished';index++) {
         const phase = room.state.phase;
         stepMatch(room.state,room.targets);
-        if(phase==='goal' && room.state.phase==='serve') resetTargets(room);
+        if(phase!==room.state.phase && (room.state.phase==='serve' || room.state.phase==='rush')) resetTargets(room);
       }
       if(Math.floor(room.state.tick/4) !== Math.floor(previousTick/4) || oldEvent!==room.state.eventId || previousPhase!==room.state.phase) frame(room);
       if(room.state.phase==='finished') {

@@ -113,6 +113,26 @@ dialog::backdrop { background: #03070dd9; }
 .sheet .error { color: #ffc5af; }
 .room-roster { list-style: none; padding: 0; display: grid; gap: 5px; }
 .room-roster li { display: flex; justify-content: space-between; padding: 8px; background: #162635; border-radius: 4px; font-size: .84rem; }
+.sheet .rule-note { margin: 5px 0 11px; font-size: .8rem; }
+.match-sizes { display: grid; grid-template-columns: repeat(auto-fit,minmax(132px,1fr)); gap: 9px; margin-bottom: 13px; }
+.room-roster + div { margin-bottom: 10px; }
+.sheet #musicVolume { display: block; accent-color: var(--ice); min-height: 30px; margin-bottom: 7px; padding: 0; }
+.power { flex: 0 0 auto; display: grid; justify-items: stretch; align-content: center; gap: 2px; width: 132px; padding-left: 4px; }
+.power-shot {
+  min-height: 39px; border: 1px solid color-mix(in srgb,currentColor 48%,#22313f);
+  background: #172738; color: inherit; border-radius: 4px; font-size: .72rem; font-weight: 850; line-height: 1.15; padding: 3px 5px;
+}
+.power-shot:disabled { opacity: .86; }
+.power[data-ready="true"] .power-shot:not(:disabled) { background: var(--ice); color: #0b2331; }
+.stage:not([data-side="1"]) .seat1 .power[data-ready="true"] .power-shot:not(:disabled),
+.stage[data-side="1"] .seat0 .power[data-ready="true"] .power-shot:not(:disabled) { background: var(--coral); }
+.power[data-armed="true"] .power-shot { color: #e6b5ff; border-color: #ac75d2; background: #2e1e40; }
+.power meter { width: 100%; height: 7px; color: currentColor; }
+.power meter::-webkit-meter-bar { border: 0; border-radius: 2px; background: #263d50; }
+.power meter::-webkit-meter-optimum-value { border-radius: 2px; background: currentColor; }
+.power meter::-moz-meter-bar { background: currentColor; border-radius: 2px; }
+.stage[data-orientation="1"] .power { width: 94px; padding-left: 0; margin-top: 4px; }
+.stage[data-facing="true"][data-orientation="1"] .power { width: 87px; }
 @media (max-width: 660px) {
   .topbar { min-height: 50px; padding: 5px max(9px, env(safe-area-inset-right)) 5px max(9px, env(safe-area-inset-left)); }
   .brand { display: none; }.tool { min-height: 38px; }
@@ -134,3 +154,4 @@ dialog::backdrop { background: #03070dd9; }
   .stage[data-orientation="0"] .seat, .stage[data-orientation="2"] .seat { padding-block: 0; }
 }
 @media (max-width: 360px) { #play { padding-inline: 5px; }.match-head .room-pill { font-size: .65rem; }.tool { padding-inline: 7px; } }
+@media (pointer: coarse) { .power-shot { min-height: 44px; } }

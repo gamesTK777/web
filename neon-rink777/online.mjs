@@ -1,4 +1,4 @@
-import {advanceMallet, clampMallet, DT} from './physics.mjs';
+import {advanceMallet, clampMallet, normalizeRule, normalizeSize, DT} from './physics.mjs?v=power-play-1';
 
 const INTERPOLATION_MS = 84;
 const INPUT_INTERVAL = 1000/60;
@@ -35,6 +35,18 @@ function blend(a,b,t) {
     x:a.x+(b.x-a.x)*t, y:a.y+(b.y-a.y)*t,
     vx:a.vx+(b.vx-a.vx)*t, vy:a.vy+(b.vy-a.vy)*t,
   };
+}
+
+function interpolatePucks(snapshot,before,after,weight) {
+  if(!snapshot.pucks) return {puck:{...snapshot.puck,...blend(before.puck,after.puck,weight)}};
+  // Use current membership and metadata. An interpolation frame from before a
+  // rush goal must never resurrect that puck or an ended power-shot effect.
+  const pucks = snapshot.pucks.map(puck=>{
+    const from=before.pucks?.find(candidate=>candidate.id===puck.id);
+    const to=after.pucks?.find(candidate=>candidate.id===puck.id);
+    return from && to ? {...puck,...blend(from,to,weight)} : puck;
+  });
+  return {pucks,puck:pucks.find(puck=>puck.id===snapshot.puck?.id) ?? pucks[0] ?? snapshot.puck};
 }
 
 export function createOnlineClient({url,onRoom,onFrame,onEvent,onError,onStatus} = {}) {
@@ -83,7 +95,7 @@ export function createOnlineClient({url,onRoom,onFrame,onEvent,onError,onStatus}
     const snapshot = incoming.snapshot;
     const previous = history.at(-1)?.snapshot;
     if(incoming.match === match && previous && snapshot.tick <= previous.tick) return;
-    if(incoming.match !== match || !previous || snapshot.phase!==previous.phase && ['serve','goal','finished'].includes(snapshot.phase)) {
+    if(incoming.match !== match || !previous || snapshot.phase!==previous.phase && ['serve','goal','rush','finished'].includes(snapshot.phase)) {
       history = [];
       resetControl();
     }
@@ -116,7 +128,9 @@ export function createOnlineClient({url,onRoom,onFrame,onEvent,onError,onStatus}
         break;
       case 'room': {
         const {type,...next} = message;
-        if(next.code !== session?.code) return;
+        if(next.code !== session?.code || !Array.isArray(next.players) || next.players.length !== 2) return;
+        next.rule=normalizeRule(next.rule);
+        next.players=next.players.map(player=>player ? {...player,size:normalizeSize(player.size)} : null);
         if(next.phase === 'paused') resetControl();
         room = next; onRoom?.(next);
         break;
@@ -184,7 +198,7 @@ export function createOnlineClient({url,onRoom,onFrame,onEvent,onError,onStatus}
   }
   function move(x,y) {
     if(room?.phase !== 'match' || deadline || !Number.isFinite(x) || !Number.isFinite(y)) return;
-    const next = clampMallet(room.you,x,y);
+    const next = clampMallet(room.you,x,y,room.players[room.you]?.size);
     if(target && Math.hypot(target.x-next.x,target.y-next.y) < .05) return;
     target = next;
     packet = {type:'input',match,...next};
@@ -210,7 +224,7 @@ export function createOnlineClient({url,onRoom,onFrame,onEvent,onError,onStatus}
     }
     const duration = after.timestamp-before.timestamp;
     const weight = duration > 0 ? Math.max(0,Math.min(1,(renderAt-before.timestamp)/duration)) : 0;
-    const mallets = before.snapshot.mallets.map((mallet,side)=>blend(mallet,after.snapshot.mallets[side],weight));
+    const mallets = snapshot.mallets.map((mallet,side)=>({...mallet,...blend(before.snapshot.mallets[side],after.snapshot.mallets[side],weight)}));
     const own = snapshot.mallets[room.you];
     predicted ??= {...own};
     const elapsed = lastSample ? Math.min(.06,Math.max(0,(now-lastSample)/1000)) : 0;
@@ -229,12 +243,14 @@ export function createOnlineClient({url,onRoom,onFrame,onEvent,onError,onStatus}
       Object.assign(predicted,blend(predicted,own,Math.min(1,elapsed*20)));
     }
     mallets[room.you] = {...predicted};
-    return {...snapshot,mallets,puck:blend(before.snapshot.puck,after.snapshot.puck,weight)};
+    return {...snapshot,mallets,...interpolatePucks(snapshot,before.snapshot,after.snapshot,weight)};
   }
   const ready = () => send({type:'ready'});
   return {
-    create:()=>start({type:'create'}),
-    join: code=>start({type:'join',code:typeof code === 'string' ? code.toUpperCase().trim() : ''}),
+    create:({rule,size}={})=>start({type:'create',rule:normalizeRule(rule),size:normalizeSize(size)}),
+    join:(code,{size}={})=>start({type:'join',code:typeof code === 'string' ? code.toUpperCase().trim() : '',size:normalizeSize(size)}),
+    configureSize:size=>send({type:'size',size:normalizeSize(size)}),
+    activateSkill:()=>room?.phase === 'match' && !deadline && send({type:'skill',match}),
     ready, rematch:ready, move, stop, sample,
     leave(){
       if(session) send({type:'leave'});

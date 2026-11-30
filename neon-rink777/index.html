@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#070b12">
   <meta name="description" content="光るアリーナで7点先取のエアーホッケー。ひとりでも、同じ画面でも、招待リンクでも対戦できます。">
   <title>NEON RINK 777 | TK777 ARCADE</title>
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=power-play-1">
 </head>
 <body>
   <header class="topbar">
@@ -22,7 +22,7 @@
       <section class="intro" aria-labelledby="rinkTitle">
         <p class="eyebrow"><i></i> エアーホッケー</p>
         <h1 id="rinkTitle"><span>NEON</span><span>RINK <b>777</b></span></h1>
-        <p class="intro-text">壁に当てて、守りを抜く。<br>7点先取のエアーホッケー対決。</p>
+        <p class="intro-text">壁に当てて、守りを抜く。<br>必殺ショットとパックラッシュで逆転を狙え。</p>
         <div class="modes" aria-label="対戦モード">
           <button id="solo" class="mode primary"><span class="mode-icon" aria-hidden="true">●</span><span>ひとりで遊ぶ<small>CPU対戦・3つの難易度</small></span><span class="mode-tail" aria-hidden="true">›</span></button>
           <button id="local" class="mode"><span class="mode-icon" aria-hidden="true">●●</span><span>この端末で2人<small>キーボード・マウス・対面タッチ</small></span><span class="mode-tail" aria-hidden="true">›</span></button>
@@ -35,16 +35,16 @@
     </div>
   </main>
   <main id="play" hidden>
-    <div class="match-head"><button id="exit" class="tool">対戦を終了</button><div><b id="matchLabel"></b><small>7点先取</small></div><div id="roomPill" class="room-pill" hidden></div></div>
+    <div class="match-head"><button id="exit" class="tool">対戦を終了</button><div><b id="matchLabel"></b><small id="ruleLabel">7点先取</small></div><div id="roomPill" class="room-pill" hidden></div></div>
     <section id="stage" class="stage" aria-label="エアーホッケーの台">
-      <div id="seat0" class="seat seat0"><span class="seat-mark" aria-hidden="true">●</span><div><span class="seat-label"></span><small class="seat-cue"></small></div><b class="score">0</b></div>
+      <div id="seat0" class="seat seat0"><span class="seat-mark" aria-hidden="true">●</span><div><span class="seat-label"></span><small class="seat-cue"></small></div><b class="score">0</b><div class="power" hidden><button type="button" class="power-shot"><span></span></button><meter min="0" max="100" value="0" aria-label="1P必殺技ゲージ"></meter></div></div>
       <div id="court"><canvas id="rink" tabindex="0" aria-label="対戦台。マレットを動かしてパックを打ち返します"></canvas></div>
-      <div id="seat1" class="seat seat1"><span class="seat-mark" aria-hidden="true">◆</span><div><span class="seat-label"></span><small class="seat-cue"></small></div><b class="score">0</b></div>
+      <div id="seat1" class="seat seat1"><span class="seat-mark" aria-hidden="true">◆</span><div><span class="seat-label"></span><small class="seat-cue"></small></div><b class="score">0</b><div class="power" hidden><button type="button" class="power-shot"><span></span></button><meter min="0" max="100" value="0" aria-label="2P必殺技ゲージ"></meter></div></div>
     </section>
     <footer class="match-foot"><p id="instructions"></p><p id="status" role="status" aria-live="polite"></p></footer>
   </main>
   <dialog id="dialog" aria-labelledby="dialogTitle"><div id="pane"></div></dialog>
   <noscript>プレイにはJavaScriptを有効にしてください。</noscript>
-  <script type="module" src="./app.mjs"></script>
+  <script type="module" src="./app.mjs?v=power-play-1"></script>
 </body>
 </html>

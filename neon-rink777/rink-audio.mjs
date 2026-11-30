@@ -1,9 +1,17 @@
 const limit = (n,min,max) => Math.min(max,Math.max(min,n));
+const bassPhrase = [
+  [null,38,38,38,null,38,45,38,null,38,38,38,null,41,43,45],
+  [null,38,38,38,null,38,45,38,null,38,38,38,null,48,45,41],
+  [null,34,34,34,null,34,41,34,null,34,34,34,null,36,38,41],
+  [null,36,36,36,null,36,43,36,null,36,36,36,null,48,46,43],
+];
+const chordRoots = [[62,65,69],[62,65,72],[58,62,65],[60,64,67]];
+const frequency = note => 440 * 2 ** ((note - 69) / 12);
 
 export function createRinkAudio(){
-  let audio,master,noise;
-  let muted=false;
-  const voices=new Set();
+  let audio,master,musicBus,noise;
+  let muted=false,playing=false,rush=false,volume=.62,musicTimer=null,nextBeat=0,step=0;
+  const voices=new Set(), musicVoices=new Set();
 
   function unlock(){
     const AudioClass=window.AudioContext||window.webkitAudioContext;
@@ -14,6 +22,8 @@ export function createRinkAudio(){
       const limiter=audio.createDynamicsCompressor();
       limiter.threshold.value=-13;limiter.ratio.value=8;
       master.connect(limiter);limiter.connect(audio.destination);
+      musicBus=audio.createGain();musicBus.gain.value=volume;musicBus.connect(master);
+      audio.addEventListener('statechange',syncMusic);
       noise=audio.createBuffer(1,audio.sampleRate,audio.sampleRate);
       const data=noise.getChannelData(0);
       let seed=777,previous=0;
@@ -23,48 +33,125 @@ export function createRinkAudio(){
         data[i]=previous*.68;
       }
     }
-    if(audio?.state==='suspended'||audio?.state==='interrupted')audio.resume().catch(()=>{});
+    if(audio?.state==='suspended'||audio?.state==='interrupted')audio.resume().then(syncMusic).catch(()=>{});
+    else syncMusic();
     return !!audio;
   }
 
-  function voice(source,end,time,release,peak,attack=.004){
+  function voice(source,end,time,release,peak,attack=.004,destination=master){
     const gain=audio.createGain();
+    const pool=destination===musicBus?musicVoices:voices;
     gain.gain.setValueAtTime(.0001,time);
     gain.gain.exponentialRampToValueAtTime(Math.max(peak,.0002),time+attack);
     gain.gain.exponentialRampToValueAtTime(.0001,time+release);
-    end.connect(gain);gain.connect(master);
-    voices.add(source);
+    end.connect(gain);gain.connect(destination);
+    pool.add(source);
     source.onended=()=>{
-      voices.delete(source);source.disconnect();
+      pool.delete(source);source.disconnect();
       if(source!==end)end.disconnect();
       gain.disconnect();
     };
     source.start(time);source.stop(time+release+.02);
   }
-  function tone(time,from,to,release,peak,type='sine'){
+  function tone(time,from,to,release,peak,type='sine',destination=master){
     const osc=audio.createOscillator();osc.type=type;
     osc.frequency.setValueAtTime(from,time);
     if(from!==to)osc.frequency.exponentialRampToValueAtTime(to,time+release*.82);
-    voice(osc,osc,time,release,peak);
+    voice(osc,osc,time,release,peak,.003,destination);
   }
-  function hiss(time,frequency,q,release,peak,attack){
+  function hiss(time,frequency,q,release,peak,attack,destination=master){
     const src=audio.createBufferSource();
     src.buffer=noise;
     const filter=audio.createBiquadFilter();filter.type='bandpass';filter.frequency.value=frequency;filter.Q.value=q;
     src.connect(filter);
-    voice(src,filter,time,release,peak,attack);
+    voice(src,filter,time,release,peak,attack,destination);
+  }
+  function synth(time,note,release,level,cutoff){
+    const osc=audio.createOscillator(),filter=audio.createBiquadFilter();
+    osc.type='sawtooth';osc.frequency.value=frequency(note);
+    filter.type='lowpass';filter.Q.value=2.8;
+    filter.frequency.setValueAtTime(cutoff,time);
+    filter.frequency.exponentialRampToValueAtTime(cutoff*.31,time+release*.94);
+    osc.connect(filter);
+    voice(osc,filter,time,release,level,.004,musicBus);
+  }
+  function technoStep(time,index) {
+    const bar=Math.floor(index/16)%4,beat=index%16;
+    if(beat%4===0) {
+      tone(time,122,44,.32,.66,'sine',musicBus);
+      hiss(time,1850,.55,.023,.14,.002,musicBus);
+    }
+    if(beat===4||beat===12) {
+      hiss(time,1780,.73,.123,.3,.004,musicBus);
+      hiss(time+.014,2800,1.3,.09,.17,.004,musicBus);
+    }
+    if(beat%2===1||beat%4===2) {
+      const open=beat%4===2;
+      hiss(time,open?8100:9800,1.1,open?.136:.045,open?.19:.1,.002,musicBus);
+    }
+    const bass=bassPhrase[bar][beat];
+    if(bass!==null) {
+      synth(time,bass,.15,.22,rush?1600:960);
+      tone(time,frequency(bass-12),frequency(bass-12),.118,.17,'triangle',musicBus);
+    }
+    if(beat===2||beat===7||beat===10||beat===14) {
+      for(const note of chordRoots[bar])synth(time,note,.175,.055,rush?3300:2200);
+    }
+    if(rush&&beat%2===0) {
+      const note=chordRoots[bar][(beat/2)%3]+12;
+      synth(time,note,.11,.095,4300+(beat%4)*220);
+    }
+  }
+  function scheduleMusic() {
+    const time=audio.currentTime;
+    if(nextBeat<time-.07)nextBeat=time+.016;
+    while(nextBeat<time+.105){
+      technoStep(nextBeat,step);
+      nextBeat+=60/148/4;step=(step+1)%64;
+    }
+  }
+  function syncMusic() {
+    const active=playing&&!muted&&volume>0&&!document.hidden&&audio?.state==='running';
+    if(active&&musicTimer===null) {
+      nextBeat=audio.currentTime+.025;
+      scheduleMusic();musicTimer=setInterval(scheduleMusic,28);
+    } else if(!active&&musicTimer!==null) {
+      clearInterval(musicTimer);musicTimer=null;
+      for(const source of musicVoices)source.stop();
+      musicVoices.clear();
+    }
+  }
+  document.addEventListener('visibilitychange',syncMusic);
+
+  function crack(time,impact,boosted) {
+    // A short noisy strike excites the pitched metal partials.
+    hiss(time,4620,1.6,.027,.24+impact*.13,.002);
+    tone(time,1620,1500,.077,.26+impact*.15,'triangle');
+    tone(time+.002,2350,2290,.048,.1+impact*.16);
+    tone(time+.003,970,890,.115,.19,'sine');
+    if(impact>.55||boosted)tone(time,238,94,.1,boosted?.34:.22,'triangle');
   }
   function event(e){
     if(muted||document.hidden||audio?.state!=='running'||voices.size>30)return;
     const t=audio.currentTime+.007,impact=limit((e.speed||0)/1050,.12,1);
     switch(e.type){
-      case 'hit': {
-        const power=impact>.53;
-        tone(t,power?254:790,power?69:315,power?.18:.065,power?.48:.29,power?'triangle':'sine');
-        hiss(t,power?1170:3380,.65,power?.105:.047,.08+impact*.22);
-        if(power)tone(t+.009,117,41,.18,.22);
+      case 'hit':
+        crack(t,impact,false);
         break;
-      }
+      case 'skill':
+        crack(t,1,true);
+        tone(t+.016,241,664,.22,.2,'sawtooth');
+        break;
+      case 'arm':
+        tone(t,387,530,.12,.18,'triangle');
+        tone(t+.069,553,890,.116,.13,'triangle');
+        break;
+      case 'rush':
+        for(const [index,note] of [50,57,62,69,74].entries()){
+          const pitch=frequency(note);
+          tone(t+index*.047,pitch,pitch,.23,.23,'sawtooth');
+        }
+        break;
       case 'wall':
         tone(t,1050,580,.071,.11+.14*impact,'triangle');
         hiss(t,2700,1.1,.064,.09+impact*.14);
@@ -93,9 +180,17 @@ export function createRinkAudio(){
   }
   return {
     unlock,event,
+    setPlaying(value){if(playing!==!!value){playing=!!value;syncMusic();}},
+    setRush(value){rush=!!value;},
+    setMusicVolume(value) {
+      volume=limit(value,0,1);
+      if(musicBus)musicBus.gain.setTargetAtTime(volume,audio.currentTime,.035);
+      syncMusic();
+    },
     setMuted(value){
       muted=!!value;
       if(master)master.gain.setTargetAtTime(muted?0:.56,audio.currentTime,.012);
+      syncMusic();
     }
   };
 }

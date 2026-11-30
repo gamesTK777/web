@@ -1,7 +1,7 @@
-import {TABLE, DT, createMatch, stepMatch, createCPU, cpuTarget, clampMallet} from './physics.mjs';
-import {createRinkRenderer} from './rink-art.mjs';
-import {createRinkAudio} from './rink-audio.mjs';
-import {createOnlineClient, defaultOnlineUrl, normalizeOnlineUrl} from './online.mjs';
+import {TABLE, DT, createMatch, stepMatch, createCPU, cpuTarget, clampMallet, activateSkill, cpuWantsSkill, normalizeRule, normalizeSize} from './physics.mjs?v=power-play-1';
+import {createRinkRenderer} from './rink-art.mjs?v=power-play-1';
+import {createRinkAudio} from './rink-audio.mjs?v=power-play-1';
+import {createOnlineClient, defaultOnlineUrl, normalizeOnlineUrl} from './online.mjs?v=power-play-1';
 import {DEFAULT_ONLINE_URL} from './config.mjs';
 
 const $ = id => document.getElementById(id);
@@ -15,19 +15,29 @@ const horizontal = matchMedia('(orientation: landscape)');
 const touchScreen = matchMedia('(any-pointer: coarse)');
 const allowedQuality = ['auto','high','low'];
 const difficultyNames = {easy:'やさしい',normal:'ふつう',hard:'つよい'};
-const settings = {quality:'auto',muted:false,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches};
+const ruleOptions = {
+  classic:{name:'クラシック', description:'シンプルな7点先取。'},
+  skill:{name:'必殺技バトル', description:'ラリーと失点でゲージをためて、次の一打を強化。'},
+  rush:{name:'パックラッシュ', description:'先に4点に届くとパックが6個に。必殺技と連続得点で逆転を狙えます。'}
+};
+const sizeOptions = {small:'小・機動力',medium:'中・バランス',large:'大・守備範囲'};
+const settings = {quality:'auto',muted:false,music:.62,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches};
+let trialRule='classic',trialSizes=['medium','medium'],onlineSize='medium';
 let storedEndpoint = '';
 try {
   const saved = JSON.parse(localStorage.getItem(settingsKey));
   if (allowedQuality.includes(saved?.quality)) settings.quality = saved.quality;
   if (typeof saved?.muted === 'boolean') settings.muted = saved.muted;
+  if (typeof saved?.music === 'number' && saved.music>=0 && saved.music<=1) settings.music=saved.music;
   if (typeof saved?.reducedMotion === 'boolean') settings.reducedMotion = saved.reducedMotion;
   storedEndpoint = normalizeOnlineUrl(localStorage.getItem('neon-rink777-server') || '');
 } catch {}
 
 let mode = '', layout = 0, difficulty = 'normal', inputStyle = 'dual', cpu, match, client, room;
+let chosenMatch={rule:'classic',sizes:['medium','medium']};
 let screen = 'home', dialogType = '', latest, endpoint, networkMessage = '', terminalRoom = false;
 let last = 0, accumulator = 0, lastEvent = 0, pendingFinish = null, cameraStart = 0, demoClock = 0;
+let lastPhase = '';
 const keys = new Set(), pointers = new Map();
 let targets = [null,null], mousePoint = null;
 const keySets = [['KeyA','KeyD','KeyW','KeyS'],['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']];
@@ -55,6 +65,7 @@ function setText(el, text) {
 }
 function saveSettings() {
   audio.setMuted(settings.muted);
+  audio.setMusicVolume(settings.music);
   $('mute').textContent = settings.muted ? '消音中' : '音声オン';
   $('mute').setAttribute('aria-pressed',String(settings.muted));
   try {localStorage.setItem(settingsKey,JSON.stringify(settings));} catch {}
@@ -83,6 +94,7 @@ function closePanel() {
 }
 function home() {
   closePanel();
+  audio.setPlaying(false);
   mode = ''; match = null; screen = 'home'; latest = null; pendingFinish = null;
   stopOnline();
   resetInput();$('play').hidden=true;$('home').hidden=false;$('brand').hidden=true;
@@ -106,29 +118,62 @@ function updateLayout(force = false) {
   $('stage').dataset.facing=String(mode==='local' && inputStyle==='touch');
   view.layout && drawCourt(latest || match,performance.now());
 }
-function beginOffline(newMode,newInput='dual') {
+function beginOffline(newMode,newInput='dual',options=chosenMatch) {
   audio.unlock();
   mode=newMode;inputStyle=newInput;
-  match=createMatch(); latest=match;
+  chosenMatch=options;
+  match=createMatch(options); latest=match;
   cpu=mode==='solo' ? createCPU(difficulty,1) : null;
   lastEvent=0;pendingFinish=null;accumulator=0;
   resetInput();view.resetEffects();closePanel();showMatch();updateLayout(true);
   updateScore(match);canvas.focus({preventScroll:true});
 }
+function selectField(id,labelText,values,selected,onChange) {
+  const holder=node('div');
+  const label=node('label',labelText);label.htmlFor=id;
+  const select=node('select');select.id=id;
+  for(const [value,text] of Object.entries(values)){
+    const option=node('option',text);option.value=value;select.append(option);
+  }
+  select.value=selected;
+  select.onchange=()=>onChange(select.value);
+  holder.append(label,select);
+  return holder;
+}
+function ruleChooser(sheet) {
+  const description=node('p',ruleOptions[trialRule].description,'rule-note');
+  const choices=Object.fromEntries(Object.entries(ruleOptions).map(([key,rule])=>[key,rule.name]));
+  sheet.append(selectField('matchRule','試合ルール',choices,trialRule,value=>{
+    trialRule=normalizeRule(value);
+    description.textContent=ruleOptions[trialRule].description;
+  }),description);
+}
+function matchSetup(sheet,local) {
+  ruleChooser(sheet);
+  const sizes=node('div',null,'match-sizes');
+  sizes.append(selectField('size0',local?'1Pのマレット':'あなたのマレット',sizeOptions,trialSizes[0],value=>{trialSizes[0]=normalizeSize(value);}));
+  if(local)sizes.append(selectField('size1','2Pのマレット',sizeOptions,trialSizes[1],value=>{trialSizes[1]=normalizeSize(value);}));
+  sheet.append(sizes);
+}
+function offlineOptions(local=false) {
+  return {rule:trialRule,sizes:[trialSizes[0],local?trialSizes[1]:'medium']};
+}
 function showSolo() {
   const sheet=panel('solo','ひとりで遊ぶ');
+  matchSetup(sheet,false);
   const choices=node('div',null,'choices');
   for (const [level,hint] of [['easy','落ち着いて狙える練習向け'],['normal','ラリーと壁反射を楽しむ標準設定'],['hard','隙を読む守備とバンクショット']]) {
-    choices.append(choice(difficultyNames[level],hint,()=>{difficulty=level;beginOffline('solo');},level==='normal'));
+    choices.append(choice(difficultyNames[level],hint,()=>{difficulty=level;beginOffline('solo','dual',offlineOptions());},level==='normal'));
   }
   sheet.append(choices);
 }
 function showLocal() {
   const sheet=panel('local','この端末で2人');
+  matchSetup(sheet,true);
   const choices=node('div',null,'choices');
-  choices.append(choice('対面タッチ','画面の両端から、各自の陣地をドラッグ',()=>beginOffline('local','touch'),touchScreen.matches),
-    choice('WASD 対 矢印キー','1PはWASD、2Pは矢印キーで操作',()=>beginOffline('local','dual'),!touchScreen.matches),
-    choice('マウス 対 矢印キー','1Pはマウス、2Pは矢印キーで操作',()=>beginOffline('local','mouse')));
+  choices.append(choice('対面タッチ','画面の両端から、各自の陣地をドラッグ',()=>beginOffline('local','touch',offlineOptions(true)),touchScreen.matches),
+    choice('WASD 対 矢印キー','1PはWASD、2Pは矢印キーで操作',()=>beginOffline('local','dual',offlineOptions(true)),!touchScreen.matches),
+    choice('マウス 対 矢印キー','1Pはマウス、2Pは矢印キーで操作',()=>beginOffline('local','mouse',offlineOptions(true))));
   sheet.append(choices);
 }
 function showSettings() {
@@ -142,7 +187,11 @@ function showSettings() {
   const reduce=node('input');reduce.type='checkbox';reduce.checked=settings.reducedMotion;reduce.id='motion';
   reduce.onchange=()=>{settings.reducedMotion=reduce.checked;saveSettings();};
   const reduceLabel=node('label');reduceLabel.htmlFor=reduce.id;reduceLabel.append(reduce,'モーション軽減');
-  sheet.append(qualityLabel,quality,reduceLabel,button('完了',closePanel,true));
+  const volume=node('input');volume.type='range';volume.id='musicVolume';volume.min='0';volume.max='100';
+  volume.value=String(Math.round(settings.music*100));
+  const music=node('label','BGM音量 '+volume.value+'%');music.htmlFor=volume.id;
+  volume.oninput=()=>{settings.music=Number(volume.value)/100;music.textContent='BGM音量 '+volume.value+'%';saveSettings();};
+  sheet.append(qualityLabel,quality,music,volume,reduceLabel,button('完了',closePanel,true));
 }
 $('solo').onclick=()=>{audio.unlock();showSolo();};
 $('local').onclick=()=>{audio.unlock();showLocal();};
@@ -160,8 +209,14 @@ function exitMatch() {
 
 function arenaSide() {return mode==='online'?room?.you ?? 0:0;}
 function canControl() {
-  return screen==='play' && !dialogType && (mode!=='online'||room?.phase==='match') && (latest?.phase==='play'||latest?.phase==='serve');
+  return screen==='play' && !dialogType && (mode!=='online'||room?.phase==='match') && ['play','serve','rush'].includes(latest?.phase);
 }
+function useSkill(side) {
+  if(!canControl() || (mode!=='local'&&side!==arenaSide()))return;
+  if(mode==='online')client?.activateSkill();
+  else activateSkill(match,side);
+}
+for(const side of [0,1])$('seat'+side).querySelector('.power-shot').onclick=()=>useSkill(side);
 function controlSide(side,kind) {
   if (mode==='local') {
     if (inputStyle==='touch') return kind==='touch';
@@ -181,7 +236,7 @@ function stopSide(side) {
   else targets[side]=null;
 }
 function sendTarget(side,x,y) {
-  const point=clampMallet(side,x,y);
+  const point=clampMallet(side,x,y,latest?.mallets?.[side]?.size);
   if(mode==='online')client?.move(point.x,point.y);
   else targets[side]=point;
 }
@@ -228,7 +283,13 @@ canvas.addEventListener('pointerleave',event=>{
 });
 canvas.addEventListener('contextmenu',event=>event.preventDefault());
 window.addEventListener('keydown',event=>{
-  if (!canControl()||event.altKey||event.metaKey||event.ctrlKey||!keySets.some(group=>group.includes(event.code))) return;
+  if (!canControl()||event.altKey||event.metaKey||event.ctrlKey) return;
+  if(!event.repeat&&['KeyQ','Slash'].includes(event.code)) {
+    event.preventDefault();
+    useSkill(mode==='local'?Number(event.code==='Slash'):arenaSide());
+    return;
+  }
+  if (!keySets.some(group=>group.includes(event.code))) return;
   event.preventDefault();
   keys.add(event.code);
 });
@@ -292,7 +353,7 @@ function connect(url,code) {
       }
     }
   });
-  if (code) client.join(code);else client.create();
+  if (code) client.join(code,{size:onlineSize});else client.create({rule:trialRule,size:onlineSize});
 }
 function receiveRoom(next) {
   const previous = room;
@@ -335,6 +396,7 @@ function showLobby(code='',info='') {
   server.autocapitalize='off';server.spellcheck=false;
   const serverLabel=node('label','対戦サーバー');serverLabel.htmlFor=server.id;
   if(!configured || networkMessage) sheet.append(serverLabel,server);
+  ruleChooser(sheet);
   const open=desired=>{
     const url=normalizeOnlineUrl(server.value.trim());
     if(!url){networkMessage='対戦サーバーに wss:// から始まるURLを入力してください。';showLobby(desired);return;}
@@ -369,11 +431,13 @@ function share(sheet) {
 function showRoom() {
   const sheet=panel('room','対戦ルーム',()=>{home();});
   sheet.append(node('p',room.code,'code'));
+  const rule=ruleOptions[normalizeRule(room.rule)];
+  sheet.append(node('p',rule.name+' · '+rule.description));
   share(sheet);
   const roster=node('ul',null,'room-roster');
   for(const [i,player] of room.players.entries()) {
     const line=node('li');line.append(node('b',i===room.you?'あなた':'対戦相手'),
-      node('span',!player?'入室待ち':!player.connected?'再接続待ち':player.ready?'準備完了':'準備中'));
+      node('span',!player?'入室待ち':!player.connected?'再接続待ち':(player.ready?'準備完了':'準備中')+' · '+sizeOptions[normalizeSize(player.size)]));
     roster.append(line);
   }
   const ready=button(room.players[room.you]?.ready?'相手の準備を待っています':'準備完了',()=>{
@@ -381,7 +445,13 @@ function showRoom() {
     client?.ready();
   },true);
   ready.disabled=!!room.players[room.you]?.ready||!room.players[1-room.you]?.connected;
-  sheet.append(roster,ready);
+  sheet.append(roster);
+  const mine=room.players[room.you];
+  if(mine&&!mine.ready)sheet.append(selectField('roomMallet','あなたのマレット',sizeOptions,normalizeSize(mine.size),value=>{
+    onlineSize=normalizeSize(value);
+    client?.configureSize(onlineSize);
+  }));
+  sheet.append(ready);
 }
 function showResult(state) {
   const homeSide=arenaSide();
@@ -399,6 +469,7 @@ function showResult(state) {
 
 function updateScore(state) {
   const side=arenaSide();
+  const modeRule=normalizeRule(state.rule);
   for(const i of [0,1]) {
     const seat=$('seat'+i);
     const label=mode==='local'?(i+1)+'P':i===side?'あなた':mode==='solo'?'CPU':'対戦相手';
@@ -406,15 +477,35 @@ function updateScore(state) {
     setText(seat.querySelector('.score'),String(state.score[i]));
     setText(seat.querySelector('.seat-mark'),i===side?'●':'◆');
     setText(seat.querySelector('.seat-cue'),state.phase==='serve'&&state.serveSide===i?'サーブ':'');
+    const skill=state.skill?.[i];
+    const container=seat.querySelector('.power');
+    container.hidden=modeRule==='classic'||!skill;
+    if(!container.hidden) {
+      const charge=Math.floor(skill.charge),armed=skill.armedUntil>state.tick;
+      const control=mode==='local'||i===side;
+      const trigger=container.firstElementChild,meter=container.lastElementChild;
+      const ready=charge>=100&&!armed;
+      container.dataset.armed=String(armed);
+      container.dataset.ready=String(ready);
+      trigger.disabled=!control||!ready||!canControl();
+      setText(trigger.firstElementChild,armed?'次の一打を強化':ready&&control?'必殺技 発動': '必殺技 '+charge+'%');
+      if(meter.value!==charge)meter.value=charge;
+    }
   }
   setText($('matchLabel'),mode==='local'?'この端末で2人':mode==='solo'?'CPU対戦 · '+difficultyNames[difficulty]:'オンライン対戦');
+  setText($('ruleLabel'),ruleOptions[modeRule].name+' · 7点先取');
   $('roomPill').hidden=mode!=='online';setText($('roomPill'),room?.code || '');
   const hint=mode==='local'?{dual:'1P WASD　/　2P 矢印キー',mouse:'1P マウス　/　2P 矢印キー',touch:'両端から各自のマレットをドラッグ'}[inputStyle]
     :touchScreen.matches?'自陣をドラッグ':'マウス または WASD／矢印キー';
-  setText($('instructions'),hint);
+  const keysHint=modeRule==='classic'||touchScreen.matches?'':mode==='local'?'　/　必殺技 1P Q・2P /':'　/　必殺技 Q';
+  setText($('instructions'),hint+keysHint);
   let status='';
   if(state.phase==='serve')status=state.serveSide===side||mode==='local'?'サーブ側がパックを打って開始':'相手のサーブ';
   if(state.phase==='goal')status='ゴール！';
+  if(state.phase==='rush'){
+    const left=Math.max(0,Math.ceil((state.rushUntil-state.tick)*DT));
+    status='パックラッシュ · 残り '+left+' 秒';
+  }
   setText($('status'),status);
 }
 function drawCourt(state,now) {
@@ -440,7 +531,6 @@ function demoFrame(dt,now) {
 }
 let lastDemoEvent=0;
 function matchEvent(event) {
-  if(event.type==='goal')resetInput();
   view.event(event);
   audio.event(event);
 }
@@ -457,7 +547,10 @@ function frame(now) {
         keyboardTargets(match);
         accumulator+=dt;
         while(accumulator>=DT) {
-          if(cpu)targets[1]=cpuTarget(match,cpu);
+          if(cpu) {
+            targets[1]=cpuTarget(match,cpu);
+            if(cpuWantsSkill(match,cpu))activateSkill(match,1);
+          }
           stepMatch(match,targets);accumulator-=DT;
         }
       }
@@ -467,6 +560,10 @@ function frame(now) {
       latest=match;
     }
     if(latest) {
+      if(latest.phase!==lastPhase) {
+        if(['goal','rush','serve'].includes(latest.phase))resetInput();
+        lastPhase=latest.phase;
+      }
       drawCourt(latest,now);updateScore(latest);
       if(latest.phase==='finished' && !dialogType) {
         pendingFinish??=now;
@@ -474,6 +571,8 @@ function frame(now) {
       }else if(latest.phase!=='finished')pendingFinish=null;
     }
   }
+  audio.setRush(latest?.phase==='rush');
+  audio.setPlaying(screen==='play'&&!dialogType&&(!room||room.phase==='match')&&latest?.phase!=='finished');
   requestAnimationFrame(frame);
 }
 saveSettings();

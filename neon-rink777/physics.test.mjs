@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {advanceMallet, clampMallet, cpuTarget, createCPU, createMatch, DT, stepMatch, TABLE} from './physics.mjs';
+import {activateSkill, advanceMallet, clampMallet, cpuTarget, cpuWantsSkill, createCPU, createMatch,
+  DT, normalizeRule, normalizeSize, SIZES, stepMatch, TABLE} from './physics.mjs';
 
 const {width, height, puckRadius, malletRadius, maxMalletSpeed, maxPuckSpeed, goalWidth} = TABLE;
 const magnitude = v => Math.hypot(v.vx, v.vy);
@@ -30,7 +31,7 @@ test('opposing mallets share diagonal speed limits, stay in their own halves, an
   state.mallets.forEach((m, i) => {
     assert.deepEqual({x: m.x, y: m.y}, clampMallet(i, goals[i].x, goals[i].y));
   });
-  const atRelease = state.mallets.map(m => ({x: m.x, y: m.y, vx: 0, vy: 0}));
+  const atRelease = state.mallets.map(m => ({...m, vx: 0, vy: 0}));
   stepMatch(state, [{x:Infinity, y:0}, null]);
   assert.deepEqual(state.mallets, atRelease);
 });
@@ -146,4 +147,132 @@ test('hard CPU deliberately banks around a central defender using the same rails
   assert.deepEqual(state.events.map(e => e.type), ['serve', 'hit', 'wall', 'goal']);
   assert.ok(state.events[2].x === 0 || state.events[2].x === width);
   assert.ok(state.events[1].speed <= maxPuckSpeed);
+});
+
+test('chosen mallet sizes affect both reachable boundaries and swept collision', () => {
+  assert.equal(normalizeRule('unknown'), 'classic');
+  assert.equal(normalizeSize('__proto__'), 'medium');
+  const state = createMatch({sizes: ['small', 'large']});
+  stepMatch(state, [{x:width,y:0},{x:0,y:height}]);
+  assert.equal(state.mallets[0].radius, 22);
+  assert.equal(state.mallets[1].radius, 35);
+  state.mallets.forEach(m => assert.ok(Math.abs(magnitude(m) - SIZES[m.size].speed) < .01));
+  play(state, 150, () => [{x:width,y:0},{x:0,y:height}]);
+  assert.deepEqual({x:state.mallets[0].x,y:state.mallets[0].y}, {x:width-22,y:height/2+22});
+  assert.deepEqual({x:state.mallets[1].x,y:state.mallets[1].y}, {x:35,y:height/2-35});
+  for (const size of ['small', 'large']) {
+    const rim = createMatch({sizes: [size]});
+    rim.mallets[0].x -= 47;
+    play(rim, 50, () => [{x:rim.mallets[0].x,y:height/2}]);
+    assert.equal(rim.events.some(e => e.type === 'hit'), size === 'large');
+  }
+});
+
+test('meter grows through hits and goals conceded, and one armed shot preserves its aim with extra speed', () => {
+  const warm = createMatch({rule:'skill'}), ordinary = createMatch();
+  warm.mallets[1].x = 32;
+  play(warm, 90, () => [{x:260,y:470}]);
+  assert.ok(warm.skill[0].charge >= 20);
+  assert.ok(warm.skill[1].charge >= 38);
+  const charged = createMatch({rule:'skill'});
+  stepMatch(charged);
+  assert.equal(activateSkill(charged,0), false);
+  charged.skill[0].charge = ordinary.skill[0].charge = 100;
+  assert.equal(activateSkill(ordinary,0), false);
+  assert.equal(activateSkill(charged,0), true);
+  assert.equal(activateSkill(charged,0), false);
+  for (const state of [ordinary, charged]) {
+    state.mallets[0].x -= 17;
+    play(state, 25, () => [{x:243,y:468}]);
+  }
+  assert.deepEqual(charged.events.map(e => e.type), ['arm','serve','skill']);
+  assert.equal(charged.skill[0].charge, 0);
+  assert.equal(charged.skill[0].armedUntil, 0);
+  assert.ok(charged.puck.specialUntil > charged.tick);
+  assert.ok(magnitude(charged.puck) > magnitude(ordinary.puck) * 1.25);
+  assert.ok(Math.abs(charged.puck.vx / charged.puck.vy - ordinary.puck.vx / ordinary.puck.vy) < .005);
+});
+
+test('arming expires after five seconds and the CPU arms only when a useful contact is close', () => {
+  const state = createMatch({rule:'skill',firstServe:1});
+  const cpu = createCPU('normal');
+  state.skill[1].charge = 100;
+  assert.equal(cpuWantsSkill(state,cpu),false);
+  state.mallets[1].y = state.puck.y - 56;
+  assert.equal(cpuWantsSkill(state,cpu),true);
+  assert.equal(activateSkill(state,1),true);
+  play(state,600);
+  assert.ok(state.skill[1].armedUntil <= state.tick);
+  play(state,9,() => [null,{x:260,y:390}]);
+  assert.ok(state.events.some(e => e.type === 'hit'));
+  assert.ok(!state.events.some(e => e.type === 'skill'));
+});
+
+function enterRush(score = [3,0], scorer = 0) {
+  const state = createMatch({rule:'rush'});
+  state.phase = 'play';
+  state.score = score;
+  Object.assign(state.puck,{x:260,y:scorer===0?-10:height+10,vx:0,vy:scorer===0?-920:920});
+  stepMatch(state);
+  assert.equal(state.phase,'goal');
+  play(state,120);
+  assert.equal(state.phase,'rush');
+  return state;
+}
+
+test('rush starts once for either side at four, rolls six separate pucks and ends on time without free points', () => {
+  for (const [score,side] of [[[3,0],0],[[0,3],1]]) {
+    const state = enterRush(score,side);
+    const points = state.score.slice();
+    assert.deepEqual(state.pucks.map(puck => puck.id),[0,1,2,3,4,5]);
+    assert.equal(state.events.at(-1).count,6);
+    assert.ok(state.pucks.filter(puck => puck.vy > 0).length === 3);
+    assert.ok(state.pucks.filter(puck => puck.vy < 0).length === 3);
+    play(state,state.rushUntil-state.tick);
+    assert.equal(state.phase,'serve');
+    assert.deepEqual(state.score,points);
+    assert.equal(state.pucks.length,1);
+    assert.equal(state.serveSide,1-side);
+    state.phase='play';
+    Object.assign(state.puck,{x:260,y:side===0?-10:height+10,vx:0,vy:side===0?-920:920});
+    play(state,121);
+    assert.equal(state.phase,'serve');
+    assert.equal(state.events.filter(e => e.type==='rush').length,1);
+  }
+});
+
+test('rush removes just the scored puck and resolves a race for seven by first contact time', () => {
+  const state = enterRush([3,3]);
+  const [first,second] = state.pucks;
+  Object.assign(first,{x:222,y:-10,vx:0,vy:-920});
+  stepMatch(state);
+  assert.deepEqual(state.score,[5,3]);
+  assert.equal(state.phase,'rush');
+  assert.deepEqual(state.pucks.map(p => p.id),[1,2,3,4,5]);
+  assert.equal(state.puck,second);
+  assert.equal(state.events.at(-1).puckId,0);
+  state.score = [6,6];
+  Object.assign(second,{x:222,y:-10,vx:0,vy:-800});
+  Object.assign(state.pucks[1],{x:294,y:height+11,vx:0,vy:920});
+  stepMatch(state);
+  assert.deepEqual(state.score,[6,7]);
+  assert.equal(state.phase,'goal');
+  assert.equal(state.winner,1);
+  assert.equal(state.pucks.length,1);
+  play(state,122);
+  assert.equal(state.phase,'finished');
+  assert.equal(state.events.filter(e=>e.type==='goal').length,3);
+});
+
+test('a trailing player can turn a 4–2 score into a win through ordinary rush contacts', () => {
+  const state = enterRush([3,2]);
+  const opponents = [createCPU('easy',0),createCPU('hard',1)];
+  play(state,Math.round(15 / DT), s => opponents.map(cpu => {
+    const target = cpuTarget(s, cpu);
+    if (cpuWantsSkill(s, cpu)) activateSkill(s, cpu.side);
+    return target;
+  }));
+  assert.equal(state.winner,1);
+  assert.equal(state.phase,'finished');
+  assert.deepEqual(state.score,[4,7]);
 });

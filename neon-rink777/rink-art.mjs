@@ -1,11 +1,13 @@
-import {TABLE} from './physics.mjs';
+import {TABLE,SIZES,normalizeSize} from './physics.mjs?v=power-play-1';
 
 export const COURT = TABLE;
-const {width: W, height: H, goalWidth, puckRadius, malletRadius, postRadius} = TABLE;
+const {width: W, height: H, goalWidth, puckRadius, postRadius} = TABLE;
 const TX = 39, TY = 47, SW = W + TX * 2, SH = H + TY * 2;
 const gateLeft = (W - goalWidth) / 2, gateRight = (W + goalWidth) / 2;
 const ice = {solid:'#89edff', pale:'#eafcff', rgb:'108,220,255', dark:'#124e70', base:'#2796ba'};
 const fire = {solid:'#ff847b', pale:'#fff2e6', rgb:'255,105,97', dark:'#6e2936', base:'#b84e59'};
+const rushGold = {solid:'#ffc96b', pale:'#fff4d8', rgb:'255,198,93'};
+const skillViolet = {solid:'#e6b5ff', pale:'#f9eaff', rgb:'220,155,255'};
 const tau = Math.PI * 2;
 const clamp = (x,min,max) => Math.max(min,Math.min(max,x));
 const rgba = (color,alpha) => 'rgba('+color.rgb+','+clamp(alpha,0,1)+')';
@@ -205,11 +207,24 @@ function buildSurface(viewSide,quality){
   return canvas;
 }
 
-function paintMallet(context,mallet,color,quality){
-  const {x,y}=mallet,r=malletRadius;
+function paintMallet(context,mallet,color,quality,armed,breathe){
+  const {x,y}=mallet;
+  const r=Number.isFinite(mallet.radius)&&mallet.radius>6 ? mallet.radius : SIZES[normalizeSize(mallet.size)].radius;
   if(quality!=='low'){
-    context.fillStyle=radial(context,x,y+2,46,[[0,rgba(color,.26)],[.7,rgba(color,.14)],[1,rgba(color,0)]]);
-    context.fillRect(x-46,y-44,92,92);
+    const glow=r+18;
+    context.fillStyle=radial(context,x,y+2,glow,[[0,rgba(color,.26)],[.7,rgba(color,.14)],[1,rgba(color,0)]]);
+    context.fillRect(x-glow,y+2-glow,glow*2,glow*2);
+  }
+  if(armed){
+    const glow=r+12;
+    if(quality!=='low'){
+      context.fillStyle=radial(context,x,y,glow,[[0,rgba(skillViolet,0)],[.56,rgba(skillViolet,0)],[.8,rgba(skillViolet,.32*breathe)],[1,rgba(skillViolet,0)]]);
+      context.fillRect(x-glow,y-glow,glow*2,glow*2);
+    }
+    context.strokeStyle=rgba(skillViolet,breathe);
+    context.lineWidth=2;
+    context.beginPath();context.arc(x,y,r+5,-Math.PI*.88,-Math.PI*.12);context.stroke();
+    context.beginPath();context.arc(x,y,r+5,Math.PI*.12,Math.PI*.88);context.stroke();
   }
   ellipse(context,x+2.6,y+6,r+3,r,'rgba(3,8,15,.72)');
   ellipse(context,x,y+2,r,r-1,'#0a1420');
@@ -231,17 +246,23 @@ function paintMallet(context,mallet,color,quality){
   }
 }
 
-function paintPuck(context,puck,quality){
+function paintPuck(context,puck,quality,accent){
   const {x,y}=puck,r=puckRadius;
   if(quality!=='low'){
-    context.fillStyle=radial(context,x,y,24,[[0,'#eafaff66'],[.54,'#eafaff2e'],[1,'#eafaff00']]);
-    context.fillRect(x-24,y-24,48,48);
+    const glow=accent?29:24,color=accent??ice;
+    context.fillStyle=radial(context,x,y,glow,[[0,rgba(color,accent?.54:.4)],[.54,rgba(color,accent?.24:.18)],[1,rgba(color,0)]]);
+    context.fillRect(x-glow,y-glow,glow*2,glow*2);
   }
   ellipse(context,x+2,y+4,r+1,r,'#03080ebd');
   disk(context,x,y,r,vertical(context,y-r,y+r,['#ffffff','#f1fbff','#adc1d3','#e4f8ff']));
   disk(context,x,y,r-3,'#07111d');
   disk(context,x,y,r-5.3,radial(context,x-3,y-4,r,[[0,'#577185'],[.62,'#182a3c'],[1,'#0b151f']]));
-  line(context,x-3,y,x+3,y,'#b5d5e3',1.4);
+  if(accent){
+    context.strokeStyle=accent.solid;context.lineWidth=1.75;
+    context.beginPath();context.arc(x,y,r-4,Math.PI*.95,Math.PI*1.75);context.stroke();
+    context.beginPath();context.arc(x,y,r-4,0,Math.PI*.38);context.stroke();
+  }
+  line(context,x-3,y,x+3,y,accent?.pale??'#b5d5e3',1.4);
 }
 
 function paintArena(context,width,height,low){
@@ -274,17 +295,38 @@ function fadeArenaEdges(context,width,height){
   context.fillStyle=verticalMask;context.fillRect(0,0,width,height);context.restore();
 }
 
-function pulseEffects(context,effects,viewSide,reduced,quality,now,winner){
+function paintRush(context,elapsed,reduced){
+  const emergence=clamp(1-elapsed/.74,0,1);
+  roundRect(context,-11,-11,W+22,H+22,11);
+  context.strokeStyle=rgba(rushGold,.38+emergence*(reduced?.19:.47));
+  context.lineWidth=1.5;context.stroke();
+  if(emergence<=0||reduced)return;
+  context.strokeStyle=rgba(rushGold,emergence*.67);context.lineWidth=2.5;
+  context.beginPath();context.ellipse(W/2,H/2,83+181*(1-emergence),87+308*(1-emergence),0,0,tau);context.stroke();
+}
+
+function pulseEffects(context,effects,viewSide,reduced,quality,now,state){
+  const goalLights=[0,0];
+  if(state.phase==='rush'){
+    const reveal=effects.findLast(event=>event.type==='rush');
+    paintRush(context,reveal?Math.max(0,now-reveal.time)/1000:1,reduced);
+  }
   for(const event of effects){
     const t=Math.max(0,(now-event.time)/1000);
     const energy=clamp(event.speed/1370,.18,1);
-    if(event.type==='hit'){
-      const bright=event.side===undefined?ice:teamColor(event.side,viewSide),life=.18 + energy*.16;
+    if(event.type==='hit'||event.type==='skill'){
+      const powered=event.type==='skill',bright=powered?skillViolet:event.side===undefined?ice:teamColor(event.side,viewSide);
+      const life=powered?.39:.18+energy*.16;
       if(t>life)continue;
       const progress=t/life;
       context.strokeStyle=rgba(bright,(1-progress)*(.44+.34*energy)*(reduced?.63:1));
-      context.lineWidth=1+energy*2;
-      context.beginPath();context.arc(event.x,event.y,5+progress*(16+22*energy),0,tau);context.stroke();
+      context.lineWidth=powered?3:1+energy*2;
+      const radius=5+progress*(powered?55:16+22*energy);
+      context.beginPath();context.arc(event.x,event.y,radius,0,tau);context.stroke();
+      if(powered&&!reduced&&quality!=='low'){
+        context.lineWidth=1.2;
+        context.beginPath();context.arc(event.x,event.y,radius*.63,0,tau);context.stroke();
+      }
       if(energy>.52 && !reduced && quality!=='low'){
         for(let n=0;n<9;n++){
           const angle=n*tau/9+event.id*.52,r=(6+n*.6)+(27+n*4)*progress;
@@ -310,8 +352,9 @@ function pulseEffects(context,effects,viewSide,reduced,quality,now,winner){
     }
     if(event.type==='goal' && t<1.1){
       const col=teamColor(event.side,viewSide);
-      const atTop=event.y<H/2,y=atTop?0:H;
-      paintNet(context,y,!atTop,col,clamp(t*10,0,1)*Math.min(1,(1.1-t)*3)*(reduced?.45:1));
+      const atTop=event.y<H/2;
+      const netIntensity=clamp(t*10,0,1)*Math.min(1,(1.1-t)*3)*(reduced?.45:1);
+      goalLights[event.side]=Math.max(goalLights[event.side],netIntensity);
       const perimeter=2*(W+H),phase=t*perimeter*.95;
       for(let i=0;i<95;i++){
         const d=i*perimeter/95,delta=Math.min(Math.abs(d-phase),Math.abs(d-phase+perimeter),Math.abs(d-phase-perimeter));
@@ -319,10 +362,15 @@ function pulseEffects(context,effects,viewSide,reduced,quality,now,winner){
         if(intensity<=0)continue;
         const p=(d+(atTop?W/2:W+H+W/2))%perimeter;
         const pos=p<W?[p,-11]:p<W+H?[W+9,p-W]:p<2*W+H?[2*W+H-p,H+11]:[-9,perimeter-p];
-        disk(context,...pos,reduced?1.8:2.8,rgba(col,(reduced?.48:.88)*intensity));
+        const strength=state.phase==='rush'?.48:.88;
+        disk(context,...pos,reduced?1.8:2.8,rgba(col,(reduced?.42:strength)*intensity));
       }
     }
   }
+  for(const [side,intensity] of goalLights.entries()){
+    if(intensity>0)paintNet(context,side===0?0:H,side===1,teamColor(side,viewSide),intensity);
+  }
+  const {winner}=state;
   if(winner===0||winner===1){
     const col=teamColor(winner,viewSide);
     context.fillStyle=rgba(col,reduced?.058:.115);context.fillRect(0,0,W,H);
@@ -331,16 +379,17 @@ function pulseEffects(context,effects,viewSide,reduced,quality,now,winner){
   }
 }
 
-function paintTrail(context,trail,puck,now,quality,reduced){
+function paintTrail(context,trail,puck,now,quality,reduced,accent,rush){
   const speed=Math.hypot(puck.vx,puck.vy);
   if(speed<345||trail.length<2)return;
-  const opacity=clamp((speed-300)/850,.06,.54)*(reduced?.63:1);
-  const lifetime=quality==='low'?70:115;
+  const opacity=clamp((speed-300)/850,.06,.54)*(reduced?.63:1)*(rush?.75:1);
+  const lifetime=quality==='low'?70:rush?86:115;
+  const color=accent??ice;
   for(let i=0;i<trail.length-1;i++){
     const a=trail[i],b=trail[i+1],f=1-(now-a.now)/lifetime;
     if(f<=0||Math.hypot(a.x-b.x,a.y-b.y)>100)continue;
     context.lineCap='round';
-    line(context,a.x,a.y,b.x,b.y,'rgba(188,239,255,'+opacity*f*f+')',Math.max(1,f*(quality==='low'?4:7)));
+    line(context,a.x,a.y,b.x,b.y,rgba(color,opacity*f*f),Math.max(1,f*(quality==='low'||rush?4:7)));
   }
 }
 
@@ -358,7 +407,7 @@ export function createRinkRenderer(canvas){
   const surface=canvasFor(SW,SH),surfaceContext=surface.getContext('2d');
   const angled=canvasFor(SW,SH),angledContext=angled.getContext('2d');
   const cache=new Map();
-  const events=[],trail=[];
+  const events=[],trails=new Map();
   let layout=null,previousRaf=0,intervalMean=16.7,adaptive='high',frameCounter=0,background;
   let serial=-1;
 
@@ -440,12 +489,12 @@ export function createRinkRenderer(canvas){
       if(!event)return;
       if(Number.isFinite(event.id)&&event.id<=serial)return;
       if(Number.isFinite(event.id))serial=event.id;
-      if(event.type==='serve')trail.length=0;
-      if(!['hit','wall','post','goal'].includes(event.type))return;
+      if(event.type==='serve'||event.type==='rush')trails.clear();
+      if(!['hit','wall','post','goal','skill','rush'].includes(event.type))return;
       events.push({...event, time:performance.now(),speed:Number.isFinite(event.speed)?event.speed:0});
       if(events.length>20)events.shift();
     },
-    resetEffects(){events.length=0;trail.length=0;serial=-1;},
+    resetEffects(){events.length=0;trails.clear();serial=-1;},
     draw(state,{orientation=0,title=0,quality='auto',reducedMotion=false,viewSide=0,now=performance.now()}={}){
       if(!context||!state)return;
       const box=canvas.getBoundingClientRect(),width=box.width,height=box.height;
@@ -460,21 +509,37 @@ export function createRinkRenderer(canvas){
       previousRaf=now;
       const grade=quality==='auto'?adaptive:quality;
       resize(width,height,grade,reducedMotion&&title<.5?0:clamp(title,0,1),(orientation+4)%4);
-      const {puck,mallets}=state,g=surfaceContext;
-      if(!puck||!mallets)return;
+      const {mallets}=state,g=surfaceContext;
+      const pucks=Array.isArray(state.pucks)?state.pucks:state.puck?[state.puck]:[];
+      if(!mallets)return;
       const key=viewSide+grade;
       if(!cache.has(key))cache.set(key,buildSurface(viewSide,grade));
       g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,SW,SH);g.drawImage(cache.get(key),0,0);
       g.translate(TX,TY);
       while(events.length&&now-events[0].time>1130)events.shift();
-      while(trail.length&&now-trail[0].now>130)trail.shift();
-      if(state.phase==='play'){
-        if(!trail.length||now-trail.at(-1).now>10)trail.push({x:puck.x,y:puck.y,now});
-        paintTrail(g,trail,puck,now,grade,reducedMotion);
-      }else trail.length=0;
-      pulseEffects(g,events,viewSide,reducedMotion,grade,now,state.winner);
-      for(let i=0;i<mallets.length;i++)paintMallet(g,mallets[i],teamColor(i,viewSide),grade);
-      paintPuck(g,puck,grade);
+      const rush=state.phase==='rush',inMotion=state.phase==='play'||rush;
+      const accentFor=puck=>puck.specialUntil>state.tick?skillViolet:rush?rushGold:null;
+      if(!inMotion)trails.clear();
+      else{
+        const active=new Set();
+        for(const [index,puck] of pucks.entries()){
+          const id=puck.id??index;
+          active.add(id);
+          if(!trails.has(id))trails.set(id,[]);
+          const trail=trails.get(id);
+          while(trail.length&&now-trail[0].now>130)trail.shift();
+          if(!trail.length||now-trail.at(-1).now>10)trail.push({x:puck.x,y:puck.y,now});
+          paintTrail(g,trail,puck,now,grade,reducedMotion,accentFor(puck),rush);
+        }
+        for(const id of trails.keys())if(!active.has(id))trails.delete(id);
+      }
+      pulseEffects(g,events,viewSide,reducedMotion,grade,now,state);
+      const breathe=reducedMotion?.8:.74+.22*Math.sin(now/180);
+      for(let i=0;i<mallets.length;i++){
+        const armed=state.skill?.[i]?.armedUntil>state.tick;
+        paintMallet(g,mallets[i],teamColor(i,viewSide),grade,armed,breathe);
+      }
+      for(const puck of pucks)paintPuck(g,puck,grade,accentFor(puck));
       if(background.vignette)context.clearRect(0,0,width,height);
       context.drawImage(background.image,0,0,width,height);
       drawTable(surface);
