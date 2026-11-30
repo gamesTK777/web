@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070b12">
+  <meta name="description" content="光るアリーナで7点先取のエアーホッケー。ひとりでも、同じ画面でも、招待リンクでも対戦できます。">
+  <title>NEON RINK 777 | TK777 ARCADE</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a href="https://gamestk777.github.io/web/" class="portal" aria-label="TK777 ARCADEに戻る"><span aria-hidden="true">‹</span> TK777 ARCADE</a>
+    <a href="./" id="brand" class="brand" hidden>NEON RINK <span>777</span></a>
+    <div class="utilities">
+      <button id="mute" class="tool" aria-pressed="false">音声オン</button>
+      <button id="settings" class="tool">設定</button>
+    </div>
+  </header>
+  <main id="home">
+    <div class="hero">
+      <section class="intro" aria-labelledby="rinkTitle">
+        <p class="eyebrow"><i></i> エアーホッケー</p>
+        <h1 id="rinkTitle"><span>NEON</span><span>RINK <b>777</b></span></h1>
+        <p class="intro-text">壁に当てて、守りを抜く。<br>7点先取のエアーホッケー対決。</p>
+        <div class="modes" aria-label="対戦モード">
+          <button id="solo" class="mode primary"><span class="mode-icon" aria-hidden="true">●</span><span>ひとりで遊ぶ<small>CPU対戦・3つの難易度</small></span><span class="mode-tail" aria-hidden="true">›</span></button>
+          <button id="local" class="mode"><span class="mode-icon" aria-hidden="true">●●</span><span>この端末で2人<small>キーボード・マウス・対面タッチ</small></span><span class="mode-tail" aria-hidden="true">›</span></button>
+          <button id="network" class="mode"><span class="mode-icon" aria-hidden="true">◎</span><span>オンライン対戦<small>招待リンク・部屋コード</small></span><span class="mode-tail" aria-hidden="true">›</span></button>
+        </div>
+      </section>
+      <figure class="featured" aria-label="実際のホッケー台のデモ">
+        <canvas id="preview" aria-hidden="true"></canvas>
+      </figure>
+    </div>
+  </main>
+  <main id="play" hidden>
+    <div class="match-head"><button id="exit" class="tool">対戦を終了</button><div><b id="matchLabel"></b><small>7点先取</small></div><div id="roomPill" class="room-pill" hidden></div></div>
+    <section id="stage" class="stage" aria-label="エアーホッケーの台">
+      <div id="seat0" class="seat seat0"><span class="seat-mark" aria-hidden="true">●</span><div><span class="seat-label"></span><small class="seat-cue"></small></div><b class="score">0</b></div>
+      <div id="court"><canvas id="rink" tabindex="0" aria-label="対戦台。マレットを動かしてパックを打ち返します"></canvas></div>
+      <div id="seat1" class="seat seat1"><span class="seat-mark" aria-hidden="true">◆</span><div><span class="seat-label"></span><small class="seat-cue"></small></div><b class="score">0</b></div>
+    </section>
+    <footer class="match-foot"><p id="instructions"></p><p id="status" role="status" aria-live="polite"></p></footer>
+  </main>
+  <dialog id="dialog" aria-labelledby="dialogTitle"><div id="pane"></div></dialog>
+  <noscript>プレイにはJavaScriptを有効にしてください。</noscript>
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>
