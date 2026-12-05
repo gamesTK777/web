@@ -50,3 +50,58 @@
 .touch-controls{display:none!important}.show-button-controls .touch-controls{display:grid!important;margin-top:10px}
 @media(max-width:560px){.gesture-pad{padding:10px 8px}.gesture-heading>span{font-size:8px;letter-spacing:1px}.gesture-heading small{font-size:7px}.gesture-guide{font-size:8px;gap:8px 3px}.gesture-guide b{font-size:15px;width:14px}.session-active .board-frame{max-width:calc((100svh - 245px)/2)}}
 @media(max-width:340px){.gesture-heading small{display:none}.gesture-guide{font-size:7px;gap:8px 2px}.gesture-guide span{gap:2px}}
+
+.gamepad-status {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  min-height:18px;
+  margin:0 0 7px;
+  color:#a2b5c7;
+  font-size:11px;
+  line-height:1.45;
+}
+.gamepad-status::before {
+  content:'';
+  flex:0 0 6px;
+  height:6px;
+  border:1px solid currentColor;
+  border-radius:50%;
+}
+.gamepad-status[data-state='connected'] { color:var(--mint); }
+.gamepad-status[data-state='connected']::before {
+  background:currentColor;
+  box-shadow:0 0 9px #b7ff635c;
+}
+.gamepad-status[data-state='unsupported'],.gamepad-status[data-state='unavailable'] { color:#f0c88d; }
+
+.gamepad-help { margin:20px 0; }
+.gamepad-bindings {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.18fr);
+  column-gap:12px;
+  margin:12px 0;
+  padding:6px 14px;
+  background:#09131e;
+  border-radius:8px;
+  font-size:12px;
+  line-height:1.5;
+}
+.gamepad-bindings dt,.gamepad-bindings dd {
+  margin:0;
+  padding:7px 0;
+  border-bottom:1px solid #213243;
+}
+.gamepad-bindings dt:last-of-type,.gamepad-bindings dd:last-of-type { border-bottom:0; }
+.gamepad-bindings dd { color:#b4c4d5; }
+.gamepad-bindings dd span { color:var(--mint); }
+body[data-gamepad-navigation] :is(#overlay-content,#help-dialog,#ranking-dialog) :is(button,input):focus {
+  outline:2px solid var(--mint);
+  outline-offset:2px;
+}
+body[data-gamepad-navigation] .primary-button:focus { outline-offset:3px; }
+@media(max-width:560px) {
+  .gamepad-status { font-size:10px; }
+  .session-active .gamepad-status[data-state='waiting'] { display:none; }
+  .gamepad-bindings { padding:4px 10px; }
+}

@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0a101b">
-  <meta name="description" content="NEON SHIFT — 3つのスキルで限界を超える、TK777の新しいブロックパズル。PCでもスマホでも。">
+  <meta name="description" content="NEON SHIFT — 3つのスキルで限界を超える、TK777のブロックパズル。キーボード・タッチ・ゲームパッドに対応。">
   <title>NEON SHIFT / TETRIS — TK777 ARCADE</title>
-  <link rel="stylesheet" href="v2/style.css?v=touch-2">
+  <link rel="stylesheet" href="v2/style.css?v=gamepad-1">
   <link rel="stylesheet" href="../shared/portal-return.css">
   <link rel="stylesheet" href="../shared/fullscreen.css?v=20261108-fullscreen">
   <link rel="stylesheet" href="../shared/fullscreen-games.css?v=20261108-fullscreen">
@@ -36,15 +36,16 @@
 
       <section class="play-column" aria-label="ゲーム画面">
         <div class="board-top"><span><i></i> <span id="status">READY TO SHIFT</span></span><div class="board-view-tools"><button type="button" id="tetrisFullscreen" class="" data-game-fullscreen data-fullscreen-target=".shell" aria-pressed="false">⛶ 全画面</button><button id="pause" aria-label="一時停止" disabled>Ⅱ <span>PAUSE</span></button></div></div>
+        <p id="gamepad-status" class="gamepad-status" role="status" data-state="waiting">ゲームパッドを接続してボタンを押す</p>
         <div class="board-frame" id="board-frame">
-          <canvas id="board" width="600" height="1200" tabindex="0" aria-label="ゲーム盤面。タップで回転、左右スワイプで移動、下フリックで落下、上フリックでホールド。キーボード操作にも対応。"></canvas>
+          <canvas id="board" width="600" height="1200" tabindex="0" aria-label="ゲーム盤面。タップで回転、左右スワイプで移動、下フリックで落下、上フリックでホールド。キーボードとゲームパッドにも対応。"></canvas>
           <div class="board-grain" aria-hidden="true"></div>
           <div id="toast" class="board-toast" aria-live="polite"></div>
           <div id="overlay" class="overlay">
             <div id="overlay-content">
               <span class="intro-symbol" aria-hidden="true">✦</span><p class="eyebrow">BREAK YOUR LIMIT</p><h2>次の一手で、<br><em>流れを変えろ。</em></h2><p class="overlay-copy">ブロックをつなげて、エネルギーを解放。<br>3つのスキルが、ピンチをチャンスに。</p>
               <div class="mode-picker" aria-label="ゲームモード"><button data-mode="arcade" class="selected" aria-pressed="true">ARCADE<small>スキルでハイスコア</small></button><button data-mode="sprint" aria-pressed="false">40 LINES<small>スキルなしのタイム挑戦</small></button></div>
-              <button id="start" class="primary-button">PLAY NOW <span>→</span></button><p class="start-hint">タップして開始 / Enter</p>
+              <button id="start" class="primary-button">PLAY NOW <span>→</span></button><p class="start-hint">タップ / Enter / ゲームパッドの決定</p>
             </div>
           </div>
           <div id="cascade-indicator" class="cascade-indicator" hidden>⇊ AVALANCHE <span></span></div>
@@ -75,7 +76,39 @@
     <footer class="footer"><div><span>CONTROLS</span><span><kbd>←</kbd><kbd>→</kbd> 移動</span><span><kbd>↑</kbd> 回転</span><span><kbd>SPACE</kbd> 落下</span><span><kbd>C</kbd> ホールド</span><span><kbd>1</kbd>–<kbd>3</kbd> スキル</span></div><button id="settings">操作・設定 ↗</button></footer>
   </main>
 
-  <dialog id="help-dialog" aria-labelledby="help-title"><div class="dialog-top"><span class="eyebrow">HOW TO SHIFT</span><button id="close-help" aria-label="閉じる">×</button></div><h2 id="help-title">ひとつ先のプレイへ。</h2><p>横一列をブロックで埋めると消去。上まで積み上がるとゲーム終了です。ARCADEでは10ラインごとにレベルと落下速度が上がります。</p><div class="help-grid"><span>左右移動</span><b>← → / A D</b><span>右回転 / 左回転</span><b>↑・X / Z</b><span>ソフト / ハードドロップ</span><b>↓・S / Space</b><span>ホールド（1設置につき1回）</span><b>C / Shift</b><span>スキル / 一時停止</span><b>1 2 3 / P・Esc</b></div><p>スマホでは盤面またはその下の操作エリアを使います。タップで右回転、左右スワイプで移動。指を止めると横移動も止まります。素早い下フリックで一気に落下、ゆっくり下にドラッグするとソフトドロップ、上フリックでホールド。着地点の輪郭が落下位置の目印です。補助ボタンは下の設定で表示できます（1回押すごとに1操作）。PCでは矢印キーの長押しで移動できます。</p><h3>3つの切り札</h3><p>エネルギーは設置とライン消去で獲得。PULSEは一番下のブロックがある段から上へ3段を消去（スコア・ライン数には加算されません）。AVALANCHEは200ポイントで発動。積んだブロックが1マスずつ隙間へ崩れ落ち、そろった列を消して連鎖します。連鎖中は操作を一時停止し、連鎖数に応じた得点が入ります。PRISMは現在位置付近を優先し、置けなければ上部に I を出します。</p><p>40 LINESはスキルなし・一定速度で40ラインまでのタイムを競います。自己ベストはこのブラウザーに保存されます。ゲーム終了後に任意のニックネームで共有ランキングに登録できます。旧版の2人対戦はページ上部のリンクから遊べます。</p><label class="setting-row"><span>補助の操作ボタンを表示</span><input type="checkbox" id="button-controls"></label><label class="setting-row"><span>画面揺れ・粒子演出を控える</span><input type="checkbox" id="reduced-motion"></label><button id="close-help-bottom" class="primary-button">わかった、遊んでみる →</button></dialog>
+  <dialog id="help-dialog" aria-labelledby="help-title">
+    <div class="dialog-top"><span class="eyebrow">HOW TO SHIFT</span><button id="close-help" aria-label="閉じる">×</button></div>
+    <h2 id="help-title">ひとつ先のプレイへ。</h2>
+    <p>横一列をブロックで埋めると消去。上まで積み上がるとゲーム終了です。ARCADEでは10ラインごとにレベルと落下速度が上がります。</p>
+    <div class="help-grid"><span>左右移動</span><b>← → / A D</b><span>右回転 / 左回転</span><b>↑・X / Z</b><span>ソフト / ハードドロップ</span><b>↓・S / Space</b><span>ホールド（1設置につき1回）</span><b>C / Shift</b><span>スキル / 一時停止</span><b>1 2 3 / P・Esc</b></div>
+    <p>スマホでは盤面またはその下の操作エリアを使います。タップで右回転、左右スワイプで移動。指を止めると横移動も止まります。素早い下フリックで一気に落下、ゆっくり下にドラッグするとソフトドロップ、上フリックでホールド。着地点の輪郭が落下位置の目印です。補助ボタンは下の設定で表示できます（1回押すごとに1操作）。PCでは矢印キーの長押しで移動できます。</p>
+    <section class="gamepad-help" aria-labelledby="gamepad-help-title">
+      <h3 id="gamepad-help-title">ゲームパッド</h3>
+      <p>コントローラーを端末に接続し、ブラウザーでこのページを直接開いてボタンを押してください。標準配置として認識されるゲームパッドに対応します。</p>
+      <p>ボタン名は Xbox / PlayStation / Nintendo の順です。</p>
+      <dl class="gamepad-bindings">
+        <dt>左右移動</dt><dd>十字キー・左スティックの左右</dd>
+        <dt>ソフトドロップ</dt><dd>十字キー・左スティックの下</dd>
+        <dt>右回転</dt><dd>下ボタン <span>A / × / B</span></dd>
+        <dt>左回転</dt><dd>左ボタン <span>X / □ / Y</span></dd>
+        <dt>ホールド</dt><dd>上ボタン <span>Y / △ / X</span></dd>
+        <dt>ハードドロップ</dt><dd>右肩ボタン <span>RB / R1 / R</span></dd>
+        <dt>PULSE BREAK</dt><dd>左肩ボタン <span>LB / L1 / L</span></dd>
+        <dt>AVALANCHE</dt><dd>左トリガー <span>LT / L2 / ZL</span></dd>
+        <dt>PRISM SHIFT</dt><dd>右トリガー <span>RT / R2 / ZR</span></dd>
+        <dt>開始・一時停止・再開</dt><dd><span>Menu / Options / ＋</span></dd>
+        <dt>操作・設定を開く</dt><dd><span>View / Create・Share / −</span></dd>
+      </dl>
+      <p>メニューでは十字キー・左スティックで選択し、下ボタン（A / × / B）で決定、右ボタン（B / ○ / A）で戻ります。</p>
+      <p>ゲームパッドで開始して音が出ないときは、画面をクリックするかキーボードを一度押してください。</p>
+    </section>
+    <h3>3つの切り札</h3>
+    <p>エネルギーは設置とライン消去で獲得。PULSEは一番下のブロックがある段から上へ3段を消去（スコア・ライン数には加算されません）。AVALANCHEは200ポイントで発動。積んだブロックが1マスずつ隙間へ崩れ落ち、そろった列を消して連鎖します。連鎖中は操作を一時停止し、連鎖数に応じた得点が入ります。PRISMは現在位置付近を優先し、置けなければ上部に I を出します。</p>
+    <p>40 LINESはスキルなし・一定速度で40ラインまでのタイムを競います。自己ベストはこのブラウザーに保存されます。ゲーム終了後に任意のニックネームで共有ランキングに登録できます。旧版の2人対戦はページ上部のリンクから遊べます。</p>
+    <label class="setting-row"><span>補助の操作ボタンを表示</span><input type="checkbox" id="button-controls"></label>
+    <label class="setting-row"><span>画面揺れ・粒子演出を控える</span><input type="checkbox" id="reduced-motion"></label>
+    <button id="close-help-bottom" class="primary-button">わかった、遊んでみる →</button>
+  </dialog>
   <dialog id="ranking-dialog" aria-labelledby="ranking-title">
     <div class="dialog-top"><span class="eyebrow">GLOBAL LEADERBOARD</span><button id="ranking-close" aria-label="ランキングを閉じる">×</button></div>
     <h2 id="ranking-title">ARCADE / TOP 10</h2><p id="ranking-result"></p>
@@ -83,7 +116,7 @@
     <div class="ranking-table-wrap"><table class="ranking-table"><thead><tr><th>#</th><th>PLAYER</th><th id="ranking-value-label">SCORE</th><th>LINES</th></tr></thead><tbody id="ranking-rows"></tbody></table></div>
     <div class="ranking-bottom"><p id="ranking-status" role="status"></p><button id="ranking-refresh" class="secondary-button">更新 ↻</button></div><p class="ranking-notice">AVALANCHE SEASON · ARCADEは得点順、40 LINESはクリアタイム順。<br>同記録は副記録、登録順で決定。通信できないときもゲームは遊べます。</p>
   </dialog>
-  <script type="module" src="v2/app.mjs?v=20261122-vocal-bgm"></script>
+  <script type="module" src="v2/app.mjs?v=gamepad-1"></script>
   <script type="module" src="../shared/fullscreen.mjs?v=20261108-fullscreen"></script>
 </body>
 </html>

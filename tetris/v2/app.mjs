@@ -1,6 +1,7 @@
 import {GameAudio,MUSIC_TRACKS} from './audio.mjs?v=20261122-vocal-bgm';
 import {ClearEffects} from './clear-effects.mjs';
 import {KeyboardInput,GestureInput,bindGestures,KEY_ACTIONS} from './input.mjs?v=touch-2';
+import {GamepadInput} from './gamepad.mjs?v=gamepad-1';
 import {beginRankingRun, showRanking} from './ranking.mjs';
 import {Game, SHAPES, COLORS, SKILLS, MAX_ENERGY} from './engine.mjs';
 
@@ -14,6 +15,8 @@ const soundtrack=new GameAudio(), clearEffects=new ClearEffects();
 let last=performance.now(), hudTime=0, toastTime=0;
 let reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const keyboard=new KeyboardInput(), gestures=new GestureInput(name=>action(name));
+const gamepad=new GamepadInput(), gamepadStatus=$('gamepad-status');
+let gamepadAvailable=typeof navigator.getGamepads==='function', usingGamepad=false;
 let gestureBinding=null;
 let records={arcade:0,sprint:null};
 try {
@@ -110,6 +113,7 @@ function bindIntro() {
 function resetInput(){keyboard.reset();gestureBinding?.reset();}
 function start() {
   document.body.classList.add('session-active');
+  gamepad.reset();usingGamepad=false;
   initAudio();clearEffects.reset();resetInput();particles=[];beams=[];trails=[];fallingCells=[];shake=0;flash=0;
   toastTime=0;$('toast').classList.remove('visible');
   game=new Game({mode,onEvent:event});soundtrack.setPlaying(true,true);rankingSession=beginRankingRun(mode);overlay.hidden=true;$('pause').disabled=false;
@@ -118,22 +122,26 @@ function start() {
 }
 function home() {
   soundtrack.setPlaying(false);clearEffects.reset();
+  gamepad.reset();usingGamepad=false;
   document.body.classList.remove('session-active');
   resetInput();game=null;particles=[];beams=[];trails=[];overlay.hidden=false;
   content.innerHTML=intro;bindIntro();$('pause').disabled=true;updateHud();$('start').focus({preventScroll:true});
 }
 function pause() {
   if(!game||game.state!=='playing')return;
+  gamepad.reset();
   soundtrack.setPlaying(false);game.state='paused';resetInput();overlay.hidden=false;
   content.innerHTML='<span class="intro-symbol">Ⅱ</span><p class="eyebrow">TAKE A BREATH</p><h2>ひと休み。</h2><p class="overlay-copy">次の一手を、ゆっくり考えよう。</p><button id="resume" class="primary-button">RESUME <span>→</span></button><button id="return-home" class="secondary-button">このプレイを終了してモード選択へ</button>';
   $('resume').onclick=resume;$('return-home').onclick=home;updateHud();$('resume').focus({preventScroll:true});
 }
 function resume() {
   if(game?.state!=='paused'||dialog.open||rankingDialog.open)return;
+  gamepad.reset();usingGamepad=false;
   initAudio();game.state='playing';soundtrack.setPlaying(true);overlay.hidden=true;last=performance.now();resetInput();updateHud();canvas.focus({preventScroll:true});
 }
 function finish() {
   if(!game||!['over','won'].includes(game.state))return;
+  gamepad.reset();usingGamepad=false;
   soundtrack.setPlaying(false);resetInput();const record=saveRecord(),won=game.state==='won';overlay.hidden=false;$('pause').disabled=true;
   content.innerHTML=`<span class="intro-symbol">${won?'✦':'◇'}</span><p class="eyebrow">${record?'NEW PERSONAL BEST':won?'MISSION COMPLETE':'KEEP SHIFTING'}</p><h2>${won?'40ライン、突破。':'もう一度、その先へ。'}</h2><div class="result-score">${won?time(game.elapsed,true):game.score.toLocaleString()}</div><p class="result-detail">${won?'CLEAR TIME':'SCORE'}<br>${game.lines} LINES / LEVEL ${game.level} / ${time(game.elapsed)}</p><button id="retry" class="primary-button">PLAY AGAIN <span>↻</span></button><button id="return-home" class="secondary-button">モード選択へ</button>`;
   $('retry').onclick=start;$('return-home').onclick=home;updateHud();$('retry').focus({preventScroll:true});tone(won?[440,660,880,1100]:[330,220,110],.22);
@@ -151,7 +159,97 @@ function action(name) {
   if(name in SKILLS&&!game.useSkill(name))tone([100],.06,'triangle');
   updateHud();
 }
+const gamepadMessages={
+  waiting:'ゲームパッドを接続してボタンを押す',
+  connected:'ゲームパッド接続済み',
+  unsupported:'このコントローラーは標準配置に未対応です',
+  unavailable:'この画面ではゲームパッドを利用できません',
+};
+function padPanel(){return dialog.open?dialog:rankingDialog.open?rankingDialog:game?.state==='playing'?null:content;}
+
+function movePadFocus(panel,direction){
+  const horizontal=direction==='left'||direction==='right';
+  const step=direction==='left'||direction==='up'?-1:1;
+  const focused=document.activeElement;
+  if(horizontal&&panel.contains(focused)&&focused.matches('input[type="range"]')){
+    const previous=focused.value;
+    if(step<0)focused.stepDown();else focused.stepUp();
+    if(focused.value!==previous)focused.dispatchEvent(new Event('input',{bubbles:true}));
+    return;
+  }
+  if(horizontal&&panel===content&&!game){
+    const modes=[...content.querySelectorAll('[data-mode]')];
+    const index=modes.indexOf(focused);
+    const from=index<0?modes.findIndex(button=>button.dataset.mode===mode):index;
+    modes[(from+step+modes.length)%modes.length]?.focus();
+    return;
+  }
+  const controls=[...panel.querySelectorAll('button,input:not([type="hidden"])')].filter(control=>!control.disabled&&control.getClientRects().length);
+  const index=controls.indexOf(focused);
+  const next=index<0?(step<0?controls.length-1:0):(index+step+controls.length)%controls.length;
+  controls[next]?.focus();
+}
+
+function padMenu(command,panel){
+  if(['left','right','up','down'].includes(command)){movePadFocus(panel,command);return;}
+  if(panel!==content){
+    if(command==='back'||command==='menu'||(command==='help'&&panel===dialog)){panel.close();return;}
+  }else{
+    if(command==='help'){openHelp();return;}
+    if(command==='back'){if(game?.state==='paused')resume();else if(game)home();return;}
+    if(command==='menu'){
+      if(game?.state==='paused')resume();
+      else{
+        const focused=document.activeElement;
+        if(!game&&content.contains(focused)&&focused.matches('[data-mode]'))focused.click();
+        start();
+      }
+      return;
+    }
+  }
+  if(command!=='confirm')return;
+  const focused=document.activeElement;
+  const selected=panel.contains(focused)&&focused.matches('button:not(:disabled),input[type="checkbox"]:not(:disabled)')?focused:
+    panel===content?panel.querySelector('.primary-button'):null;
+  selected?.click();
+  if(selected?.matches('[data-mode]'))$('start').focus();
+}
+
+function pollGamepad(now){
+  if(document.hidden||!document.hasFocus()){gamepad.reset();return;}
+  let pads=[];
+  if(gamepadAvailable){
+    try{pads=navigator.getGamepads();}catch{gamepadAvailable=false;}
+  }
+  const wasConnected=gamepad.connected;
+  const panel=padPanel(), commands=gamepad.poll(pads,now,panel?'menu':'play');
+  const status=!gamepadAvailable?'unavailable':gamepad.connected?'connected':gamepad.unsupported?'unsupported':'waiting';
+  if(gamepadStatus&&gamepadStatus.dataset.state!==status){
+    gamepadStatus.dataset.state=status;
+    gamepadStatus.textContent=gamepadMessages[status];
+  }
+  if(wasConnected&&!gamepad.connected&&usingGamepad){usingGamepad=false;pause();return;}
+
+  for(const command of commands){
+    const previous=game;
+    if(panel){document.body.dataset.gamepadNavigation='';padMenu(command,panel);}
+    else if(command==='menu')pause();
+    else if(command==='help')openHelp();
+    else{gestureBinding?.reset();action(command);}
+    if(game?.state==='playing')usingGamepad=true;
+    if(previous!==game||padPanel()!==panel){gamepad.reset();break;}
+  }
+}
+
+function unlockAudioFromPage(event){
+  if(event.isTrusted&&game?.state==='playing'&&
+    (soundtrack.ctx?.state!=='running'||(soundtrack.musicEnabled&&soundtrack.media?.paused)))initAudio();
+}
+document.addEventListener('pointerdown',()=>{delete document.body.dataset.gamepadNavigation;},true);
+document.addEventListener('click',unlockAudioFromPage,true);
 document.addEventListener('keydown',e=>{
+  delete document.body.dataset.gamepadNavigation;
+  if(!e.repeat)unlockAudioFromPage(e);
   if(dialog.open||rankingDialog.open||e.ctrlKey||e.metaKey||e.altKey||e.target.matches('input,select,textarea')||e.target.isContentEditable){resetInput();return;}
   if(['Space','Enter'].includes(e.code)&&e.target.closest('button,a'))return;
   if(e.code==='Enter'&&!game){e.preventDefault();start();return;}
@@ -160,28 +258,28 @@ document.addEventListener('keydown',e=>{
     e.preventDefault();if(e.repeat)return;game.state==='paused'?resume():pause();return;
   }
   if(!KEY_ACTIONS[e.code]||game?.state!=='playing'||game.cascade)return;
-  e.preventDefault();gestureBinding?.reset();const name=keyboard.press(e.code,e.repeat);if(name)action(name);
+  e.preventDefault();gestureBinding?.reset();const name=keyboard.press(e.code,e.repeat);if(name){usingGamepad=false;action(name);}
 });
 window.addEventListener('keyup',e=>keyboard.release(e.code),true);
 gestureBinding=bindGestures([canvas,$('gesture-pad')].filter(Boolean),{
   input:gestures,enabled:()=>game?.state==='playing'&&!game.cascade&&!dialog.open&&!rankingDialog.open,
-  unit:()=>canvas.getBoundingClientRect().width/10,onBegin:()=>keyboard.reset()
+  unit:()=>canvas.getBoundingClientRect().width/10,onBegin:()=>{usingGamepad=false;keyboard.reset();}
 });
 document.querySelectorAll('[data-action]').forEach(button=>{
-  button.addEventListener('click',()=>{resetInput();action(button.dataset.action);});
+  button.addEventListener('click',()=>{usingGamepad=false;resetInput();action(button.dataset.action);});
 });
 document.querySelectorAll('[data-skill]').forEach(button=>button.onclick=()=>{resetInput();action(button.dataset.skill);if(game?.state==='playing')canvas.focus({preventScroll:true});});
 $('pause').onclick=()=>game?.state==='paused'?resume():pause();
-window.addEventListener('blur',()=>{resetInput();pause();});
-window.addEventListener('gamefullscreenchange',()=>{resetInput();if(game?.state==='playing')canvas.focus({preventScroll:true});});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){resetInput();pause();}});
+window.addEventListener('blur',()=>{gamepad.reset();resetInput();pause();});
+window.addEventListener('gamefullscreenchange',()=>{gamepad.reset();resetInput();if(game?.state==='playing')canvas.focus({preventScroll:true});});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){gamepad.reset();resetInput();pause();}});
 function openHelp(){pause();dialog.showModal();}
 $('ranking-open').onclick=()=>{pause();showRanking(mode);};
 $('help').onclick=openHelp;$('settings').onclick=openHelp;
 $('close-help').onclick=() => dialog.close();$('close-help-bottom').onclick=()=>dialog.close();
 $('reduced-motion').onchange=e=>{reduced=e.target.checked;document.body.classList.toggle('reduced-motion',reduced);if(reduced){clearEffects.reset();particles=[];shake=0;flash=0;}try{localStorage.setItem('tk777-neonshift-motion',reduced?'reduced':'full');}catch{}};
 $('sound').onclick=()=>{soundtrack.sfxEnabled=!soundtrack.sfxEnabled;if(game?.state==='playing')initAudio();syncAudioButtons();saveAudioSettings();};
-window.addEventListener('pagehide',()=>{resetInput();pause();soundtrack.setPlaying(false);});
+window.addEventListener('pagehide',()=>{gamepad.reset();resetInput();pause();soundtrack.setPlaying(false);});
 if($('button-controls')){
   try{$('button-controls').checked=localStorage.getItem('neonshift-buttons')==='show';}catch{}
   const sync=()=>{document.body.classList.toggle('show-button-controls',$('button-controls').checked);resetInput();};
@@ -269,6 +367,7 @@ function frame(now) {
     // Sprint records measure real play time even when rendering temporarily stalls.
     game.elapsed+=elapsed-dt;game.update(dt);
   }
+  pollGamepad(now);
   if(toastTime>0){toastTime-=dt;if(toastTime<=0)$('toast').classList.remove('visible');}
   hudTime+=dt;if(hudTime>=80){updateHud();hudTime=0;}
   render(dt/1000);requestAnimationFrame(frame);
