@@ -17,16 +17,27 @@
   const saved = load();
   let lang = saved.lang === 'en' ? 'en' : 'ja';
   let sound = saved.sound !== false;
-  const earned = new Set(bank.filter(q => Array.isArray(saved.earned) && saved.earned.includes(q.id)).map(q => q.id));
+  let autoRead = saved.autoRead !== false;
+  const restoreIds = ids => new Set(bank.filter(q=>Array.isArray(ids) && ids.includes(q.id)).map(q=>q.id));
+  const earned = restoreIds(saved.earned);
+  const mistakes = restoreIds(saved.mistakes);
+  const filters = {
+    new: ['まだの問題','Unsolved',q=>!earned.has(q.id)],
+    retry: ['まちがえた問題','Mistakes',q=>mistakes.has(q.id)],
+    won: ['正解した問題','Solved',q=>earned.has(q.id)],
+    all: ['すべての問題','All questions',()=>true]
+  };
+  let filter = Object.keys(filters).includes(saved.filter) ? saved.filter : 'new';
+  const eligible = mode => list(mode).filter(filters[filter][2]);
   function save() {
     try {
-      localStorage.setItem(key, JSON.stringify({lang, sound, earned: [...earned]}));
+      localStorage.setItem(key, JSON.stringify({lang, sound, autoRead, filter, earned: [...earned], mistakes: [...mistakes]}));
     } catch { notice(t('このブラウザでは きろくが のこらないよ。', 'Progress can’t be saved in this browser.')); }
   }
   const t = (ja, en) => lang === 'ja' ? ja : en;
   const name = mode => t(...courses[mode]);
   const list = mode => bank.filter(q => q.mode === mode);
-  let page = 'home', round = [], index = 0, solved, tried, showHint, choices, practiceTime = 610;
+  let page = 'home', round = [], remaining = [], index = 0, solved, tried, showHint, choices, practiceTime = 610;
   const current = () => round[index];
   const symbols = {
     games:'<path d="M8 6h8c3 0 4 2 5 6l1 5c.5 3-2 4-4 2l-3-3H9l-3 3c-2 2-4.5 1-4-2l1-5c1-4 2-6 5-6Z"/><path d="M8 9v4m-2-2h4m5 1h.1M18 10h.1"/>',
@@ -41,6 +52,7 @@
     pause:'<rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/>',
     light:'<path d="M9 16v-1a7 7 0 1 1 6 0v1ZM10 20h4M11 23h2"/><path d="M9 9q0-2 2-3"/>',
     clock:'<circle cx="12" cy="12" r="9.6"/><path d="M12 6v6l4 2"/>',
+    filter:'<path d="M3 6h6m4 0h8M3 17h10m4 0h4"/><circle cx="10" cy="6" r="2.6"/><circle cx="15" cy="17" r="2.6"/>',
     check:'<path d="m4 12 5 5L20 6"/>',
     again:'<path d="M4 10a8 8 0 1 1 1 7m-2-13v7h7"/>'
   };
@@ -61,10 +73,15 @@
     noticeTimer = setTimeout(() => { $('#notice').textContent = ''; }, 3800);
   }
   let ctx;
+  function audioContext() {
+    try {
+      ctx ||= new AudioContext();
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+      return ctx;
+    } catch { return null; }
+  }
   function chime(notes) {
-    if (!sound || !window.AudioContext) return;
-    ctx ||= new AudioContext();
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (!sound || !audioContext()) return;
     notes.forEach((hz, i) => {
       const osc = ctx.createOscillator(), gain = ctx.createGain(), start = ctx.currentTime + .11*i;
       osc.frequency.value = hz;
@@ -77,52 +94,19 @@
     });
   }
 
-  // One speaker at a time. A pending play() can fail after a language change.
-  let voice, utterance, active;
-  function stopReading() {
-    if (voice) { voice.onended = voice.onerror = null; voice.pause(); voice = null; }
-    if (utterance) { utterance.onend = utterance.onerror = null; speechSynthesis.cancel(); utterance = null; }
-    active = null;
-    syncSpeaker();
-  }
+  const reader = makeReader(audioContext, syncSpeaker, () =>
+    notice(t('音声を ひらけません。もう一度 ためしてね。','Audio isn’t available. Please try again.')));
+  const stopReading = reader.stop;
   function syncSpeaker() {
-    for (const action of ['listen','slow']) {
+    for (const action of ['listen','slow','sayTime']) {
       const btn = $(`[data-act="${action}"]`);
       if (!btn) continue;
-      const on = action === active;
+      const on = action === reader.active;
       btn.setAttribute('aria-pressed', String(on));
       btn.innerHTML = on ? icon('pause') + t('とめる','Stop') :
+        action === 'sayTime' ? icon('speaker') + t('時こくを きく','Hear the time') :
         action === 'slow' ? icon('slow') + t('ゆっくり','Slower') : icon('speaker') + t('きく','Listen');
     }
-  }
-  function readAloud(action) {
-    const same = active === action;
-    stopReading();
-    if (same) return;
-    const q = current(), speed = action === 'slow' ? 0.8 : 1;
-    active = action;
-    syncSpeaker();
-    const audio = voice = new Audio(`audio/${q.id}-${lang}.mp3`);
-    audio.playbackRate = speed;
-    audio.onended = stopReading;
-    function fallback() {
-      if (voice !== audio) return;
-      voice = null;
-      audio.onended = audio.onerror = null;
-      const unavailable = () => {
-        stopReading();
-        notice(t('音声を ひらけません。もう一度 ためしてね。','Audio isn’t available. Please try again.'));
-      };
-      if (!window.speechSynthesis) return unavailable();
-      const speak = utterance = new SpeechSynthesisUtterance(q[lang].speech);
-      speak.lang = t('ja-JP','en-US');
-      speak.rate = speed * .92;
-      speak.onend = stopReading;
-      speak.onerror = unavailable;
-      speechSynthesis.speak(speak);
-    }
-    audio.onerror = fallback;
-    audio.play().catch(fallback);
   }
   function header() {
     const home = page === 'home';
@@ -147,17 +131,20 @@
     return `<section class="home">${logo()}
       <h2 class="prompt">${t('コースを えらぼう！', 'Choose a course!')}</h2>
       <div class="courses">${Object.keys(courses).map(mode => {
-        const count = list(mode).filter(q=>earned.has(q.id)).length;
+        const course = list(mode);
+        const count = course.filter(q=>earned.has(q.id)).length;
+        const empty = !eligible(mode).length;
         return `<button class="course ${mode}" data-course="${mode}">
           <span class="picture">
-            <span class="count">${icon('star')}${count}<small>/ 10</small></span>
+            <span class="count">${icon('star')}${count}<small>/ ${course.length}</small></span>
             <i class="twinkle"></i>${art(mode)}
           </span>
-          <span class="caption">${name(mode)}<span class="go">${icon('play')}</span></span>
+          <span class="caption">${name(mode)}<span class="go">${icon(empty ? (filter==='new'?'check':'filter') : 'play')}</span></span>
         </button>`;
       }).join('')}</div>
       <div class="extras">
-        ${label('lab', icon('clock')+t('うごかす時計','Play with a clock'))}
+        ${label('lab', icon('clock')+t('うごかす時計','My clock'))}
+        ${label('filters',icon('filter')+`<span><small>${t('出題','Filter')}</small>${t(...filters[filter])}</span>`)}
         ${label('stars', icon('star')+t('ほしのきろく','My stars'))}
       </div></section>`;
   }
@@ -199,14 +186,15 @@
     return shuffle([a,...shuffle(others).slice(0,3)]);
   }
   function begin(questions) {
-    round = questions;
+    round = questions.slice(0,5);
+    remaining = questions.slice(5);
     index = 0;
     nextQuestion();
   }
   function start(mode) {
-    const all = list(mode);
-    const remaining = all.filter(q => !earned.has(q.id));
-    begin(remaining.length ? remaining.slice(0,5) : shuffle(all).slice(0,5));
+    const pool = eligible(mode);
+    if (!pool.length) return openPanel('filters',mode);
+    begin(filter === 'new' ? pool : shuffle(pool));
   }
   function nextQuestion() {
     stopReading();
@@ -239,8 +227,11 @@
   // Keep each time together on narrow screens. Highlight only useful information
   // on request, leaving distracting times, book counts, etc. unmarked.
   function readable(text, q) {
-    const times = t(/何時間?何分|\d+時(?:間)?(?:\d+分)?|\d+分/g, /\d+:\d\d|\d+ (?:minutes?|hours?)\b|\d+-minute\b/g);
-    const irrelevant = {story02:['10時10分','10:10'], story03:['4時30分','4:30'], story05:['9時','9:00'], story08:['1時','1:00']};
+    const times = t(/何時間?何分|\d+時(?:間)?(?:\d+分)?|\d+分/g, /\d+:\d\d|\d+ (?:more )?(?:minutes?|hours?)\b|\d+-minute\b/g);
+    const irrelevant = {
+      story02:['10時10分','10:10'], story03:['4時30分','4:30'], story05:['9時','9:00'], story08:['1時','1:00'],
+      story11:['10時','10:00'], story12:['6時','6:00'], story13:['10時10分','10:10']
+    };
     return text.replace(times, phrase => {
       const lit = q && (showHint || solved) && !phrase.startsWith('何') && !irrelevant[q.id]?.includes(phrase);
       return `<span class="chunk${lit ? ' clue' : ''}">${phrase}</span>`;
@@ -289,6 +280,8 @@
     const q = current();
     if (value !== q.answer) {
       tried.add(value);
+      mistakes.add(q.id);
+      save();
       showHint = true;
       chime([370,294]);
       render();
@@ -297,6 +290,7 @@
       return;
     }
     solved = true;
+    if (!tried.size) mistakes.delete(q.id);
     earned.add(q.id); save();
     chime([523,659,784,1047]);
     render();
@@ -317,14 +311,13 @@
   }
   function doneView() {
     const mode = current().mode;
-    const rest = list(mode).some(q=> !earned.has(q.id));
     return `<section class="board result ${mode}">${art(mode)}
       <h2>${t('よく できたね！', 'Well done!')}</h2>
       <div class="result-stars">${round.map(()=>icon('star')).join('')}</div>
-      <p>${t(`${round.length}もん クリア！　あつめた ほしは ${earned.size} / 40`,
-        `${round.length} solved! You have ${earned.size} of 40 stars.`)}</p>
+      <p>${t(`${round.length}もん クリア！　あつめた ほしは ${earned.size} / ${bank.length}`,
+        `${round.length} solved! You have ${earned.size} of ${bank.length} stars.`)}</p>
       <div class="finish-actions">
-        ${rest ? label('continue', t('つづきを あそぶ','Keep going'),'primary') : ''}
+        ${remaining.length ? label('continue', t('つづきを あそぶ','Keep going'),'primary') : ''}
         ${label('replay',icon('again')+t('もう一度','Play again'),'primary alternate')}
         ${label('home',icon('home')+t('コースへ','Courses'))}
       </div></section>`;
@@ -338,40 +331,76 @@
         ${dial.face(practiceTime,format(practiceTime),true)}
         <div class="lab-controls">
           <output>${timeTag(practiceTime)}</output>
+          ${label('sayTime','','speak')}
           <div class="adjust">${[-1,1,-5,5,-60,60].map(delta=>`<button data-step="${delta}">${delta>0?'＋':'−'}${unit(delta)}</button>`).join('')}</div>
-          ${label('reset',icon('again')+t('もどす','Reset'),'pill')}
+          <div class="lab-tools">
+            <button type="button" role="switch" aria-checked="${autoRead}" data-act="autoRead"><span></span>${t('自動で きく','Auto-read')}</button>
+            ${label('reset',icon('again')+t('もどす','Reset'),'pill')}
+          </div>
         </div>
       </div>
     </section>`, focus);
-    dial.enableDrag($('.lab .clock'), ()=>practiceTime, setPractice);
+    dial.enableDrag($('.lab .clock'), ()=>practiceTime, setPractice, readAfterMove);
   }
   function setPractice(n) {
+    stopReading();
     practiceTime = dial.wrap(n);
     const svg = $('.lab .clock');
     dial.move(svg, practiceTime);
     svg.setAttribute('aria-label',format(practiceTime));
     $('.lab output').innerHTML = timeTag(practiceTime);
   }
-  function openPanel(which) {
+  function readAfterMove() {
+    if (autoRead && page === 'lab' && !panel.open && !document.hidden) reader.clock(practiceTime, lang, true);
+  }
+  function adjust(n) {
+    setPractice(n);
+    readAfterMove();
+  }
+  function filterView(mode) {
+    const pool = mode ? list(mode) : bank;
+    const note = mode ? t(`「${name(mode)}」には 今の えらび方で 出せる 問題が ないよ。`,`No questions match your filter in “${name(mode)}”.`) :
+      t('どの コースにも つかえるよ。','This applies to every course.');
+    const notes = {
+      new: t('正解した 問題は 出さないよ。','Skip questions you’ve already solved.'),
+      retry: t('つぎに 1回で 正解したら、ここから はずれるよ。','Get it right on your first try to remove it from this list.'),
+      won: t('ほしを とった 問題を おさらい。','Practice questions you earned a star for.'),
+      all: t('じゅんばんを まぜて 出すよ。','Play all questions in a shuffled order.')
+    };
+    return `<div class="filter-list"><p>${note}</p>
+      ${Object.entries(filters).map(([key,[ja,en,match]])=>{
+        const n = pool.filter(match).length;
+        return `<button data-filter="${key}" aria-pressed="${key===filter}" ${mode && !n ? 'disabled' : ''}>
+          <span class="choice-mark">${icon('check')}</span>
+          <span>${t(ja,en)}<small>${notes[key]}</small></span>
+          <b>${n}${t('問','')}</b>
+        </button>`;
+      }).join('')}</div>`;
+  }
+  function openPanel(which,mode='') {
     stopReading();
+    panel.dataset.course = mode;
     const help = which==='help';
     const how = `<div class="help-text">
-      <p>${t('すきな コースを えらんで、5もんずつ あそぼう。正しい こたえを えらぶと、ほしが もらえるよ。','Pick a course and play five questions at a time. Solve each question to earn a star.')}</p>
+      <p>${t('すきな コースで 5もんずつ あそぼう。正解すると ほしが もらえるよ。','Pick a course and play five questions at a time. Solve each question to earn a star.')}</p>
+      <p>${t('「出題」で 問題を えらぼう。はじめは まだ 正解していない 問題だけが 出るよ。','Choose a filter on the course screen. At first, you’ll see only unsolved questions.')}</p>
       <p>${t('「きく」で お話を きこう。「ゆっくり」でも きけるよ。日本語と 英語は いつでも かえられるよ。','Tap Listen to hear the story or Slower to hear it slowly. Switch languages at any time.')}</p>
       <p>${t('青い 短い はりは「時」、赤い 長い はりは「分」。こまったら ヒントを 見よう！','The short blue hand shows hours. The long red hand shows minutes. Tap Hint for help.')}</p>
+      <p>${t('「うごかす時計」では はりを とめると、時こくが きけるよ。「自動で きく」で 入り切り できるよ。','In My clock, stop moving the hand to hear the time. Tap Auto-read to turn this on or off.')}</p>
       <p>${t('「ほしのきろく」から すきな もんだいに もう一度 チャレンジできるよ。きろくは このブラウザに のこるよ。','Choose any question from My stars to try it again. Stars are saved in this browser.')}</p>
       ${label('sound','')}
-      <small>${t('日本語音声　VOICEVOX Nemo','Japanese voice　VOICEVOX Nemo')}<br>${t('英語音声　Kokoro','English voice　Kokoro')}</small>
+      <small>${t('日本語音声','Japanese voice')}　VOICEVOX:ずんだもん<br>${t('英語音声　Kokoro','English voice　Kokoro')}</small>
     </div>`;
-    const book = `<div class="book"><strong>${icon('star')} ${earned.size} / 40</strong>
+    const book = `<div class="book"><strong>${icon('star')} ${earned.size} / ${bank.length}</strong>
       <p>${t('あそびたい もんだいを えらぼう。','Pick a question to practice.')}</p>
       ${Object.keys(courses).map(mode=>`<div class="row ${mode}"><h3>${name(mode)}</h3><div>
         ${list(mode).map((q,i)=>`<button class="${earned.has(q.id)?'won':''}" data-review="${q.id}"
           aria-label="${name(mode)} ${i+1} ${earned.has(q.id)?t('クリア','completed'):''}">
           ${icon('star')}${i+1}</button>`).join('')}</div></div>`).join('')}
       </div>`;
-    panel.innerHTML = `<div class="panel-top"><h2 id="panelTitle">${help?t('あそびかた','How to play'):t('ほしのきろく','My stars')}</h2>
-      ${roundBtn('close','close',t('とじる','Close'))}</div>${help?how:book}`;
+    const title = which==='filters' ? t('出す 問題を えらぼう','Choose questions') : help?t('あそびかた','How to play'):t('ほしのきろく','My stars');
+    panel.innerHTML = `<div class="panel-top"><h2 id="panelTitle">${title}</h2>
+      ${roundBtn('close','close',t('とじる','Close'))}</div>${which==='filters'?filterView(mode):help?how:book}`;
     if (help) updateSound();
     panel.showModal();
     panel.scrollTop = 0;
@@ -383,10 +412,19 @@
   }
   const actions = {
     home, help:()=>openPanel('help'), stars:()=>openPanel('stars'), close:()=>panel.close(),
+    filters:()=>openPanel('filters'),
     sound:()=>{ sound=!sound; updateSound(); save(); chime([660]); },
-    lab:()=>{ page='lab'; render(true); }, reset:()=>setPractice(610),
-    listen:()=>readAloud('listen'), slow:()=>readAloud('slow'),
-    next:advance, replay:()=>begin(round), continue:()=>start(current().mode),
+    lab:()=>{ page='lab'; render(true); }, reset:()=>adjust(610),
+    sayTime:()=>reader.clock(practiceTime,lang),
+    autoRead:()=>{
+      stopReading();
+      autoRead=!autoRead;
+      save();
+      $('[data-act="autoRead"]').setAttribute('aria-checked',String(autoRead));
+      readAfterMove();
+    },
+    listen:()=>reader.question('listen',current().id,lang), slow:()=>reader.question('slow',current().id,lang),
+    next:advance, replay:()=>begin(round), continue:()=>begin(remaining),
     hint:()=>{
       showHint=!showHint;
       render();
@@ -404,10 +442,19 @@
       lang = act;
       save(); render();
       $(`[data-act="${lang}"]`).focus({preventScroll:true});
+    } else if (b.dataset.filter) {
+      filter = b.dataset.filter;
+      save();
+      panel.close();
+      if (panel.dataset.course) start(panel.dataset.course);
+      else {
+        render();
+        $('[data-act="filters"]').focus({preventScroll:true});
+      }
     } else if (course) start(course);
     else if (review) { panel.close(); begin([bank.find(q=>q.id===review)]); }
     else if (value !== undefined) answer(Number(value));
-    else if (step) setPractice(practiceTime + Number(step));
+    else if (step) adjust(practiceTime + Number(step));
     else actions[act]?.();
   });
   document.addEventListener('visibilitychange',()=>{ if (document.hidden) stopReading(); });

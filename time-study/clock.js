@@ -56,7 +56,7 @@ const dial = (() => {
     }
     frame(t0);
   }
-  function enableDrag(svg, getValue, setValue) {
+  function enableDrag(svg, getValue, setValue, onRelease) {
     let pointer, previous;
     function minute(e) {
       const {x,y,width,height} = svg.getBoundingClientRect();
@@ -81,7 +81,9 @@ const dial = (() => {
     };
     svg.onpointermove = update;
     svg.onpointercancel = svg.onlostpointercapture = svg.onpointerup = e => {
-      if (pointer === e.pointerId) pointer = undefined;
+      if (pointer !== e.pointerId) return;
+      pointer = undefined;
+      if (e.type === 'pointerup') onRelease();
     };
   }
   return {face, move, sweep, wrap, enableDrag};

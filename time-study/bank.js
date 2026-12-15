@@ -57,6 +57,46 @@
       'えきに 電車が つきました。えきの 時計は 何時何分ですか？',
       '駅に電車が着きました。駅の時計は、なんじなんぷんですか？',
       'A train just arrived. What time does the station clock show?'),
+    read('read11', at(12),
+      'おしろの かねが なりました。大きな 時計は 何時何分ですか？',
+      'お城の鐘が鳴りました。大きな時計は、なんじなんぷんですか？',
+      'The castle bells are ringing. What time does the big clock show?'),
+    read('read12', at(5, 30),
+      'ねこが ひるねから おきました。目を さましたのは 何時何分ですか？',
+      '猫が昼寝から起きました。目を覚ましたのは、なんじなんぷんですか？',
+      'The cat just woke up from a nap. What time did it wake up?'),
+    read('read13', at(11, 20),
+      'たからばこが ひらいたよ！ ひらいたのは 何時何分ですか？',
+      '宝箱が開いたよ！ 開いたのは、なんじなんぷんですか？',
+      'The treasure chest just opened! What time did it open?'),
+    read('read14', at(1, 40),
+      'ゆうえんちの かんらん車が うごきだしました。今、何時何分ですか？',
+      '遊園地の観覧車が動き出しました。いま、なんじなんぷんですか？',
+      'The Ferris wheel just started turning. What time is it now?'),
+    read('read15', at(7, 50),
+      '朝の バスが やってきました。バスの 時計は 何時何分ですか？',
+      '朝のバスがやってきました。バスの時計は、なんじなんぷんですか？',
+      'The morning bus is here. What time does the clock on the bus show?'),
+    read('read16', at(10, 2),
+      'お店の ドアが ひらきました。時計を 見ると 何時何分ですか？',
+      'お店のドアが開きました。時計を見ると、なんじなんぷんですか？',
+      'The shop doors just opened. Look at the clock. What time is it?'),
+    read('read17', at(2, 17),
+      '雨が やんで、空に にじが 出ました。にじが 出たのは 何時何分ですか？',
+      '雨がやんで、空に虹が出ました。虹が出たのは、なんじなんぷんですか？',
+      'The rain stopped and a rainbow appeared. What time did it appear?'),
+    read('read18', at(3, 29),
+      'ホットケーキが やけました！ やけたのは 何時何分ですか？',
+      'ホットケーキが焼けました！ 焼けたのは、なんじなんぷんですか？',
+      'The pancakes are ready! What time is it now?'),
+    read('read19', at(9, 44),
+      'うんどう会で リレーの スタートです。何時何分に スタートしましたか？',
+      '運動会でリレーのスタートです。なんじなんぷんにスタートしましたか？',
+      'The relay race just started. What time did it start?'),
+    read('read20', at(8, 59),
+      'ロケットが うちあがりました！ うちあがったのは 何時何分ですか？',
+      'ロケットが打ち上がりました！ 打ち上がったのは、なんじなんぷんですか？',
+      'The rocket just blasted off! What time did it blast off?'),
 
     elapsed('elapsed01', at(1), at(1, 30),
       'タケくんは 1時に 家を 出て、1時30分に 図書かんに つきました。何時間何分 かかりましたか？',
@@ -108,6 +148,56 @@
       '朝のじゅうじよんじゅうきゅうふんに山を登り始め、昼のいちじななふんに山の上に着きました。なんじかん、なんぷんかかりましたか？',
       'We started hiking at 10:49 a.m. and reached the top at 1:07 p.m. How long did it take?',
       'We started hiking at ten forty-nine in the morning and reached the top at one oh seven in the afternoon. How long did it take?'),
+    elapsed('elapsed11', at(10, 5), at(10, 20),
+      '10時5分から 10時20分まで シャボン玉を とばしました。何時間何分 あそびましたか？',
+      'じゅうじごふんから、じゅうじにじゅっぷんまで、シャボン玉を飛ばしました。なんじかん、なんぷん遊びましたか？',
+      'We blew bubbles from 10:05 to 10:20. How long did we play?',
+      'We blew bubbles from ten oh five to ten twenty. How long did we play?'),
+    elapsed('elapsed12', at(2, 30), at(4, 30),
+      '2時30分に ぶどうを こおらせはじめ、4時30分に 出しました。何時間何分 こおらせましたか？',
+      'にじさんじゅっぷんに、ぶどうを凍らせ始め、よじさんじゅっぷんに出しました。なんじかん、なんぷん凍らせましたか？',
+      'We put grapes in the freezer at 2:30 and took them out at 4:30. How long were they in the freezer?',
+      'We put grapes in the freezer at two thirty and took them out at four thirty. How long were they in the freezer?'),
+    elapsed('elapsed13', at(5, 45), at(6, 20),
+      '5時45分に パズルを はじめて、6時20分に できました。何時間何分 かかりましたか？',
+      'ごじよんじゅうごふんにパズルを始めて、ろくじにじゅっぷんにできました。なんじかん、なんぷんかかりましたか？',
+      'I started a puzzle at 5:45 and finished it at 6:20. How long did it take?',
+      'I started a puzzle at five forty-five and finished it at six twenty. How long did it take?'),
+    elapsed('elapsed14', at(11, 55), at(12, 5),
+      '11時55分に ならび、12時5分に アイスを かえました。何時間何分 まちましたか？',
+      'じゅういちじごじゅうごふんに並び、じゅうにじごふんにアイスを買えました。なんじかん、なんぷん待ちましたか？',
+      'I got in line at 11:55 and got my ice cream at 12:05. How long did I wait?',
+      'I got in line at eleven fifty-five and got my ice cream at twelve oh five. How long did I wait?'),
+    elapsed('elapsed15', at(12, 25), at(1, 30),
+      '12時25分から 1時30分まで すなで おしろを 作りました。何時間何分 かかりましたか？',
+      'じゅうにじにじゅうごふんから、いちじさんじゅっぷんまで、砂でお城を作りました。なんじかん、なんぷんかかりましたか？',
+      'We built a sandcastle from 12:25 to 1:30. How long did it take?',
+      'We built a sandcastle from twelve twenty-five to one thirty. How long did it take?'),
+    elapsed('elapsed16', at(8, 37), at(8, 55),
+      '8時37分から 8時55分まで 花だんに 水を あげました。何時間何分 かかりましたか？',
+      'はちじさんじゅうななふんから、はちじごじゅうごふんまで、花壇に水をあげました。なんじかん、なんぷんかかりましたか？',
+      'I watered the flowers from 8:37 to 8:55. How long did it take?',
+      'I watered the flowers from eight thirty-seven to eight fifty-five. How long did it take?'),
+    elapsed('elapsed17', at(6, 58), at(7, 11),
+      '6時58分に おじいさんに 電話を かけ、7時11分に 切りました。何時間何分 話しましたか？',
+      'ろくじごじゅうはっぷんに、おじいさんに電話をかけ、しちじじゅういっぷんに切りました。なんじかん、なんぷん話しましたか？',
+      'I called Grandpa at 6:58 and hung up at 7:11. How long did we talk?',
+      'I called Grandpa at six fifty-eight and hung up at seven eleven. How long did we talk?'),
+    elapsed('elapsed18', at(9, 28), at(10, 42),
+      '9時28分に いちごがりを はじめ、10時42分に おわりました。何時間何分 いちごを とりましたか？',
+      'くじにじゅうはっぷんに、いちご狩りを始め、じゅうじよんじゅうにふんに終わりました。なんじかん、なんぷんいちごを採りましたか？',
+      'We picked strawberries from 9:28 to 10:42. How long did we pick berries?',
+      'We picked strawberries from nine twenty-eight to ten forty-two. How long did we pick berries?'),
+    elapsed('elapsed19', at(11, 47), at(1, 24),
+      '朝の 11時47分から 昼の 1時24分まで スケートを しました。何時間何分 すべりましたか？',
+      '朝のじゅういちじよんじゅうななふんから、昼のいちじにじゅうよんぷんまで、スケートをしました。なんじかん、なんぷん滑りましたか？',
+      'We went skating from 11:47 a.m. to 1:24 p.m. How long did we skate?',
+      'We went skating from eleven forty-seven in the morning to one twenty-four in the afternoon. How long did we skate?'),
+    elapsed('elapsed20', at(3, 26), at(6, 2),
+      '3時26分に ひこうきが とび立ち、6時2分に つきました。何時間何分 とんでいましたか？',
+      'さんじにじゅうろっぷんに飛行機が飛び立ち、ろくじにふんに着きました。なんじかん、なんぷん飛んでいましたか？',
+      'Our plane took off at 3:26 and landed at 6:02. How long was the flight?',
+      'Our plane took off at three twenty-six and landed at six oh two. How long was the flight?'),
 
     shift('shift01', at(2, 40), 15,
       '今は 2時40分です。15分後に おやつを 食べます。何時何分に 食べますか？',
@@ -159,6 +249,56 @@
       '船が、じゅうにじよんぷんに港に着きました。じゅうろっぷんまえに出たそうです。なんじなんぷんに出ましたか？',
       'A boat arrived at 12:04. It left the dock 16 minutes earlier. What time did it leave?',
       'A boat arrived at twelve oh four. It left the dock sixteen minutes earlier. What time did it leave?'),
+    shift('shift11', at(3, 30), 20,
+      '3時30分に クッキーを やきはじめます。20分後に やけます。何時何分に やけますか？',
+      'さんじさんじゅっぷんにクッキーを焼き始めます。にじゅっぷんごに焼けます。なんじなんぷんに焼けますか？',
+      'The cookies go in the oven at 3:30. They bake for 20 minutes. What time will they be ready?',
+      'The cookies go in the oven at three thirty. They bake for twenty minutes. What time will they be ready?'),
+    shift('shift12', at(5, 45), -25,
+      '5時45分に 絵が できました。かきはじめたのは 25分前です。何時何分に はじめましたか？',
+      'ごじよんじゅうごふんに絵ができました。描き始めたのは、にじゅうごふんまえです。なんじなんぷんに始めましたか？',
+      'I finished my drawing at 5:45. I started 25 minutes earlier. What time did I start?',
+      'I finished my drawing at five forty-five. I started twenty-five minutes earlier. What time did I start?'),
+    shift('shift13', at(10, 55), 30,
+      '10時55分に 家を 出ます。30分後に いけに つきます。何時何分に つきますか？',
+      'じゅうじごじゅうごふんに家を出ます。さんじゅっぷんごに池に着きます。なんじなんぷんに着きますか？',
+      'We leave home at 10:55. We reach the pond 30 minutes later. What time do we get there?',
+      'We leave home at ten fifty-five. We reach the pond thirty minutes later. What time do we get there?'),
+    shift('shift14', at(12), -45,
+      '12時に おまつりが はじまります。45分前に お店を ひらきます。何時何分に ひらきますか？',
+      'じゅうにじにお祭りが始まります。よんじゅうごふんまえにお店を開きます。なんじなんぷんに開きますか？',
+      'The festival starts at 12:00. Our stand opens 45 minutes earlier. When does our stand open?',
+      'The festival starts at twelve o’clock. Our stand opens forty-five minutes earlier. When does our stand open?'),
+    shift('shift15', at(11, 45), 50,
+      '11時45分に 水ぞくかんに 入ります。50分後に ペンギンの おさんぽが はじまります。何時何分ですか？',
+      'じゅういちじよんじゅうごふんに水族館に入ります。ごじゅっぷんごに、ペンギンのお散歩が始まります。なんじなんぷんですか？',
+      'We enter the aquarium at 11:45. The penguin parade starts 50 minutes later. What time does it start?',
+      'We enter the aquarium at eleven forty-five. The penguin parade starts fifty minutes later. What time does it start?'),
+    shift('shift16', at(1, 15), -50,
+      '1時15分に かくれんぼを やめました。はじめたのは 50分前です。何時何分に はじめましたか？',
+      'いちじじゅうごふんに、かくれんぼをやめました。始めたのは、ごじゅっぷんまえです。なんじなんぷんに始めましたか？',
+      'We stopped playing hide-and-seek at 1:15. We started 50 minutes earlier. When did we start?',
+      'We stopped playing hide-and-seek at one fifteen. We started fifty minutes earlier. When did we start?'),
+    shift('shift17', at(9, 25), -80,
+      '9時25分に キャンプじょうに つきました。家を 出たのは 1時間20分前です。何時何分に 出ましたか？',
+      'くじにじゅうごふんにキャンプ場に着きました。家を出たのは、いちじかんにじゅっぷんまえです。なんじなんぷんに出ましたか？',
+      'We got to camp at 9:25. We left home 1 hour and 20 minutes earlier. What time did we leave?',
+      'We got to camp at nine twenty-five. We left home one hour and twenty minutes earlier. What time did we leave?'),
+    shift('shift18', at(7, 53), 19,
+      '今は 7時53分です。あと 19分で アニメが はじまります。何時何分に はじまりますか？',
+      'いまは、しちじごじゅうさんぷんです。あと、じゅうきゅうふんでアニメが始まります。なんじなんぷんに始まりますか？',
+      'It’s 7:53. My cartoon starts in 19 minutes. What time does it start?',
+      'It’s seven fifty-three. My cartoon starts in nineteen minutes. What time does it start?'),
+    shift('shift19', at(12, 8), -29,
+      '12時8分に 雪が やみました。雪が ふりはじめたのは 29分前です。何時何分に ふりはじめましたか？',
+      'じゅうにじはっぷんに雪がやみました。雪が降り始めたのは、にじゅうきゅうふんまえです。なんじなんぷんに降り始めましたか？',
+      'It stopped snowing at 12:08. It started 29 minutes earlier. What time did it start snowing?',
+      'It stopped snowing at twelve oh eight. It started twenty-nine minutes earlier. What time did it start snowing?'),
+    shift('shift20', at(11, 56), 68,
+      '11時56分に 出た きゅう行電車は 1時間8分後に つきます。つくのは 何時何分ですか？',
+      'じゅういちじごじゅうろっぷんに出た急行電車は、いちじかんはっぷんごに着きます。着くのは、なんじなんぷんですか？',
+      'The express train leaves at 11:56. The ride takes 1 hour and 8 minutes. What time does the train arrive?',
+      'The express train leaves at eleven fifty-six. The ride takes one hour and eight minutes. What time does the train arrive?'),
 
     story('story01', at(8), at(8, 10),
       '8時から 10分間で、絵本を 3さつ よみました。よみおわったのは 何時何分ですか？',
@@ -209,7 +349,57 @@
       '10時55分に えきに つき、15分 まって 電車に のります。45分 のったら おります。おりるのは 何時何分ですか？',
       'じゅうじごじゅうごふんに駅に着き、じゅうごふん待って電車に乗ります。よんじゅうごふん乗ったら降ります。降りるのは、なんじなんぷんですか？',
       'I get to the station at 10:55 and wait 15 minutes for the train. The ride takes 45 minutes. What time do I get off?',
-      'I get to the station at ten fifty-five and wait fifteen minutes for the train. The ride takes forty-five minutes. What time do I get off?')
+      'I get to the station at ten fifty-five and wait fifteen minutes for the train. The ride takes forty-five minutes. What time do I get off?'),
+    story('story11', at(11), at(11, 15),
+      'ライオンの ごはんは 10時、パンダは 11時です。パンダは 15分で 食べおわります。何時何分に 食べおわりますか？',
+      'ライオンのご飯は、じゅうじ。パンダは、じゅういちじです。パンダは、じゅうごふんで食べ終わります。なんじなんぷんに食べ終わりますか？',
+      'Lions eat at 10:00 and pandas eat at 11:00. The pandas take 15 minutes to eat. When do the pandas finish?',
+      'Lions eat at ten o’clock and pandas eat at eleven o’clock. The pandas take fifteen minutes to eat. When do the pandas finish?'),
+    story('story12', at(5), at(4, 50),
+      '図書かんは 5時に、本屋は 6時に しまります。図書かんが しまる 10分前に なる ベルは 何時何分に なりますか？',
+      '図書館は、ごじに、本屋は、ろくじに閉まります。図書館が閉まるじゅっぷんまえに鳴るベルは、なんじなんぷんに鳴りますか？',
+      'The library closes at 5:00 and the bookstore at 6:00. A bell rings 10 minutes before the library closes. When does it ring?',
+      'The library closes at five o’clock and the bookstore at six o’clock. A bell rings ten minutes before the library closes. When does it ring?'),
+    story('story13', at(10, 20), at(11, 5),
+      '人形げきは 10時10分と 10時40分からです。10時20分に ついて、つぎの げきを 25分間 見ます。おわるのは 何時何分ですか？',
+      '人形劇は、じゅうじじゅっぷんと、じゅうじよんじゅっぷんからです。じゅうじにじゅっぷんに着いて、次の劇をにじゅうごふんかん見ます。終わるのは、なんじなんぷんですか？',
+      'Puppet shows start at 10:10 and 10:40. We arrive at 10:20 and watch the next show. It lasts 25 minutes. When does it end?',
+      'Puppet shows start at ten ten and ten forty. We arrive at ten twenty and watch the next show. It lasts twenty-five minutes. When does it end?'),
+    story('story14', at(3, 5), at(3),
+      'うちの 時計は いつも 5分 すすんで います。今、3時5分を さしています。本とうは 何時何分ですか？',
+      'うちの時計は、いつも、ごふん進んでいます。いま、さんじごふんを指しています。本当は、なんじなんぷんですか？',
+      'Our clock is always 5 minutes fast. It shows 3:05. What time is it really?',
+      'Our clock is always five minutes fast. It shows three oh five. What time is it really?'),
+    story('story15', at(10), at(10, 40),
+      'まほうの たねを 10時に まきます。20分後に めが 出て、その 20分後に 花が さきます。何時何分に さきますか？',
+      '魔法の種を、じゅうじにまきます。にじゅっぷんごに芽が出て、その、にじゅっぷんごに花が咲きます。なんじなんぷんに咲きますか？',
+      'We plant a magic seed at 10:00. It sprouts 20 minutes later. A flower opens 20 minutes after that. When does it open?',
+      'We plant a magic seed at ten o’clock. It sprouts twenty minutes later. A flower opens twenty minutes after that. When does it open?'),
+    story('story16', at(4, 45), at(5, 5),
+      '4時45分から 先に ぼくが 8分、つぎに いもうとが 12分 ブランコに のります。いもうとが おりるのは 何時何分ですか？',
+      'よじよんじゅうごふんから、先に僕が、はっぷん、次に妹が、じゅうにふん、ブランコに乗ります。妹が降りるのは、なんじなんぷんですか？',
+      'At 4:45 I take a turn on the swing for 8 minutes. Then my sister swings for 12 minutes. When does she get off?',
+      'At four forty-five I take a turn on the swing for eight minutes. Then my sister swings for twelve minutes. When does she get off?'),
+    story('story17', at(7, 15), at(7, 45),
+      '花火は 7時15分からの よていでした。雨で 10分 おくれて はじまり、20分間 つづきました。おわったのは 何時何分ですか？',
+      '花火は、しちじじゅうごふんからの予定でした。雨で、じゅっぷん遅れて始まり、にじゅっぷんかん続きました。終わったのは、なんじなんぷんですか？',
+      'The fireworks were set for 7:15. Rain delayed the start by 10 minutes. The show lasted 20 minutes. When did it end?',
+      'The fireworks were set for seven fifteen. Rain delayed the start by ten minutes. The show lasted twenty minutes. When did it end?'),
+    story('story18', at(11, 50), at(12, 25),
+      '11時50分から 15分間 ドッジボールを します。5分 休んで、また 15分間 あそびます。おわるのは 何時何分ですか？',
+      'じゅういちじごじゅっぷんから、じゅうごふんかんドッジボールをします。ごふん休んで、また、じゅうごふんかん遊びます。終わるのは、なんじなんぷんですか？',
+      'We play dodgeball for 15 minutes starting at 11:50. We rest for 5 minutes, then play for 15 more minutes. When do we finish?',
+      'We play dodgeball for fifteen minutes starting at eleven fifty. We rest for five minutes, then play for fifteen more minutes. When do we finish?'),
+    story('story19', at(12, 56), at(1, 4),
+      'ふしぎな 時計は いつも 8分 おくれて います。時計は 12時56分を さしています。本とうは 何時何分ですか？',
+      '不思議な時計は、いつも、はっぷん遅れています。時計は、じゅうにじごじゅうろっぷんを指しています。本当は、なんじなんぷんですか？',
+      'A magic clock is always 8 minutes slow. It shows 12:56. What time is it really?',
+      'A magic clock is always eight minutes slow. It shows twelve fifty-six. What time is it really?'),
+    story('story20', at(1, 10), at(12, 35),
+      'パレードは 1時10分に はじまります。10分前に つきたいです。バスで 25分 かかります。何時何分に 出る バスが ぴったりですか？',
+      'パレードは、いちじじゅっぷんに始まります。じゅっぷんまえに着きたいです。バスで、にじゅうごふんかかります。なんじなんぷんに出るバスがぴったりですか？',
+      'The parade starts at 1:10. We want to arrive 10 minutes early. The bus ride takes 25 minutes. When should our bus leave?',
+      'The parade starts at one ten. We want to arrive ten minutes early. The bus ride takes twenty-five minutes. When should our bus leave?')
   ];
 
   // Give one clue before an answer, then show the reasoning after it.
@@ -274,6 +464,66 @@
       'How many marks are left until the long hand reaches 12? Subtract that from 60.',
       '60 minus 2 is 58. It’s 2 minutes before noon, so it’s 11:58.'
     ],
+    read11: [
+      'はりが かさなって いるよ。長い はりも みじかい はりも どこを さしているかな？',
+      '2本の はりが どちらも 12を さすのは、12時ちょうどだね。',
+      'The hands are on top of each other. Where are they both pointing?',
+      'Both hands point to 12. It’s exactly 12 o’clock.'
+    ],
+    read12: [
+      'みじかい はりは 5と 6の まん中だね。長い はりは 何分かな？',
+      '5時から 長い はりが はんしゅう。5時30分だよ。',
+      'The short hand is halfway between 5 and 6. How many minutes have passed?',
+      'The long hand has made half a turn since 5 o’clock. It’s 5:30.'
+    ],
+    read13: [
+      '長い はりの 4まで、ゆびで 5分ずつ 数えてみよう。',
+      '11時から 5、10、15、20分 すすんだね。11時20分だよ。',
+      'Point to each number from 1 to 4 as you count by fives.',
+      'Count 5, 10, 15, 20 minutes after 11. It’s 11:20.'
+    ],
+    read14: [
+      'みじかい はりは もう 2に ついたかな？ 長い はりの 6は 30分だよ。',
+      'まだ 1時台だね。30分から 5分ずつ 2つ すすんで、1時40分だよ。',
+      'Has the short hand reached 2 yet? The 6 stands for 30 minutes.',
+      'It’s still between 1 and 2. Count 30, 35, 40 minutes. It’s 1:40.'
+    ],
+    read15: [
+      '長い はりは あと 10分で 1しゅう。みじかい はりは どの 数字の 手前かな？',
+      '60分−10分＝50分。もうすぐ 8時だから、今は 7時50分だね。',
+      'There are 10 minutes left in the hour. What hour is coming next?',
+      '60 − 10 = 50. The next hour is 8, so it’s 7:50.'
+    ],
+    read16: [
+      '長い はりは 12を 少し すぎたね。小さい めもりを 1つずつ 数えよう。',
+      '10時から 2めもり すすんだよ。1めもりが 1分で、10時2分だね。',
+      'The long hand is just past 12. Count each small mark from 12.',
+      'Each mark is 1 minute. It’s 2 marks past 10 o’clock, or 10:02.'
+    ],
+    read17: [
+      '長い はりが 3なら 15分。3から 何めもり すすんだかな？',
+      '3から 2めもり。15分＋2分＝17分だから、2時17分だね。',
+      'The 3 stands for 15 minutes. How many marks past 3 is the long hand?',
+      '2 more marks give us 15 + 2 = 17 minutes. It’s 2:17.'
+    ],
+    read18: [
+      '長い はりは 6まで あと 何めもり？ 30分から ひいてみよう。',
+      '30分の 1分前は 29分。みじかい はりは 3を すぎて、3時29分だよ。',
+      'How many marks to go until 6? Take that many away from 30 minutes.',
+      '1 minute before the half hour is 29 minutes past the hour. It’s 3:29.'
+    ],
+    read19: [
+      '長い はりの 8は 40分。そこから 小さい めもりを たどろう。',
+      '9時を すぎて、40分の あと 4めもり。9時44分だよ。',
+      'The 8 stands for 40 minutes. Count the little marks after 8.',
+      '4 marks past 8 means 40 + 4 = 44 minutes. It’s 9:44.'
+    ],
+    read20: [
+      'みじかい はりは 9の 手前。長い はりは 12まで あと 何分かな？',
+      '9時まで あと 1分。60分−1分＝59分だから、8時59分だね。',
+      'The short hand is just before 9. How many minutes until the long hand reaches 12?',
+      '1 minute to go until 9 o’clock. That’s 60 − 1 = 59 minutes past 8, or 8:59.'
+    ],
     elapsed01: [
       '1時から 長い はりが どれだけ すすんだかな？ 1時間より みじかいときは 0時間だよ。',
       '長い はりが はんしゅう すすんだね。1時から 1時30分までは 0時間30分だよ。',
@@ -333,6 +583,66 @@
       '11時まで 11分、1時まで 2時間、あと 7分。あわせて 2時間18分だね。',
       'Split the hike into three parts. Count up to 11, then to 1, then to 1:07.',
       '11 minutes to 11, then 2 hours to 1, then 7 more minutes. That’s 2 hours and 18 minutes.'
+    ],
+    elapsed11: [
+      '長い はりが 1から 4まで すすむよ。5分ずつ 何回かな？',
+      '5分から 20分まで、5分ずつ 3回。15分 あそんだよ。',
+      'The long hand goes from 1 to 4. How many 5-minute steps is that?',
+      'It takes 3 steps of 5 minutes to get from 10:05 to 10:20. That’s 15 minutes.'
+    ],
+    elapsed12: [
+      '2時30分から 3時30分で 1時間。あと 何時間かな？',
+      '3時30分まで 1時間、4時30分まで もう 1時間。あわせて 2時間だね。',
+      'It’s 1 hour from 2:30 to 3:30. How much longer until 4:30?',
+      '1 hour to 3:30 and 1 more hour to 4:30 make 2 hours.'
+    ],
+    elapsed13: [
+      '5時45分から 6時までの 時間に、20分を たそう。',
+      '6時まで 15分。そこから 20分で、15分＋20分＝35分だよ。',
+      'Count the minutes up to 6 o’clock, then add 20 minutes.',
+      'It’s 15 minutes to 6 and 20 minutes after 6. That’s 35 minutes in all.'
+    ],
+    elapsed14: [
+      '12時の 前と 後で、まった 時間は 同じだよ。何分ずつかな？',
+      '12時まで 5分、12時からも 5分。あわせて 10分だよ。',
+      'You waited just as long before noon as after it. How long was each part?',
+      '5 minutes before noon plus 5 minutes after noon make 10 minutes.'
+    ],
+    elapsed15: [
+      '1時間後は 1時25分だよ。おしろが できるまで あと 何分？',
+      '1時25分まで 1時間。あと 5分で 1時30分。あわせて 1時間5分だね。',
+      '1 hour later it’s 1:25. How many minutes until the sandcastle is done?',
+      '1 hour to 1:25 and 5 more minutes to 1:30 make 1 hour and 5 minutes.'
+    ],
+    elapsed16: [
+      'まず 37分から 40分まで、つぎに 40分から 55分まで 数えよう。',
+      '40分まで 3分、55分まで あと 15分。3分＋15分＝18分だね。',
+      'Count from 37 to 40, then from 40 to 55.',
+      '3 minutes to 8:40 and 15 minutes to 8:55 make 18 minutes.'
+    ],
+    elapsed17: [
+      '6時58分から 7時までの 時間を わすれずに たそう。',
+      '7時まで 2分、7時から 11分。あわせて 13分 話したよ。',
+      'Include the time between 6:58 and 7 o’clock when you add the minutes.',
+      '2 minutes before 7 and 11 minutes after 7 make a 13-minute call.'
+    ],
+    elapsed18: [
+      '9時28分の 1時間後は 何時？ そこから 42分までの 時間を もとめよう。',
+      '10時28分まで 1時間。42分−28分＝14分で、あわせて 1時間14分だよ。',
+      'Go 1 hour past 9:28, then count the minutes until 10:42.',
+      'It’s 1 hour to 10:28, then 42 − 28 = 14 more minutes. That’s 1 hour and 14 minutes.'
+    ],
+    elapsed19: [
+      '12時までの 分と、12時から 1時までの 1時間と、1時の あとの 分を たそう。',
+      '12時まで 13分、1時まで 1時間、あと 24分。あわせて 1時間37分だね。',
+      'Count up to noon, then from noon to 1, then from 1 to 1:24.',
+      '13 minutes to noon, 1 hour to 1 and 24 more minutes make 1 hour and 37 minutes.'
+    ],
+    elapsed20: [
+      '4時まで 何分かな？ 4時から 6時までと、そのあとの 時間も たそう。',
+      '4時まで 34分、6時まで 2時間、あと 2分。あわせて 2時間36分だよ。',
+      'How long until 4? Then count the hours to 6 and the minutes after that.',
+      '34 minutes to 4, 2 hours to 6 and 2 minutes to land make 2 hours and 36 minutes.'
     ],
     shift01: [
       '「後」は 時計を すすめるよ。40分から 5分ずつ 3回 すすめよう。',
@@ -394,6 +704,66 @@
       'Go back 4 minutes to 12. How many of the 16 minutes are left?',
       '4 minutes back takes us to 12. Go back 12 more minutes to 11:48.'
     ],
+    shift11: [
+      '長い はりが 6から すすむよ。5分ずつ 4回 数えよう。',
+      '30分から 35分、40分、45分、50分。3時50分に やけるよ。',
+      'Start the long hand at 6 and move forward in 4 steps of 5 minutes.',
+      'Count on from 30 to 35, 40, 45 and 50. The cookies are ready at 3:50.'
+    ],
+    shift12: [
+      'かきはじめは 前の 時こく。45分から 25分 もどそう。',
+      '45分−25分＝20分。かきはじめたのは 5時20分だね。',
+      'The start was earlier. Count back 25 minutes from 45.',
+      '45 − 25 = 20. I started drawing at 5:20.'
+    ],
+    shift13: [
+      '11時まで 5分だね。30分の うち、あと 何分 すすめるかな？',
+      '5分で 11時。のこりの 25分を すすめて 11時25分だよ。',
+      'It takes 5 minutes to get to 11. How much of the 30 minutes is left?',
+      '5 minutes to 11 leaves 25 minutes to go. We get to the pond at 11:25.'
+    ],
+    shift14: [
+      '11時から 12時までは 60分。60分から 45分 もどしてみよう。',
+      '60分−45分＝15分。11時から 15分 すすんだ 11時15分だね。',
+      'There are 60 minutes from 11 to 12. Take 45 of them away.',
+      '60 − 45 = 15. That’s 15 minutes past 11, or 11:15.'
+    ],
+    shift15: [
+      '11時45分から 12時まで すすめて、のこりの 分を たそう。',
+      '15分で 12時。50分−15分＝35分だから、12時35分に はじまるよ。',
+      'Go from 11:45 to noon first. Then add the minutes you have left.',
+      'It takes 15 minutes to reach noon. That leaves 50 − 15 = 35 minutes, so it’s 12:35.'
+    ],
+    shift16: [
+      '1時15分から 1時まで もどそう。1時の 前は 12時台だよ。',
+      '15分 もどって 1時。あと 35分 もどると 12時25分だよ。',
+      'Go back to 1 o’clock. The hour before 1 is 12.',
+      '15 minutes back takes us to 1. Go back 35 more minutes to 12:25.'
+    ],
+    shift17: [
+      'さきに 1時間 もどしてから、20分 もどそう。',
+      '9時25分の 1時間前は 8時25分。さらに 20分前は 8時5分だね。',
+      'Go back 1 hour first. Then go back 20 minutes.',
+      '1 hour before 9:25 is 8:25. Go back 20 more minutes to 8:05.'
+    ],
+    shift18: [
+      '8時までの 分を 19分から ひこう。のこりは 何分かな？',
+      '7分で 8時。19分−7分＝12分で、8時12分に はじまるよ。',
+      'How long until 8 o’clock? Subtract those minutes from 19.',
+      '7 minutes to 8 leaves 19 − 7 = 12 more minutes. The cartoon starts at 8:12.'
+    ],
+    shift19: [
+      '12時まで 8分 もどるよ。あと 何分 もどすかな？',
+      '29分−8分＝21分。12時から あと 21分 もどすと 11時39分だね。',
+      'Go back 8 minutes to 12 o’clock. How much farther back should you go?',
+      '29 − 8 = 21. Count back 21 minutes from noon to get 11:39.'
+    ],
+    shift20: [
+      '1時間後は 12時56分。そのあと 8分 すすむ とちゅうで 1時を とおるよ。',
+      '12時56分から 4分で 1時。のこり 4分も すすめると 1時4分だね。',
+      'After 1 hour it’s 12:56. You’ll pass 1 o’clock as you add 8 minutes.',
+      'From 12:56 it takes 4 minutes to get to 1. Another 4 minutes brings us to 1:04.'
+    ],
     story01: [
       '「さつ」は 本の 数だよ。時間を あらわす 数は どれかな？',
       '3さつ ぜんぶで 10分。8時の 10分後だから 8時10分だね。',
@@ -453,6 +823,66 @@
       '15分＋45分＝60分で ちょうど 1時間。10時55分の 1時間後は 11時55分だね。',
       'Add the waiting time and the train ride. How many turns will the long hand make?',
       '15 + 45 = 60 minutes. Exactly 1 hour after 10:55 is 11:55.'
+    ],
+    story11: [
+      'きかれているのは パンダの ことだね。パンダが 食べはじめる 時こくを さがそう。',
+      'パンダは 11時から 食べるよ。15分後は 11時15分だね。',
+      'Which animal is the question about? Find the time when the pandas start eating.',
+      'The pandas start at 11 o’clock. They finish 15 minutes later at 11:15.'
+    ],
+    story12: [
+      '図書かんの しまる 時こくを さがして、10分 もどそう。',
+      '図書かんは 5時に しまるよ。10分前の 4時50分に ベルが なるね。',
+      'Look for the time the library closes. Count back 10 minutes.',
+      'The library closes at 5. The bell rings 10 minutes earlier at 4:50.'
+    ],
+    story13: [
+      'ついた 後に はじまる げきは どっち？ はじまりから 25分 すすめよう。',
+      '10時40分からの げきだね。20分で 11時、あと 5分で 11時5分だよ。',
+      'Which show starts after we arrive? Add 25 minutes to its start time.',
+      'The next show starts at 10:40. It’s 20 minutes to 11, then 5 more to 11:05.'
+    ],
+    story14: [
+      '時計の ほうが 先に すすんで いるよ。本とうの 時こくに もどそう。',
+      '時計が 5分 先だから、3時5分から 5分 もどした 3時ちょうどが 正しいよ。',
+      'A fast clock is ahead of the real time. Which way should you move the hands?',
+      'The clock is 5 minutes ahead. Go back 5 minutes from 3:05 to get 3 o’clock.'
+    ],
+    story15: [
+      'めが 出るまでと、花が さくまで。20分を 何回 たすのかな？',
+      '10時20分に めが 出るよ。その 20分後の 10時40分に 花が さくね。',
+      'First the seed sprouts. Then the flower opens. How many times do you add 20 minutes?',
+      'The seed sprouts at 10:20. The flower opens 20 minutes later at 10:40.'
+    ],
+    story16: [
+      'じゅんばんに のるから、2人の のった 時間を たしてみよう。',
+      '8分＋12分＝20分。4時45分の 20分後だから 5時5分だね。',
+      'They take turns. Add the time each child spends on the swing.',
+      '8 + 12 = 20 minutes. 20 minutes after 4:45 is 5:05.'
+    ],
+    story17: [
+      '雨で おくれた 分を たして、花火が 本とうに はじまった 時こくを もとめよう。',
+      '10分 おくれて 7時25分に はじまったよ。20分後の 7時45分に おわったね。',
+      'Add the delay to the planned time to find when the fireworks really began.',
+      'The 10-minute delay means the show began at 7:25. It ended 20 minutes later at 7:45.'
+    ],
+    story18: [
+      'あそぶ 時間は 2回分。あいだの 休みも わすれずに たそう。',
+      '15分＋5分＋15分＝35分。11時50分から 35分後は 12時25分だよ。',
+      'Count both rounds of play and the break in between.',
+      '15 + 5 + 15 = 35 minutes. 35 minutes after 11:50 is 12:25.'
+    ],
+    story19: [
+      '時計が おくれていると、本とうの 時こくは 時計より 先だよ。',
+      '8分 すすめよう。12時56分から 4分で 1時、あと 4分で 1時4分だね。',
+      'A slow clock is behind. The real time is later than the time you see.',
+      'Go forward 8 minutes. It’s 4 minutes to 1 o’clock, then 4 more to 1:04.'
+    ],
+    story20: [
+      'パレードの はじまりから 10分 もどして、さらに バスに のる 分も もどそう。',
+      '1時10分の 10分前は 1時。そこから 25分前の 12時35分に 出ると ぴったりだね。',
+      'Go back 10 minutes from the start of the parade. Then count back the bus ride.',
+      'To arrive at 1 o’clock, take the bus that leaves 25 minutes earlier at 12:35.'
     ]
   };
   for (const q of window.timeQuestions) {

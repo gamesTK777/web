@@ -1,6 +1,6 @@
 @font-face {
   font-family: Round;
-  src: url("art/rounded.woff2") format("woff2");
+  src: url("art/rounded.woff2?v=2") format("woff2");
   font-weight: 400 900;
   font-display: swap;
 }
@@ -141,6 +141,8 @@ h1 img { width:1.45em; height:1.45em; margin-right:.03em; transform:rotate(-7deg
 .extras { margin-top:clamp(32px,5.9svh,60px) }
 .extras .pill { padding:10px 22px; font-size:1.125rem }
 .extras .star { color:#ffbe11 }
+.extras [data-act="filters"] small { margin-right:8px; color:#46688b; font-size:.88em }
+.extras [data-act="filters"] span { color:#145da6 }
 @media (hover:hover) {
   button:not(:disabled):hover,a:hover { filter:brightness(1.025); transform:translateY(-2px) }
   .course:not(:disabled):hover { transform:translateY(-6px) }
@@ -211,14 +213,31 @@ h1 img { width:1.45em; height:1.45em; margin-right:.03em; transform:rotate(-7deg
 .finish-actions { margin-top:24px; gap:12px }
 .lab .clock { touch-action:none; cursor:grab; max-width:46vh; margin:auto }
 .lab output { font-size:clamp(1.9rem,3vw,2.6rem); color:#175dad }
+.lab .speak { display:flex; margin:8px auto 0; width:min(100%,230px); border-radius:24px; font-size:1.18rem }
+.lab-tools { display:flex; align-items:center; justify-content:space-around; gap:10px }
+.lab-tools .pill { padding:6px 11px; min-height:42px }
+.lab-tools [role=switch] { gap:8px; min-height:44px; background:white }
+.lab-tools [role=switch] span { display:flex; width:44px; border-radius:30px; padding:3px; background:#778da2 }
+.lab-tools [role=switch] span:before { content:""; width:20px; height:20px; border-radius:50%; background:white }
+.lab-tools [aria-checked=true] span { justify-content:flex-end; background:#088569 }
 .lab .adjust { gap:11px }
 .adjust button { min-height:48px; font-size:1.25rem }
 .adjust button:nth-child(even) { background:#e4f8f3; color:#087663; border-color:#9bdacc; box-shadow:0 4px #7cbeb2 }
 body:has(dialog[open]) { overflow:hidden }
 dialog { border:0; width:min(94vw,614px); max-height:90svh; position:fixed; color:#244360; overscroll-behavior:contain }
 dialog::backdrop { background:#13385e80 }
-.panel-top { margin-bottom:12px }
+.panel-top { margin-bottom:12px; background:white; position:sticky; top:-1px; z-index:1; box-shadow:0 -30px 0 0 white; padding-block:4px 9px }
 .panel-top .circle { background:#edf7ff; box-shadow:0 3px #c1dff1 }
+.panel-top h2 { font-size:clamp(1.12rem,4.7vw,1.45rem) }
+.filter-list { display:grid; gap:12px; padding-bottom:4px }
+.filter-list button { justify-content:start; padding:14px; gap:14px; background:#f7fbff; color:#294d71; border:2px solid #c5e3f4; border-radius:18px; text-align:left; font-size:1.15rem }
+.filter-list button[aria-pressed=true] { background:#e2f4ff; border-color:#2087d6; color:#0e5b98 }
+.filter-list button:disabled { opacity:.67 }
+.filter-list small { display:block; color:#44617b; margin-top:4px; font-size:.93rem }
+.filter-list b { margin-left:auto; flex:none; font-size:1rem }
+.choice-mark { display:grid; place-items:center; background:white; border:2px solid #b0cde3; width:28px; height:28px; border-radius:50%; color:transparent; flex:none }
+.choice-mark .icon { width:20px }
+[aria-pressed=true] .choice-mark { background:#1676c4; border-color:#1676c4; color:white }
 .help-text { display:grid; gap:14px; line-height:1.7; font-size:1.06rem }
 .help-text button { justify-self:start; background:#eef8ff }
 .help-text small { font-size:.88rem; color:#45627a; margin-top:2px }
@@ -285,9 +304,12 @@ dialog::backdrop { background:#13385e80 }
   .success { margin:4px auto 10px }
   .success h3 { font-size:1.46rem }
   .success strong { font-size:1.66rem }
-  .lab .clock { max-width:min(75vw,35svh) }
+  .lab .clock { max-width:min(75vw,31svh) }
   .lab p { font-size:1rem }
-  .lab .adjust { margin-top:8px }
+  .lab .adjust { margin:15px 0 }
+  .lab .speak { margin-top:4px }
+  .extras { gap:10px }
+  .extras .pill { font-size:1rem; padding:10px 14px }
 }
 @media (max-width:600px) {
   #app { padding-inline:10px }
@@ -305,8 +327,12 @@ dialog::backdrop { background:#13385e80 }
   .caption { padding:4px; min-height:42px; font-size:clamp(.88rem,4vw,1.25rem) }
   :lang(en) .caption { font-size:clamp(.8rem,3.75vw,1.18rem) }
   .go { width:1.45em; height:1.45em }
-  .extras { flex-wrap:nowrap; gap:10px; margin-top:max(30px,4svh) }
-  .extras .pill { font-size:clamp(.9rem,3.7vw,1.12rem); gap:6px; padding:8px 13px }
+  .extras { display:grid; grid-template-columns:1fr 1.12fr 1fr; gap:7px; margin-top:max(28px,4svh) }
+  .extras .pill { flex-direction:column; border-radius:18px; font-size:clamp(.86rem,3.65vw,1.06rem); gap:3px; padding:7px 0 }
+  .extras [data-act="filters"] small { display:block; margin:0; font-size:.92rem }
+  .extras [data-act="filters"] .icon { display:none }
+  .filter-list button { padding:10px; gap:9px }
+  .filter-list small { font-size:.875rem }
   .prompt { font-size:1.1rem; gap:12px; margin:1.3svh 0 2.35svh }
   .row>div { grid-template-columns: repeat(5,1fr) }
   .row button { flex-direction:row; min-height:42px; gap:4px }
@@ -319,7 +345,8 @@ dialog::backdrop { background:#13385e80 }
   #bar .pill:not(.circle) { padding-inline:8px; font-size:.86rem }
   .right { gap:5px }
   .caption { font-size:4vw; padding-inline:1px }
-  .extras .pill { padding-inline:9px; font-size:.84rem }
+  .extras .pill { font-size:.82rem }
+  .extras [data-act="filters"] { font-size:.8rem }
   .options button { font-size:1rem }
   .stage .friend { width:38px }
   .hint-row span { font-size:.95rem }
