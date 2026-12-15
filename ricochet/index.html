@@ -8,9 +8,9 @@
   <meta name="description" content="一打ごとに火花が散る、全3章のタイピングアクション。日本語ローマ字と英単語に対応。苦手な言葉だけの復習もできます。">
   <link rel="icon" href="art/title.svg">
   <link rel="preload" href="art/cover.webp" as="image">
-  <link rel="stylesheet" href="./design.css">
+  <link rel="stylesheet" href="./design.css?v=duel1">
   <script defer src="../shared/site-analytics.js?v=1" data-page="ricochet"></script>
-  <script type="module" src="./game.mjs"></script>
+  <script type="module" src="./game.mjs?v=duel1"></script>
 </head>
 <body data-screen="title">
   <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
@@ -48,6 +48,10 @@
           <span id="scene-no"></span>
           <div><strong id="location"></strong><div id="steps" aria-hidden="true"></div></div>
         </div>
+        <div id="life" role="meter" aria-label="残りライフ" aria-valuemin="0" aria-valuemax="5" aria-valuenow="5">
+          <small>LIFE</small>
+          <div id="hearts" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
         <div class="points"><small>SCORE</small><b id="score"></b></div>
         <button id="pause" aria-label="一時停止" title="一時停止（Esc）"><svg viewBox="0 0 24 24"><path stroke-width="5" d="M8 4v16m8-16v16"/></svg></button>
       </header>
@@ -55,7 +59,7 @@
         <canvas id="film" aria-hidden="true"></canvas>
         <div id="combo"><b>0</b><span>CHAIN</span></div>
         <div id="reward"></div>
-        <div id="boss">BOSS</div>
+        <div id="boss"><div><span>BOSS</span> <strong></strong></div><div id="guard"><i></i></div></div>
       </div>
       <div id="desk">
         <div class="progress"><span id="progress"></span><span id="accuracy"></span></div>
@@ -98,10 +102,10 @@
         <h2 id="how-label">遊び方</h2>
         <h3>01　画面の英字をタイプ</h3>
         <p>キーボードを半角英数に切り替え、赤いキーから順に入力。スマホでは入力欄をタップし、英字キーボードを使います。</p>
-        <h3>02　連続正解で威力アップ</h3>
-        <p>1文字で1発、1問で1体を撃破。10文字連続で正解すると跳弾が発生。ミスしても打ち直すのはその1文字だけ。正確に、素早く打つほど高得点です。</p>
-        <h3>03　3つのステージを突破</h3>
-        <p>6問ごとにボスが登場。時間制限はありません。全18問の後、ミスした言葉だけを復習できます。</p>
+        <h3>02　ライフは5つ</h3>
+        <p>ミスすると相手の反撃を受け、ライフが1つ減ります。同じ文字から打ち直しましょう。全3章を通して5回ミスするとゲームオーバー。結果画面でミスした言葉だけを復習できます。</p>
+        <h3>03　ボスとの一騎打ち</h3>
+        <p>1問で1人を倒し、10文字連続正解で跳弾が発生。6問ごとのボス戦では1文字ごとに交差し、正しく打つと回避して反撃します。時間制限はありません。</p>
         <p class="footnote">「し」は shi も si も可。語末の「ん」は nn、英語の ␣ はスペース。Esc で一時停止します。</p>
         <form method="dialog"><button class="primary">閉じる</button></form>
       </div>

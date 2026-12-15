@@ -1,11 +1,15 @@
 import { Prompt, deck, meaning } from './lexicon.mjs';
-import { Soundtrack } from './score.mjs';
-import { Action } from './action.mjs';
+import { Soundtrack } from './score.mjs?v=duel1';
+import { Action } from './action.mjs?v=duel1';
 
 const $ = selector => document.querySelector(selector);
 const body = document.body, input = $('#typing'), help = $('#instructions');
-const sound = new Soundtrack(), action = new Action($('#film'));
+const sound = new Soundtrack();
+const action = new Action($('#film'), (cue,chain)=>sound.cue(cue,chain));
 const chapter = ['紅の屋上', 'ガラス回廊', '夜明けの塔'];
+const bosses = ['赤城','氷室','獅堂'];
+const hearts = [...document.querySelectorAll('#hearts i')];
+const maxLife = hearts.length;
 const prefix = 'tk777.ricochet.';
 const read = key => { try { return localStorage.getItem(prefix + key); } catch { return null; } };
 function write(key, value) {
@@ -76,6 +80,7 @@ function animate(element, frames, duration) {
 }
 function guide() {
   const {typed, rest} = run.prompt;
+  if (run.boss) $('#guard i').style.transform = 'scaleX('+rest.length/(typed.length+rest.length)+')';
   $('#guide').dataset.rest = rest;
   $('#guide').style.setProperty('--letters', Math.max(8, typed.length+rest.length));
   $('#typed').textContent = typed.replace(' ','␣');
@@ -87,6 +92,10 @@ function guide() {
 }
 function accuracy() { return (100 * run.hits / Math.max(1,run.hits+run.misses)).toFixed(1)+'%'; }
 function stats() {
+  const life = maxLife-run.misses;
+  $('#life').setAttribute('aria-valuenow',life);
+  $('#game').toggleAttribute('data-danger',life<=1);
+  hearts.forEach((heart,i)=>heart.classList.toggle('lost',i>=life));
   $('#combo b').textContent = run.chain;
   $('#combo').hidden = run.chain < 2;
   $('#score').textContent = pad(run.score);
@@ -106,6 +115,7 @@ function word() {
   $('#location').textContent = drill ? '復習' : chapter[stage];
   $('#word').textContent = language==='en' ? meaning(item.text) : item.text;
   $('#boss').hidden = !run.boss;
+  $('#boss strong').textContent = bosses[stage];
   $('#progress').textContent = String(index+1).padStart(2,'0')+' / '+String(items.length).padStart(2,'0');
   $('#steps').replaceChildren();
   for (let i=0; i<Math.min(6,items.length-stage*6); i++) {
@@ -159,7 +169,7 @@ function quit() {
   screen('title');
   setLanguage(language);
 }
-function finish() {
+function finish(failed = false) {
   run.finished = true;
   const duration = elapsed();
   input.blur();
@@ -169,12 +179,13 @@ function finish() {
   $('#keys .next')?.classList.remove('next');
   $('#boss').hidden = true;
   const kpm = Math.round(run.hits*60000 / Math.max(1,duration));
-  const record = !run.drill && run.score > best();
+  const record = !failed && !run.drill && run.score > best();
   const saved = record && write('high.' + language, run.score);
-  $('#outcome').textContent = run.drill ? 'PRACTICE' : saved ? 'NEW BEST' : 'MISSION COMPLETE';
-  $('#result-label').textContent = run.drill ? '復習完了' : '任務完了';
+  $('#outcome').textContent = failed ? 'GAME OVER' : run.drill ? 'PRACTICE' : saved ? 'NEW BEST' : 'MISSION COMPLETE';
+  $('#result-label').textContent = failed ? 'ライフが尽きた' : run.drill ? '復習完了' : '任務完了';
   $('#points').textContent = pad(run.score);
-  $('#rank').textContent = run.misses === 0 ? 'S' : run.hits >= 19*run.misses ? 'A' : run.hits >= 9*run.misses ? 'B' : 'C';
+  $('#rank').classList.toggle('failed',failed);
+  $('#rank').textContent = failed ? run.index+'/'+run.items.length : run.misses === 0 ? 'S' : run.hits >= 19*run.misses ? 'A' : run.hits >= 9*run.misses ? 'B' : 'C';
   $('#acc').textContent = accuracy();
   $('#kpm').textContent = kpm;
   $('#chain').textContent = run.max;
@@ -185,9 +196,9 @@ function finish() {
   finishTimer = setTimeout(() => {
     action.pause();
     sound.pause();
-    if (!document.hidden && document.hasFocus()) sound.cue('clear');
+    if (!document.hidden && document.hasFocus()) sound.cue(failed ? 'defeat' : 'clear');
     screen('result');
-  },reduced.matches ? 200 : 880);
+  },reduced.matches ? 550 : failed ? 1550 : 1270);
 }
 
 function type(key) {
@@ -200,10 +211,15 @@ function type(key) {
     run.chain = 0;
     run.misses++;
     run.missed.add(run.items[run.index]);
-    sound.cue('miss');
+    const failed = run.misses===maxLife;
+    action.struck(run.misses,failed);
     stats();
+    animate(hearts[maxLife-run.misses],[{background:'#fff7e6',scale:reduced.matches?1:1.45},{}],240);
     if (!reduced.matches) animate($('#guide'),[{transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'none'}],125);
-    message('もう一度　'+(run.prompt.rest[0]===' '?'SPACE':run.prompt.rest[0].toUpperCase()));
+    if (failed) {
+      message('ライフ 0 / '+maxLife);
+      finish(true);
+    } else message('残りライフ '+(maxLife-run.misses)+'　もう一度　'+(run.prompt.rest[0]===' '?'SPACE':run.prompt.rest[0].toUpperCase()));
     return;
   }
   message();
@@ -212,16 +228,14 @@ function type(key) {
   run.max = Math.max(run.max,run.chain);
   run.score += 10 + Math.min(40,run.chain-1);
   if(!reduced.matches) animate($('#combo'),[{scale:1.23},{scale:1}],155);
-  sound.cue('hit',run.chain);
   const {typed,rest,done} = run.prompt;
-  action.shoot(typed.length / (typed.length+rest.length),done,run.chain);
+  action.shoot(done,run.chain);
   if (done) {
     const now = elapsed();
     const speed = Math.min(500,Math.round(60000*typed.length/Math.max(1,now-run.wordStart)));
     const bonus = (run.boss ? 1000 : 250) + speed;
     run.wordStart = now;
     run.score += bonus;
-    sound.cue(run.boss ? 'boss' : 'break');
     const reward = $('#reward');
     reward.textContent = (run.boss ? 'BREAK  ' : '')+'+'+bonus;
     animate(reward,[{opacity:1},{opacity:1,offset:.55},{opacity:0,transform:reduced.matches?'none':'translateY(-22px)'}],750);
