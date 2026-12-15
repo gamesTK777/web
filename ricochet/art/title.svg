@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 664 150" role="img" aria-label="RICOCHET">
+  <defs>
+    <path id="c" d="M0 14 14 0H64L76 12V51H46V25H30V107H46V77H76V119L63 132H13L0 119Z"/>
+    <mask id="cut"><rect x="-20" width="740" height="150" fill="white"/><path d="M-10 110 660 43 656 49Z"/></mask>
+  </defs>
+  <g transform="translate(34 8) skewX(-13)" fill="#141315" mask="url(#cut)">
+    <path fill-rule="evenodd" d="M0 0H64L77 13V64L65 75L81 132H49L37 82H30V132H0ZM30 24V58H47V24Z"/>
+    <path d="M85 0H116V132H85Z"/>
+    <use href="#c" x="124"/>
+    <path fill-rule="evenodd" fill="#e6242b" d="M208 14 222 0H278L292 14V118L278 132H222L208 118ZM239 25V107H261V25Z"/>
+    <use href="#c" x="300"/>
+    <path d="M384 0H414V51H431V0H461V132H431V78H414V132H384Z"/>
+    <path d="M470 0H539V26H500V51H534V77H500V106H539V132H470Z"/>
+    <path d="M545 0H625V27H600V132H570V27H545Z"/>
+  </g>
+</svg>

@@ -1,0 +1,40 @@
+# RICOCHET（リコシェ）
+
+[TK777 ARCADE で遊ぶ](https://gamestk777.github.io/web/ricochet/)
+
+紅の屋上、ガラス回廊、夜明けの塔を進む、1人用のタイピングアクションです。各章6問、全18問です。キーボードは半角英数を使います。タッチ端末では英字キーボードを開きます。
+
+- 日本語ローマ字と和訳付き英単語から選択。各75問の候補から各章の通常5問とボス1問を抽選します。
+- 赤い文字を順に入力。大文字と小文字は区別しません。shi / si、chi / ti、tsu / tu などに対応します。語末の「ん」は nn、英語で ␣ の箇所はスペースです。
+- 10打連続正解ごとに跳弾が発生します。ミスしたらその文字を再入力してください。制限時間はありません。Esc または一時停止ボタンで休憩でき、別タブに移ると自動停止します。
+- 正解打数、連続正解、各問の入力速度と撃破で加点します。正確率100%でS、95%以上でA、90%以上でB、それ以外はCです。打鍵数 / 分は一時停止を除いたプレイ時間に対する正解打数です。
+- 終了後にミスした問題だけ復習できます。復習は記録対象外です。ベストスコアは言語別にブラウザ内に保存されます。音と出題の設定も同じブラウザに記録されます。出題中の入力内容は送信されません。
+- 端末の視差効果を減らす設定に合わせ、揺れや画面を横切る演出などを抑えます。
+
+## 実行と検証
+
+ビルドや外部ライブラリは不要です。リポジトリのルートで `python -m http.server 8080 --bind 127.0.0.1` を実行し、[ローカル版](http://127.0.0.1:8080/ricochet/) を開きます。公開時は .mjs を JavaScript として配信してください。親ディレクトリのトップページと shared/site-analytics.js はポータルの共通ファイルです。
+
+`node --test ricochet/lexicon.test.mjs` で全問、和訳、打ち方の分岐、ミス時の入力保持を確認できます。
+
+## 素材
+
+キャラクターの動き、敵、火花、破片と画面切り替えは Canvas 2D で描画します。ロゴは独自の SVG です。BGM と効果音は Web Audio で合成します。
+
+背景とキービジュアルは内蔵の画像生成機能で新規に制作し、WebP で同梱しています。保存先は `ricochet/art/` です。ポータル用の preview.webp は cover.webp の縮小版です。以下は制作時のプロンプトです。
+
+### cover.webp
+
+Create a polished original Japanese action videogame key visual. Ultra wide cinematic landscape 2:1 full bleed. Striking graphic contemporary anime illustration with mature realistic anatomy and confident precise cut black ink brush line, sharp halftone screentone, ivory uncoated print paper, a very restricted palette of dense ink black, slightly warm eggshell ivory paper #F4F1E9, and explosive vermilion scarlet red #ec2735. Art print quality, like a sophisticated modern Japanese graphic novel cover. NO text, NO typography, NO writing, NO logos, NO UI, NO border. Main subject positioned strongly on RIGHT at 72% across, a totally original stylish adult East Asian woman action hero in her 30s with windswept short sharp white bob hair swept across one eye, defined intense black eyes and eyeliner, small red ear stud, black fitted tailored suit over ivory shirt, slim scarlet necktie fluttering to right. Cool focused expression, dynamic twisting forward just caught mid-action, aimed toward the LEFT, one black gloved hand holding a single stylized chunky black imaginary arcade handgun out to left at a dramatic low foreshortened angle, extending toward center of composition at x=47%, away from face, compelling clear silhouette, no fire, no gore. Hair and tie streaming to right. Medium close-up, head and upper torso large in frame, crown just under top margin. Large flat perfect vermilion red sun circle behind her head and shoulders, gritty dry brush swipes, slivers of shattered black and red glass diagonally cutting down from top right to bottom left, black stylized dense Japanese city skyline in lower RIGHT behind her with a subtle receding screenprint texture. Punchy cinematic contrast, memorable poster. Balance negative space: entire LEFT 41 percent MUST stay empty pale warm ivory paper with a faint grain, for overlaying menu later; the illustration and red sun only occupy the right 59 percent. No other people, no likeness to an existing character or celebrity.
+
+### roof.webp
+
+Ultra-wide 2.5:1 landscape background illustration for a sophisticated side-scrolling hand-inked 2D game. Original Japanese graphic novel screenprinted illustration, dramatic high contrast noir. A panoramic view across a vast angular Japanese megacity with a vivid deep vermilion red dusk sky, low streaks of black smoke and subtle halftone print texture, huge glowing round flat pale peach ivory sunset disk slightly right of center behind distant dense layered black skyscrapers, antennas, rooftop cranes, atmospheric perspective in four layers of scarlet black red and salmon ink, small warm white window lights, reflective glass. Dynamic beautiful skyline viewed from high rooftop, stylized cinematic, restricted vermilion scarlet red ink and charcoal and ivory color palette. Faraway buildings only. Horizon low. Negative space in the glowing sky upper middle, distant towers like cut paper. NO foreground, no floor, no terrace, no railing. NO people, NO characters, NO text, NO typography, NO logo, NO UI, NO borders. Full bleed background art.
+
+### glass.webp
+
+Create an ultra-wide 2.5:1 panoramic side-scrolling Japanese 2D game background art. Sophisticated hand-inked Japanese graphic novel screenprint, light halftone print texture, huge depth. A transparent elevated skybridge with full-height giant rain-streaked glass windows, in a futuristic Japanese megacity at NIGHT. Looking straight out across the skyline beyond the windows from high above; glowing pale cyan moon on the upper left. Silhouettes of black steel slender frames, deep navy angular rooftop silhouettes, dense layered skyscrapers, cable lines, a distant bullet train viaduct, graphic white neon industrial signs with no lettering, moody azure and icy bright electric cyan luminous rectangles. Few warm red beacons. Horizontally balanced. Cinematic composition and contrast with light central band for dark silhouettes. NO people, no characters, no floor or ground in frame, NO foreground, NO text or writing or logo, NO UI, NO borders. Restricted flat palette of inky navy black and intense cobalt and light bright icy blue and white ink. Stylish side-on landscape background, bold inked graphic shapes.
+
+### spire.webp
+
+Create an ultra-wide 2.5:1 panoramic landscape background for a side-scrolling Japanese 2D action video game. Sophisticated hand-inked Japanese graphic novel screenprinted illustration with subtle halftone and fine sharp detail. High contrast graphic shapes in a limited palette of ink black, deep golden yellow amber, warm cream yellow, pale ivory. A spectacular view from the summit of a skyscraper, far above a huge Japanese megacity, at dawn. Luminous soft cream-yellow sun rising directly at center, bright gold light through stylized swirling horizontal sea of clouds far below us. Sparse tops of silhouetted super-high skyscrapers emerging through clouds, black angular thin antennas and suspended strings of cables, emphasis on enormous black steel lattice structure of a radio tower framing the scene on extreme right only, birds in the sky, distant mountains visible on the left. Be cinematic, dynamic and bold, vintage screenprint poster. Clear open bright center with horizon low at 68 percent. No ground or floor or foreground platform. NO people, NO characters, NO text/writing/numbers, NO border, NO UI, NO logo, full bleed graphic background image.
