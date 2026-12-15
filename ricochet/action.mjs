@@ -1,16 +1,11 @@
-import { rival } from './rivals.mjs';
-import { star, blendPose } from './star.mjs?v=duel1';
+import { actor } from './cast.mjs';
+import { picture } from './assets.mjs';
 import { Duel } from './duel.mjs';
 
-const art = ['roof','glass','spire'].map(name=>{
-  const img = new Image();
-  img.src = new URL('./art/'+name+'.webp',import.meta.url);
-  return img;
-});
-const portrait = new Image();
-portrait.src=new URL('./art/cover.webp',import.meta.url);
-const rim = ['#ff7357','#91efff','#ffcf52'];
-const white = '#fffadf', ink = '#111016';
+const art = ['roof','glass','spire'].map(name=>picture('print-'+name));
+const portrait = picture('cover');
+const rim = ['#ed1425','#465f7c','#c47713'];
+const white = '#fff5df', ink = '#171416', red = '#ee1325';
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const clamp = n => Math.max(0,Math.min(1,n));
 const frac = x => x-Math.floor(x);
@@ -19,21 +14,27 @@ function line(c, x, y, endX, endY, color, width){
   c.lineWidth=width;
   c.beginPath(); c.moveTo(x,y); c.lineTo(endX,endY); c.stroke();
 }
+// Three offset ink impressions with jagged rays, like the cover illustration.
 function burst(c,x,y,size,spin) {
+  if(size<.1) return;
   c.save();
-  c.translate(x,y); c.rotate(spin);
-  const glow = c.createRadialGradient(0,0,1,0,0,Math.max(2,size));
-  glow.addColorStop(0,'#fffbd5'); glow.addColorStop(.2,'#ffc542c9'); glow.addColorStop(1,'#ff483600');
-  c.fillStyle=glow;
-  c.fillRect(-size,-size,size*2,size*2);
-  c.scale(size,size);
-  for(let i=0;i<10;i++) {
-    c.rotate(.62832);
-    c.beginPath(); c.moveTo(0,-.11); c.lineTo(i%3===0 ? 1.7 : .52,0); c.lineTo(0,.11);
-    c.fillStyle=i%2 ? '#ffeb6a' : white;
-    c.fill();
+  c.translate(x,y); c.rotate(spin); c.scale(size,size);
+  for(const [color,radius] of [[ink,1.34],[red,1.12],[white,.9]]) {
+    c.fillStyle=color; c.beginPath();
+    for(let i=0;i<36;i++){
+      const a=i*Math.PI/18;
+      const r=radius*(i%2 ? .18+frac(i*.62)*.13 : i%6 ? .32+frac(i*.36)*.5 : 1.37);
+      c.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+    }
+    c.closePath(); c.fill(); c.rotate(.035);
   }
   c.restore();
+}
+
+function dashMark(c,x,y,dx,dy,thickness,color) {
+  c.beginPath();
+  c.moveTo(x,y-thickness); c.lineTo(x+dx,y+dy); c.lineTo(x,y+thickness);
+  c.fillStyle=color; c.fill();
 }
 
 // A diagonal comic panel cuts through the action without covering the typing line.
@@ -76,9 +77,10 @@ export class Action {
     const {clientWidth:w,clientHeight:h}=this.canvas;
     const ratio=Math.min(2,devicePixelRatio||1,2400/Math.max(1,w));
     this.w=Math.max(1,w); this.h=Math.max(1,h);
-    this.s=Math.min(this.w/600,this.h/356);
-    this.canvas.width=Math.round(this.w*ratio);
-    this.canvas.height=Math.round(this.h*ratio);
+    this.s=Math.min(this.w/654,this.h/356);
+    const width=Math.round(this.w*ratio), height=Math.round(this.h*ratio);
+    if(this.canvas.width!==width) this.canvas.width=width;
+    if(this.canvas.height!==height) this.canvas.height=height;
     this.c.setTransform(ratio,0,0,ratio,0,0);
   }
   pause() { cancelAnimationFrame(this.raf); }
@@ -88,12 +90,12 @@ export class Action {
     this.raf=requestAnimationFrame(this.frame);
   }
   start() {
-    this.t=0; this.stage=0; this.distance=0; this.phase=0;
+    this.t=0; this.stage=0; this.distance=0;
     this.pieces=[]; this.flashes=[]; this.cuts=[]; this.shake=0;
     this.duel=new Duel(); this.cutAge=1; this.enterAge=1;
-    this.wounds=0; this.hurt=0; this.fall=0; this.defeated=false;
+    this.wounds=0; this.hurt=0; this.defeated=false;
     this.kick=0; this.enemyKick=0; this.enemyHurt=0; this.down=0;
-    this.style=0; this.stance=null; this.spark=0; this.dashAge=1; this.jump=false;
+    this.style=0; this.spark=0; this.dashAge=1; this.jump=false;
     this.resize();
     this.resume();
   }
@@ -112,7 +114,7 @@ export class Action {
     for(let i=0;i<count;i++) {
       const angle=Math.random()*Math.PI*2, speed=(final ? 230 : 120)+Math.random()*(boss ? 830 : 390);
       this.pieces.push({x:tx,y:ty,dx:speed*Math.cos(angle),dy:speed*Math.sin(angle)-80,
-        color:[ink,white,rim[this.stage],white,'#ffbe45','#fff3ba'][i%6],age:0,
+        color:[ink,white,red,ink,rim[this.stage],white][i%6],age:0,
         life:.17+Math.random()*(final ? .58 : .25),spin:angle,chunk:final && i%2===0});
     }
     if (this.pieces.length>250) this.pieces.splice(0,this.pieces.length-250);
@@ -125,8 +127,8 @@ export class Action {
     for(let i=0;i<13;i++) {
       const span=frac(i*.637+time*2.6), dx=s*(50+135*span)*-dir;
       const y=base-s*(70+air*68-low*38+frac(i*.357)*114);
-      line(c,x+dx,y,x+dx-dir*(this.w*.1+s*56*span),y+dir*8*s*(i%3-1),
-        i%3===0?white:color, s*(1+i%4));
+      dashMark(c,x+dx,y,-dir*(this.w*.23+s*56*span),dir*12*s*(i%3-1),
+        s*(1+i%5),i%3===0?white:color);
     }
     c.restore();
   }
@@ -144,12 +146,14 @@ export class Action {
       this.stage=stage;
       this.enterAge=this.t===dt ? 1 : 0;
       this.enemyKick=this.enemyHurt=this.down=0;
-      this.style=(index+stage)%4;
+      this.style=boss ? 0 : (index+stage)%2;
+      this.braced=false;
     }
     const {move,side}=m;
     const miss=!!move?.wounds;
     if (m.first) {
-      if(!miss) this.style=(index+stage+(boss ? move.turn : Math.floor(move.turn/2)))%4;
+      if(!miss) this.style=(index+stage+move.turn)%3;
+      if(!boss && !reduced) this.braced=miss || move.turn%4<2;
       if (boss && !miss) {
         this.enemyKick=1;
         this.cue('counter');
@@ -180,23 +184,27 @@ export class Action {
     if (this.down) this.down=clamp(this.down+dt*4.7);
     this.enterAge+=dt;
     this.dashAge+=dt;
-    if(this.defeated) this.fall=reduced ? 1 : clamp(this.fall+dt*1.8);
     const dash=reduced || boss || this.hurt>.18 || this.defeated ? 0 : Math.sin(Math.PI*clamp(this.dashAge/.58));
     const run=Math.max(dash,m.run);
     this.distance+=dt*(dash*585+m.run*105);
-    this.phase+=dt*run*19;
-    const base=h*.89;
-    const gap=Math.min(w*.30, (boss ? .23 : .272)*w + (boss ? 13*s : 0));
+    // Lock feet to a common baseline. Keep both silhouettes inside narrow screens.
+    const base=h-Math.min(.085*h,33*s);
+    const gap=Math.min(w*.269, (boss ? .227 : .257)*w + (boss ? 12*s : 0));
     const offset=gap*(1-2*m.shift);
     const enter=reduced || move ? 0 : (1-clamp(this.enterAge/.27))**2;
-    const x=w/2-offset+side*s*(dash*14-this.hurt*18);
-    const rx=w/2+offset+side*s*(enter*32+this.enemyHurt*14);
+    const x=w/2-offset+side*s*(dash*14-this.hurt*18-(reduced?0:this.kick*6));
+    const rx=w/2+offset+side*s*(enter*32+this.enemyHurt*14+(reduced?0:this.enemyKick*6));
     const lift=m.heroAir || (this.jump ? dash*.66 : 0);
-    const y=base-78*s*lift, ry=base-78*s*m.foeAir;
-    const ty=ry-s*(174-60*m.foeLow-95*this.down);
-    this.stance=blendPose(this.stance,this.style,dt);
-    const chest=52-this.stance.hip-4*this.wounds;
-    const bodyY=y-s*((1-m.heroLow)*chest+94*m.heroLow-46*this.fall);
+    const y=base-55*s*lift, ry=base-55*s*m.foeAir;
+    const worn=this.wounds>=3;
+    const heroPose=this.defeated ? 3 : m.heroLow>.2 || this.wounds===4 && this.kick<.26 ? 2 :
+      lift>.24 && !worn ? 3 : run>.35 ? 1 : this.style;
+    const foePose=boss ? (m.foeLow>.22 ? 2 : m.foeAir>.22 ? 3 : (m.run>.15 || this.enemyKick>.22 ? 1 : 0))
+      : (index+stage*2)%4;
+    const hero=actor(worn?'worn':'lead',heroPose,x,y,s,side,this.wounds);
+    const foe=actor(boss ? stage : this.braced ? 'turn' : 'regular',foePose,rx,ry,s,-side,0,this.down);
+    const [hitX,hitY]=foe.center;
+    const [bodyX,bodyY]=hero.center;
     c.save();
     c.translate(this.shake*Math.sin(time*163),this.shake*Math.cos(time*120));
     this.backdrop(c,stage,w,h,time);
@@ -212,37 +220,50 @@ export class Action {
       return true;
     });
     this.roof(c,w,h,base,s,time);
-    const heroOptions={facing:side,wounds:this.wounds,hurt:this.hurt,dodge:m.heroLow,fall:this.fall,style:this.style,stance:this.stance};
-    const foeOptions={...enemy,facing:-side,phase:this.phase+Math.PI,run:m.run,recoil:reduced?0:this.enemyKick,
-      dodge:m.foeLow,hurt:this.enemyHurt,fall:this.down,aimX:x,aimY:bodyY};
+    if (!reduced && (this.enemyHurt>.26 || this.hurt>.31)) {
+      // A few tapering strokes rush in from the panel edges. Behind the cast
+      // so the drawing and silhouettes remain legible even on fast rolls.
+      const hit=Math.max(this.enemyHurt,this.hurt);
+      const cx=this.hurt>this.enemyHurt ? bodyX : hitX;
+      const cy=this.hurt>this.enemyHurt ? bodyY : hitY;
+      c.save();
+      c.globalAlpha=.66*(hit-.24);
+      for(let i=1; i<=42; i++) {
+        const u=frac(i*.618), v=frac(i*.37);
+        const x=i%2 ? u*w : (i%4 ? w : 0), y=i%2 ? (i%4===1 ? 0 : h) : u*h;
+        const k=(.17+.53*v)*hit;
+        dashMark(c,x,y,(cx-x)*k,(cy-y)*k,s*(2+4*v),i%6 ? ink : red);
+      }
+      c.restore();
+    }
     for (const [px,alt] of [[x,lift],[rx,m.foeAir]]) {
-      c.fillStyle='#08080dcc'; c.beginPath();
-      c.ellipse(px,base,(92-50*alt)*s,5*s,0,0,Math.PI*2); c.fill();
+      c.fillStyle='#130e0dc9'; c.beginPath();
+      c.ellipse(px,base,(112-50*alt)*s,6*s,0,0,Math.PI*2); c.fill();
     }
     const direction=m.shift>.5 ? -side : side;
-    this.rails(c,time,x,base,lift,m.heroLow,direction,m.run,'#ff2544');
-    this.rails(c,time,rx,base,m.foeAir,m.foeLow,-direction,m.run,'#6bf7ff');
+    this.rails(c,time,x,base,lift,m.heroLow,direction,run,red);
+    this.rails(c,time,rx,base,m.foeAir,m.foeLow,-direction,m.run,ink);
     if (run>.35) {
       c.save();
       for(let i=2;i>0;i--) {
-        c.globalAlpha=(run-.35)*(.52-i*.17);
-        star(c,x-direction*i*37*s,y+lift*8*s*i,s,time,this.phase-.37*i,run,index,0,rx,ty,heroOptions);
-        if(boss) rival(c,rx+direction*i*37*s,ry+8*s*i,s,time,foeOptions);
+        c.globalAlpha=(run-.35)*(.53-i*.17);
+        hero.draw(c,-direction*i*44*s,lift*8*s*i);
+        if(boss) foe.draw(c,direction*i*44*s,m.foeAir*8*s*i);
       }
       c.restore();
     }
     c.save();
     c.globalAlpha=1-enter*.85;
-    const foeTip=rival(c,rx,ry,s,time,foeOptions);
+    foe.draw(c);
     c.restore();
-    const heroTip=star(c,x,y,s,time,this.phase,run,index,reduced?0:this.kick,rx,ty,heroOptions);
+    hero.draw(c);
     if (m.first && boss && !miss) {
       const high=(move.turn+stage)%2!==0;
-      this.flash(foeTip,x-118*s*side,base-(high?256:72)*s,{enemy:true,dodge:true});
+      this.flash(foe.tip,x-118*s*side,base-(high?256:72)*s,{enemy:true,dodge:true});
     }
     if(m.impact) {
-      if(miss) this.flash(foeTip,x,bodyY,{enemy:true});
-      else this.flash(heroTip,rx,ty,{final:move.final,boss:boss && move.final,heavy:move.chain%10===0});
+      if(miss) this.flash(foe.tip,bodyX,bodyY,{enemy:true});
+      else this.flash(hero.tip,hitX,hitY,{final:move.final,boss:boss && move.final,heavy:move.chain%10===0});
     }
     if(this.spark>.025 && !reduced){
       const mid=base-155*s;
@@ -250,7 +271,7 @@ export class Action {
       for(const sign of [-1,1]){
         const radius=(1.2-this.spark)*gap*1.8;
         const dx=radius,dy=sign*radius*.45;
-        line(c,w/2-dx,mid-dy,w/2+dx,mid+dy,sign>0?'#ff3643':'#65ddff',10*s);
+        line(c,w/2-dx,mid-dy,w/2+dx,mid+dy,sign>0?red:ink,10*s);
         line(c,w/2-dx,mid-dy,w/2+dx,mid+dy,white,2.6*s);
       }
       burst(c,w/2,mid,67*s*this.spark,time);
@@ -264,7 +285,7 @@ export class Action {
         c.globalAlpha=1-age/.126;
         const bounce=heavy || boss;
         const bx=bounce?(tx+mx)/2:mx, by=bounce?base-4*s:my;
-        for(const [color,width] of [[enemy?'#75dfffaa':'#ff602a99',9],[white,2.3]]){
+        for(const [color,width] of [[ink,11],[enemy?ink:red,8],[white,2.8]]){
           if(bounce) line(c,mx,my,bx,by,color,width*r);
           line(c,bx,by,tx,ty,color,width*r);
         }
@@ -278,8 +299,12 @@ export class Action {
         burst(c,tx,ty,(1-age/duration)*r*(reduced ? 27 : final?82:42),seed+age);
         if(final && !reduced) {
           const radius = (1-(1-age/duration)**3)*131*r;
-          c.lineWidth=8*(1-age/duration)*s; c.strokeStyle=white;
-          c.beginPath(); c.arc(tx,ty,radius,0,Math.PI*2); c.stroke();
+          for(let i=0;i<17;i++){
+            const angle=seed+i*2.4;
+            const a=Math.cos(angle), b=Math.sin(angle);
+            dashMark(c,tx+a*radius*.31,ty+b*radius*.31,a*radius*(.7+i%3),b*radius*(.7+i%3),
+              (3+i%6)*s,[ink,white,red][i%3]);
+          }
           if (boss) {
             for(let i=0;i<30;i++){
               const angle=i*2.4, spread=(.08+age)*s*500;
@@ -306,7 +331,7 @@ export class Action {
       c.restore();
       return true;
     });
-    if(!reduced && this.cutAge<.64) closeUp(c,w,h,this.cutAge);
+    if(!reduced && this.cutAge<.64 && h<w*.82) closeUp(c,w,h,this.cutAge);
     this.cutAge+=dt;
     this.shake*=Math.exp(-dt*17);
     if (this.hurt>.1 && !reduced) {
@@ -323,45 +348,51 @@ export class Action {
   }
   backdrop(c,stage,w,h,time) {
     const img=art[stage];
-    c.fillStyle=rim[stage]; c.fillRect(-16,-16,w+32,h+32);
+    c.fillStyle='#f1e2cb'; c.fillRect(-16,-16,w+32,h+32);
     if(!img.naturalWidth) return;
     const ratio=img.naturalWidth/img.naturalHeight;
-    const width=Math.max(w*1.13+36,(h+40)*ratio), height=width/ratio;
-    const travel=clamp(this.distance/4650);
-    c.drawImage(img,-(width-w)*(.36+.24*travel),-(height-h)*.49,width,height);
+    const foot=h-Math.min(.085*h,33*this.s);
+    // Preserve the horizon and centre of each panorama. On portrait screens
+    // the upper, diagonal panel brings the original cover art into the scene.
+    const windowHeight=Math.min(foot+6,w*.79);
+    const width=Math.max(w+28,windowHeight*ratio);
+    const height=Math.max(windowHeight+6,Math.min(width/ratio,windowHeight*1.26));
+    const travel=Math.sin(this.distance/1350)*.045;
+    c.drawImage(img,-(width-w)*(.5+travel),foot-height+4,width,height);
+    if(foot>windowHeight+8 && portrait.naturalWidth) {
+      const bottom=foot-windowHeight+8;
+      const span=Math.max(w*1.62,bottom*2.76);
+      c.save();
+      c.beginPath(); c.moveTo(-20,-20); c.lineTo(w+20,-20);
+      c.lineTo(w+20,bottom); c.lineTo(-20,bottom+.11*w); c.closePath();
+      c.lineWidth=14; c.strokeStyle=ink; c.stroke();
+      c.lineWidth=5; c.strokeStyle=white; c.stroke();
+      c.clip();
+      c.drawImage(portrait,w*.63-span*.753,Math.min(-2,bottom*.49-span*.134),span,span*.5);
+      c.restore();
+    }
     if (stage===1) {
-      for(let i=0;i<75;i++) {
+      for(let i=0;i<86;i++) {
         const x=frac(i*.618-time*.08)*w,y=frac(i*1.71+time*(.67+i*.002))*h;
-        line(c,x,y,x-3,y+16,'#ffffff4d',1.2);
+        line(c,x,y,x-6,y+24,'#ffffff82',1.2);
       }
     }
   }
   roof(c,w,h,y,s,time) {
-    const light=rim[this.stage];
     const speed=this.distance*s;
-    // Parallax railings, roof joints and foreground debris.
-    if(this.stage!==1) {
-      c.fillStyle=ink;
-      c.fillRect(-20,y-42*s,w+40,3*s);
-      c.fillRect(-20,y-22*s,w+40,1.5*s);
-      for(let i=-1;i<Math.min(90,2+w/(146*s));i++) {
-        const xx=i*146*s-speed*.72%(146*s);
-        c.fillRect(xx,y-46*s,5*s,47*s);
-        c.fillStyle=light; c.fillRect(xx,y-46*s,5*s,2*s); c.fillStyle=ink;
-      }
-    }
     c.fillStyle=ink; c.fillRect(-20,y,w+40,h-y+20);
-    c.fillStyle=light; c.fillRect(-20,y-3*s,w+40,3*s);
-    c.fillStyle='#3c3947'; c.fillRect(-20,y+6*s,w+40,2*s);
-    for(let i=-1;i<Math.min(95,2+w/(167*s));i++) {
-      const x=i*167*s-speed%(167*s);
-      line(c,x,y+9*s,x-37*s,y+51*s,'#33313c',4*s);
-      line(c,x+19*s,y+14*s,x+62*s,y+14*s,light,2*s);
+    // Broken dry-brush edge and fine horizontal streaks in the foreground.
+    for(let i=0;i<70;i++) {
+      const x=frac(i*.646-speed*.00031)*(w+70)-35;
+      const len=s*(36+i%5*19);
+      dashMark(c,x,y+(1-i%4)*s,len,-(2+i%5)*s,(1+i%3)*s,ink);
+      dashMark(c,x,y+(6+i%7*3)*s,-len*1.3,-3*s,s*.85,i%5?'#564942':rim[this.stage]);
     }
-    for(let i=0;i<42;i++){
+    for(let i=0;i<32;i++){
       const x=frac(i*.87-time*.066-speed*.00023)*w,yy=frac(i*.361-time*(.048+.01*(i%3)))*h;
       c.save(); c.translate(x,yy); c.rotate(i+time*1.6);
-      c.fillStyle=i%3===0?white:light; c.globalAlpha=.77; c.fillRect(-2*s,0,(2+i%8)*s,1.6*s); c.restore();
+      c.globalAlpha=.76;
+      dashMark(c,0,0,(4+i%9)*s,-s*3,(1+i%3)*s,[red,ink,white][i%3]); c.restore();
     }
   }
 }

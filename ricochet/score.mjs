@@ -1,4 +1,4 @@
-// RICOCHET — all instruments and impact sounds are synthesized locally.
+import { asset } from './assets.mjs';
 const hz = midi => 440 * 2 ** ((midi - 69) / 12);
 const wave = cycles => Math.sin(2 * Math.PI * cycles);
 const decay = (t, rate) => Math.exp(-t * rate);
@@ -54,9 +54,6 @@ function makeKit(ctx) {
   return {
     kick: sample(.35, (t, n) => Math.tanh(2.3 * wave(48*t + 2.8*(1 - decay(t, 72)))
       * decay(t, 15) + n * decay(t, 300))),
-    hat: sample(.18, (t, n, edge) => edge * decay(t, 34)),
-    snap: sample(.21, (t, n, edge) => wave(185*t) * .5 * decay(t, 38)
-      + (n * .43 + edge * .44) * (decay(t, 21) + (t > .014 ? decay(t - .014, 45) : 0))),
     reports: [0, 1, 2, 3].map(i => makeReport(sample, ctx.sampleRate, i)),
     dodge: sample(.25, (t, n) => {
       const sweep = Math.exp(-((t - .063) ** 2) * 410);
@@ -75,21 +72,11 @@ function makeKit(ctx) {
   };
 }
 
-// 16th-note patterns. Layers and tempo change as the player climbs the tower.
-const roots = [38, 38, 34, 36, 38, 38, 41, 36];
-const bass = [null, 0, 0, null, null, 0, 12, 0, null, 0, 0, null, null, 7, 0, 12];
-const melody = [
-  [0, 7, 3, 0, 12, 7, 3, 0],
-  [12, 7, 15, 12, 7, 3, 2, 7],
-  [7, 12, 15, 19, 12, 10, 7, 3],
-];
-
 export class Soundtrack {
   active = new Set();
   muted = false;
   playing = false;
-  stage = 0;
-  step = 0;
+  position = 0;
   variation = 0;
   lastHit = -1;
 
@@ -115,7 +102,7 @@ export class Soundtrack {
         this.ctx = ctx;
       }
       if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
-      this.schedule();
+      this.startMusic();
     } catch {
       // Audio may be disabled by the browser. Typing still works.
     }
@@ -127,22 +114,53 @@ export class Soundtrack {
     else if (this.ctx || this.playing) this.unlock();
   }
 
-  play(stageIndex = 0) {
-    if (!Number.isInteger(stageIndex) || !melody[stageIndex]) stageIndex = 0;
-    if (this.stage !== stageIndex) this.step = 0;
-    this.stage = stageIndex;
+  play() {
     this.playing = true;
-    this.schedule();
+    this.startMusic();
   }
 
-  pause() {
+  // One decoded loop for the entire run. Pause retains the transport position,
+  // including when audio is muted while the file is still being decoded.
+  async startMusic() {
+    if (!this.playing || !this.ctx || this.muted || this.track) return;
+    try {
+      if (!this.record) {
+        this.loading ??= fetch(asset('pulse.mp3')).then(response => {
+          if (!response.ok) throw new Error('BGM '+response.status);
+          return response.arrayBuffer();
+        }).then(bytes => this.ctx.decodeAudioData(bytes));
+        this.record = await this.loading;
+      }
+      if (!this.playing || this.muted || this.track) return;
+      const track = this.ctx.createBufferSource();
+      track.buffer = this.record;
+      track.loop = true;
+      const music = this.ctx.createGain();
+      music.gain.value = .68;
+      track.connect(music);
+      music.connect(this.limiter);
+      this.started = this.ctx.currentTime;
+      track.start(this.started, this.position);
+      this.track = track;
+    } catch (error) {
+      this.loading = null;
+      console.warn('BGMを読み込めませんでした。', error);
+    }
+  }
+
+  pause(rewind = false) {
     this.playing = false;
     this.stopVoices();
+    if (rewind) this.position = 0;
   }
 
   stopVoices() {
-    clearInterval(this.clock);
-    this.clock = null;
+    if (this.track) {
+      this.position = (this.position + this.ctx.currentTime - this.started) % this.record.duration;
+      this.track.stop();
+      this.track.disconnect();
+      this.track = null;
+    }
     this.lastHit = -1;
     if (!this.bus) return;
     const now = this.ctx.currentTime;
@@ -152,26 +170,10 @@ export class Soundtrack {
     this.bus = null;
   }
 
-  // Look ahead by one subdivision so typing, layout and rendering don't jitter the beat.
-  schedule() {
-    if (!this.ctx || !this.playing || this.muted || this.clock != null) return;
-    let next = this.ctx.currentTime + .02;
-    const fill = () => {
-      const now = this.ctx.currentTime;
-      if (next < now) next = now + .01;
-      while (next < now + .12) {
-        this.beat(next);
-        this.step = (this.step + 1) % 128;
-        next += 15 / (122 + 6 * this.stage);
-      }
-    };
-    fill();
-    this.clock = setInterval(fill, 36);
-  }
-
   route(source, output, time, duration, pan = 0) {
     if (!this.bus) {
       this.bus = this.ctx.createGain();
+      this.bus.gain.value = .74;
       this.bus.connect(this.limiter);
     }
     if (pan && this.ctx.createStereoPanner) {
@@ -213,28 +215,6 @@ export class Soundtrack {
       filter.connect(gain);
     } else osc.connect(gain);
     this.route(osc, gain, time, duration, pan);
-  }
-
-  beat(t) {
-    const n = this.step % 16;
-    const bar = Math.floor(this.step / 16);
-    const root = roots[bar];
-    const stage = this.stage;
-    if (n % 4 === 0 || (stage === 2 && n === 14 && bar % 2)) this.drum('kick', t, .24);
-    if (n % 8 === 4) this.drum('snap', t, .155);
-    if (n % 4 === 2) this.drum('hat', t, .16, .8, .23);
-    else if (stage > 0 && n % 2) this.drum('hat', t, .083, 1.7, -.3);
-    if (bass[n] !== null && (stage > 0 || n !== 7)) {
-      const f = hz(root + bass[n]);
-      this.tone('sawtooth', t, f, .29, .135, 0, 410 + stage*180);
-      this.tone('sine', t, f / 2, .24, .12);
-    }
-    if (n === 0 || n === 6 || n === 11 || (stage === 2 && n === 14)) {
-      const f = hz(62 + melody[stage][(bar*3 + [0,6,11,14].indexOf(n)) % 8]);
-      this.tone('sawtooth', t, f, .55, .052, -.25, f * 4);
-      this.tone('triangle', t + .006, f * 1.006, .48, .049, .31);
-      this.tone('triangle', t + .34, f, .46, .025, .58);
-    }
   }
 
   cue(name, combo = 0) {

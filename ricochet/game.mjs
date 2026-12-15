@@ -1,6 +1,6 @@
 import { Prompt, deck, meaning } from './lexicon.mjs';
-import { Soundtrack } from './score.mjs?v=duel1';
-import { Action } from './action.mjs?v=duel1';
+import { Soundtrack } from './score.mjs?v=ink3';
+import { Action } from './action.mjs?v=ink3';
 
 const $ = selector => document.querySelector(selector);
 const body = document.body, input = $('#typing'), help = $('#instructions');
@@ -16,7 +16,7 @@ function write(key, value) {
   try { localStorage.setItem(prefix + key, value); return true; } catch { return false; }
 }
 const pad = score => String(score).padStart(6,'0');
-let language, run, muted, feedbackTimer, finishTimer, composing = false;
+let language, run, muted, feedbackTimer, finishTimer, composing = false, graphicsLost = false;
 const touch = () => getComputedStyle(input).display !== 'none';
 const state = () => body.dataset.screen;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -107,7 +107,7 @@ function word() {
   const stage = Math.min(2,Math.floor(index/6));
   if (run.stage !== stage) {
     run.stage = stage;
-    sound.play(stage);
+    sound.play();
   }
   run.prompt = new Prompt(item);
   run.boss = (index+1)%6 === 0 || index === items.length-1;
@@ -132,8 +132,9 @@ function message(text = '') {
   if (text) feedbackTimer = setTimeout(message,2000);
 }
 function begin(practice) {
+  if (graphicsLost) return;
   clearTimeout(finishTimer);
-  sound.pause();
+  sound.pause(true);
   sound.unlock();
   run = {items:practice || deck(language), drill:!!practice, index:0, stage:-1, chain:0, max:0,
     hits:0, misses:0, score:0, missed:new Set(), started:performance.now(), elapsed:0, wordStart:0};
@@ -154,9 +155,9 @@ function pause() {
   screen('pause');
 }
 function resume() {
-  if (state() !== 'pause') return;
+  if (state() !== 'pause' || graphicsLost) return;
   sound.unlock();
-  sound.play(run.stage);
+  sound.play();
   screen('play');
   run.started = performance.now();
   action.resume();
@@ -274,6 +275,18 @@ input.addEventListener('input',e=>{
   if (data && /^[a-z ]$/i.test(data)) type(data);
   else if (data) message('半角英数で1文字ずつ入力してください');
 });
+// Canvas 2D can lose its backing store under graphics pressure. Wait for
+// explicit resume after restoration so no typing is scored behind a blank panel.
+function graphicsState(lost) {
+  graphicsLost = lost;
+  if (lost) pause();
+  $('#paused-label').textContent = lost ? '描画の復旧待ち' : '一時停止';
+  $('#play').firstChild.textContent = lost ? '描画の復旧待ち' : playLabel;
+  for (const id of ['play','resume','restart','replay','drill']) $('#'+id).disabled = lost;
+}
+const playLabel = $('#play').firstChild.textContent;
+$('#film').addEventListener('contextlost',()=>graphicsState(true));
+$('#film').addEventListener('contextrestored',()=>graphicsState(false));
 window.addEventListener('blur',pause);
 document.addEventListener('visibilitychange',()=>{
   if (document.hidden) { pause(); sound.pause(); }
