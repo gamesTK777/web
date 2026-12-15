@@ -1,0 +1,416 @@
+(() => {
+  'use strict';
+  const $ = selector => document.querySelector(selector);
+  const main = $('#main'), panel = $('#panel'), bar = $('#bar');
+  const bank = window.timeQuestions;
+  const courses = {
+    read: ['いま なんじ？', 'Read the Clock'],
+    elapsed: ['かかった時間', 'How Long?'],
+    shift: ['何分あと・まえ', 'Before & After'],
+    story: ['お話クイズ', 'Time Stories']
+  };
+  const key = 'tk777.timeStudy.v1';
+  function load() {
+    try { return JSON.parse(localStorage.getItem(key)) || {}; }
+    catch { return {}; }
+  }
+  const saved = load();
+  let lang = saved.lang === 'en' ? 'en' : 'ja';
+  let sound = saved.sound !== false;
+  const earned = new Set(bank.filter(q => Array.isArray(saved.earned) && saved.earned.includes(q.id)).map(q => q.id));
+  function save() {
+    try {
+      localStorage.setItem(key, JSON.stringify({lang, sound, earned: [...earned]}));
+    } catch { notice(t('このブラウザでは きろくが のこらないよ。', 'Progress can’t be saved in this browser.')); }
+  }
+  const t = (ja, en) => lang === 'ja' ? ja : en;
+  const name = mode => t(...courses[mode]);
+  const list = mode => bank.filter(q => q.mode === mode);
+  let page = 'home', round = [], index = 0, solved, tried, showHint, choices, practiceTime = 610;
+  const current = () => round[index];
+  const symbols = {
+    games:'<path d="M8 6h8c3 0 4 2 5 6l1 5c.5 3-2 4-4 2l-3-3H9l-3 3c-2 2-4.5 1-4-2l1-5c1-4 2-6 5-6Z"/><path d="M8 9v4m-2-2h4m5 1h.1M18 10h.1"/>',
+    home:'<path d="m3 11 9-8 9 8v9H3Zm6 9v-7h6v7"/>',
+    help:'<circle cx="12" cy="12" r="10"/><path d="M9 9a3.1 3.1 0 1 1 4.5 2.7Q12 12.5 12 14m0 3h.01"/>',
+    close:'<path d="m6 6 12 12M6 18 18 6"/>',
+    star:'<path fill="currentColor" stroke-width="2.3" d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 7L12 18l-6.2 3.2 1.2-7-5-4.9 6.9-1Z"/><path d="m10 9 1.5-3" stroke="white" stroke-width="1.5" opacity=".7"/>',
+    play:'<path fill="currentColor" d="M7 5v14l11-7Z"/>',
+    speaker:'<path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3Z"/><path d="M16 8q3 4 0 8m3-11q5 7 0 14"/>',
+    mute:'<path d="M3 9h4l5-4v14l-5-4H3Zm13 0 6 6m-6 0 6-6"/>',
+    slow:'<path d="M2 15h15V9a3 3 0 1 1 3 3h-1m-15 3v3m10-3v3M3 15C3 4 16 4 16 15Z"/><path d="M19 8h.1"/>',
+    pause:'<rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/>',
+    light:'<path d="M9 16v-1a7 7 0 1 1 6 0v1ZM10 20h4M11 23h2"/><path d="M9 9q0-2 2-3"/>',
+    clock:'<circle cx="12" cy="12" r="9.6"/><path d="M12 6v6l4 2"/>',
+    check:'<path d="m4 12 5 5L20 6"/>',
+    again:'<path d="M4 10a8 8 0 1 1 1 7m-2-13v7h7"/>'
+  };
+  const icon = id => `<svg class="icon ${id === 'star' ? 'star' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${symbols[id]}</svg>`;
+  const art = mode => `<span class="friend ${mode}" aria-hidden="true"></span>`;
+  const label = (id,txt,cls='pill') => `<button type="button" class="${cls}" data-act="${id}">${txt}</button>`;
+  const roundBtn = (id,img,txt) => `<button type="button" class="pill circle" data-act="${id}" aria-label="${txt}" title="${txt}">${icon(img)}</button>`;
+  const pad = n => String(n).padStart(2, '0');
+  function format(value, duration=false) {
+    const h = Math.floor(value / 60) || (duration ? 0 : 12), m = value % 60;
+    return t(duration ? `${h}時間${m}分` : `${h}時${m}分`, duration ? `${h} h ${m} min` : `${h}:${pad(m)}`);
+  }
+  const timeTag = value => `<span class="time">${format(value)}</span>`;
+  let noticeTimer;
+  function notice(text) {
+    clearTimeout(noticeTimer);
+    $('#notice').textContent = text;
+    noticeTimer = setTimeout(() => { $('#notice').textContent = ''; }, 3800);
+  }
+  let ctx;
+  function chime(notes) {
+    if (!sound || !window.AudioContext) return;
+    ctx ||= new AudioContext();
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    notes.forEach((hz, i) => {
+      const osc = ctx.createOscillator(), gain = ctx.createGain(), start = ctx.currentTime + .11*i;
+      osc.frequency.value = hz;
+      gain.gain.setValueAtTime(.0001, start);
+      gain.gain.exponentialRampToValueAtTime(.075, start + .012);
+      gain.gain.exponentialRampToValueAtTime(.0001, start + .38);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + .4);
+    });
+  }
+
+  // One speaker at a time. A pending play() can fail after a language change.
+  let voice, utterance, active;
+  function stopReading() {
+    if (voice) { voice.onended = voice.onerror = null; voice.pause(); voice = null; }
+    if (utterance) { utterance.onend = utterance.onerror = null; speechSynthesis.cancel(); utterance = null; }
+    active = null;
+    syncSpeaker();
+  }
+  function syncSpeaker() {
+    for (const action of ['listen','slow']) {
+      const btn = $(`[data-act="${action}"]`);
+      if (!btn) continue;
+      const on = action === active;
+      btn.setAttribute('aria-pressed', String(on));
+      btn.innerHTML = on ? icon('pause') + t('とめる','Stop') :
+        action === 'slow' ? icon('slow') + t('ゆっくり','Slower') : icon('speaker') + t('きく','Listen');
+    }
+  }
+  function readAloud(action) {
+    const same = active === action;
+    stopReading();
+    if (same) return;
+    const q = current(), speed = action === 'slow' ? 0.8 : 1;
+    active = action;
+    syncSpeaker();
+    const audio = voice = new Audio(`audio/${q.id}-${lang}.mp3`);
+    audio.playbackRate = speed;
+    audio.onended = stopReading;
+    function fallback() {
+      if (voice !== audio) return;
+      voice = null;
+      audio.onended = audio.onerror = null;
+      const unavailable = () => {
+        stopReading();
+        notice(t('音声を ひらけません。もう一度 ためしてね。','Audio isn’t available. Please try again.'));
+      };
+      if (!window.speechSynthesis) return unavailable();
+      const speak = utterance = new SpeechSynthesisUtterance(q[lang].speech);
+      speak.lang = t('ja-JP','en-US');
+      speak.rate = speed * .92;
+      speak.onend = stopReading;
+      speak.onerror = unavailable;
+      speechSynthesis.speak(speak);
+    }
+    audio.onerror = fallback;
+    audio.play().catch(fallback);
+  }
+  function header() {
+    const home = page === 'home';
+    bar.innerHTML = `${home ? `<a class="pill" href="../index.html">${icon('games')}${t('ゲーム一覧','Arcade')}</a>` :
+      label('home',icon('home')+t('コース','Courses'))}
+      <div class="right">
+        <div class="language" role="group" aria-label="${t('ことば','Language')}">
+          <button data-act="ja" lang="ja" aria-pressed="${lang === 'ja'}">日本語</button>
+          <button data-act="en" lang="en" aria-pressed="${lang === 'en'}">English</button>
+        </div>
+        ${roundBtn('help','help',t('あそびかた','How to play'))}
+      </div>`;
+  }
+  function logo() {
+    return `<h1 aria-label="${t('タイムスタディ','Time Study')}">
+      <img src="art/clock.svg" alt="">
+      <span class="title" aria-hidden="true">${[...t('タイムスタディ','TimeStudy')].map((c,i) =>
+        `<span class="${i < t(3,4) ? 'warm' : 'cool'}" data-letter="${c}">${c}</span>`).join('')}</span>
+      <i class="shine"></i></h1>`;
+  }
+  function homeView() {
+    return `<section class="home">${logo()}
+      <h2 class="prompt">${t('コースを えらぼう！', 'Choose a course!')}</h2>
+      <div class="courses">${Object.keys(courses).map(mode => {
+        const count = list(mode).filter(q=>earned.has(q.id)).length;
+        return `<button class="course ${mode}" data-course="${mode}">
+          <span class="picture">
+            <span class="count">${icon('star')}${count}<small>/ 10</small></span>
+            <i class="twinkle"></i>${art(mode)}
+          </span>
+          <span class="caption">${name(mode)}<span class="go">${icon('play')}</span></span>
+        </button>`;
+      }).join('')}</div>
+      <div class="extras">
+        ${label('lab', icon('clock')+t('うごかす時計','Play with a clock'))}
+        ${label('stars', icon('star')+t('ほしのきろく','My stars'))}
+      </div></section>`;
+  }
+  function present(content, focus=false) {
+    header();
+    main.innerHTML = content;
+    document.documentElement.lang = lang;
+    document.title = t('タイムスタディ','Time Study') + ' | TK777 ARCADE';
+    document.body.dataset.page = page;
+    if (focus) { main.focus({preventScroll:true}); window.scrollTo(0,0); }
+    syncSpeaker();
+  }
+  function render(focus=false) {
+    if (page === 'lab') return lab(focus);
+    const view = {home:homeView, quiz:quizView, done:doneView}[page];
+    present(view(), focus);
+  }
+  function home() { stopReading(); page='home'; render(true); }
+
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i+1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function options(q) {
+    // Distractors model reading the next hour, reversing direction or missing a step.
+    const a = q.answer, step = a%5 ? 1 : 5;
+    const common = [a-60, a+60, a-step, a+step, a+10, a-10];
+    const wrong = {
+      read: [a+60, a-step, a+step, a+30, q.start%60 ? a-60 : a+15],
+      elapsed: [a+60, a+step, a-step, a+10, a-10, 60-(a%60)],
+      shift: [q.start-q.delta, q.start, ...common],
+      story: [q.start, 2*q.start-a, ...common]
+    }[q.mode];
+    const valid = q.mode === 'elapsed' ? wrong.filter(n => n>0 && n<180) : wrong.map(dial.wrap);
+    const others = [...new Set(valid)].filter(n => n !== a);
+    return shuffle([a,...shuffle(others).slice(0,3)]);
+  }
+  function begin(questions) {
+    round = questions;
+    index = 0;
+    nextQuestion();
+  }
+  function start(mode) {
+    const all = list(mode);
+    const remaining = all.filter(q => !earned.has(q.id));
+    begin(remaining.length ? remaining.slice(0,5) : shuffle(all).slice(0,5));
+  }
+  function nextQuestion() {
+    stopReading();
+    page = 'quiz'; solved = false; tried = new Set(); showHint = false;
+    choices = options(current());
+    render(true);
+  }
+  function stage(mode, title, extra='') {
+    return `<div class="stage ${mode}">${art(mode)}<h2>${title}</h2>${extra}</div>`;
+  }
+  function visualize(q) {
+    const guides = showHint || solved;
+    if (q.mode === 'story' && !guides) {
+      return `<div class="detective">${art('story')}<span>${t('どの 時間を つかうかな？','Which times do you need?')}</span></div>`;
+    }
+    const at = (time, caption, alt) => `<div class="face">${dial.face(time,alt,guides)}<span>${caption}</span></div>`;
+    if (q.mode === 'elapsed') return `<div class="dials pair">
+      ${at(q.start, t('はじめ','Start'), format(q.start))}
+      <svg class="to" viewBox="0 0 30 24" aria-hidden="true"><path d="M1 9h14V2l14 10-14 10v-7H1Z" fill="currentColor"/></svg>
+      ${at(q.end,t('おわり','Finish'), format(q.end))}
+    </div>`;
+    const reading = q.mode==='read';
+    const value = solved ? q.end : q.start;
+    const alt = reading && !solved ?
+      t(`短いはりの位置は${Math.floor(value/60)||12}のところ。長いはりは12から${value%60}目もり。`,
+        `Hour hand at or past ${Math.floor(value/60)||12}. Minute hand ${value%60} marks past twelve.`) : format(value);
+    const caption = reading && !solved ? `<span class="hour">${t('時','Hours')}</span> ・ <span class="minute">${t('分','Minutes')}</span>` : timeTag(value);
+    return `<div class="dials">${at(value, caption, alt)}</div>`;
+  }
+  // Keep each time together on narrow screens. Highlight only useful information
+  // on request, leaving distracting times, book counts, etc. unmarked.
+  function readable(text, q) {
+    const times = t(/何時間?何分|\d+時(?:間)?(?:\d+分)?|\d+分/g, /\d+:\d\d|\d+ (?:minutes?|hours?)\b|\d+-minute\b/g);
+    const irrelevant = {story02:['10時10分','10:10'], story03:['4時30分','4:30'], story05:['9時','9:00'], story08:['1時','1:00']};
+    return text.replace(times, phrase => {
+      const lit = q && (showHint || solved) && !phrase.startsWith('何') && !irrelevant[q.id]?.includes(phrase);
+      return `<span class="chunk${lit ? ' clue' : ''}">${phrase}</span>`;
+    });
+  }
+  function quizView() {
+    const q = current(), item = q[lang];
+    const progress = `<div class="progress">${icon('star')}${index+1} / ${round.length}</div>`;
+    return `<section class="board ${q.mode}">
+      ${stage(q.mode,name(q.mode),progress)}
+      <div class="question"><p>${readable(item.text, q)}</p>
+        <div class="audio">${label('listen','','speak')}${label('slow','','speak secondary')}</div>
+      </div>
+      <div class="work">
+        ${visualize(q)}
+        <div class="answers">
+          ${solved ? `<div class="success" role="status">
+            <h3>${icon('star')}${t('せいかい！','Great job!')}</h3>
+            <strong>${format(q.answer,q.mode==='elapsed')}</strong>
+            <p>${readable(item.explain)}</p></div>
+            ${label('next',index+1===round.length ? t('けっかを 見る','See results') : t('つぎの もんだい','Next question'),'primary')}` :
+          `<h3>${t('こたえを えらぼう','Choose your answer')}</h3>
+          <div class="options">${choices.map(v=>`<button data-value="${v}" ${tried.has(v)?'disabled':''}>${format(v,q.mode==='elapsed')}</button>`).join('')}</div>
+          <div class="hint-row">
+            <span role="status">${tried.size?t('もう一度！','Try again!'):''}</span>
+            ${label('hint', icon('light')+(showHint?t('ヒントを とじる','Hide hint'):t('ヒント','Hint')),'hint-toggle')}
+          </div>
+          ${showHint ? `<p class="hint" role="status">${readable(item.hint)}</p>` : ''}`}
+        </div>
+      </div>
+    </section>`;
+  }
+  function celebrate() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const burst = $('#burst');
+    for (let i=0; i<22; i++) {
+      const bit = document.createElement('i');
+      bit.style.cssText = `left:${5+Math.random()*90}%;background:${['#faaf24','#f96463','#4bd7ac','#ffdf55','#987ef4'][i%5]};animation-delay:${Math.random()*.24}s`;
+      burst.append(bit);
+      setTimeout(()=>bit.remove(),1350);
+    }
+  }
+  function answer(value) {
+    if (solved || tried.has(value)) return;
+    stopReading();
+    const q = current();
+    if (value !== q.answer) {
+      tried.add(value);
+      showHint = true;
+      chime([370,294]);
+      render();
+      const hint = $('.hint');
+      if (hint.getBoundingClientRect().bottom>innerHeight) hint.scrollIntoView({block:'nearest'});
+      return;
+    }
+    solved = true;
+    earned.add(q.id); save();
+    chime([523,659,784,1047]);
+    render();
+    celebrate();
+    if (q.mode !== 'read') {
+      const delta = q.delta ?? (dial.wrap(q.end-q.start+360)-360);
+      dial.sweep($('.dials .face:last-child .clock'), q.start, delta);
+    }
+    $('[data-act="next"]').focus({preventScroll:true});
+    $('.answers').scrollIntoView({block:'nearest'});
+  }
+  function advance() {
+    if (!solved) return;
+    if (index+1 < round.length) { index++; nextQuestion(); return; }
+    stopReading();
+    page='done'; render(true);
+    celebrate();
+  }
+  function doneView() {
+    const mode = current().mode;
+    const rest = list(mode).some(q=> !earned.has(q.id));
+    return `<section class="board result ${mode}">${art(mode)}
+      <h2>${t('よく できたね！', 'Well done!')}</h2>
+      <div class="result-stars">${round.map(()=>icon('star')).join('')}</div>
+      <p>${t(`${round.length}もん クリア！　あつめた ほしは ${earned.size} / 40`,
+        `${round.length} solved! You have ${earned.size} of 40 stars.`)}</p>
+      <div class="finish-actions">
+        ${rest ? label('continue', t('つづきを あそぶ','Keep going'),'primary') : ''}
+        ${label('replay',icon('again')+t('もう一度','Play again'),'primary alternate')}
+        ${label('home',icon('home')+t('コースへ','Courses'))}
+      </div></section>`;
+  }
+  function lab(focus) {
+    const unit = delta => Math.abs(delta)===60 ? t('1時間', '1 hr') : Math.abs(delta)+t('分',' min');
+    present(`<section class="board lab">
+      <h2>${t('うごかす時計','Play with a clock')}</h2>
+      <p>${t('長い はりを 指で まわしてみよう。','Drag the long hand around the clock.')}</p>
+      <div class="work">
+        ${dial.face(practiceTime,format(practiceTime),true)}
+        <div class="lab-controls">
+          <output>${timeTag(practiceTime)}</output>
+          <div class="adjust">${[-1,1,-5,5,-60,60].map(delta=>`<button data-step="${delta}">${delta>0?'＋':'−'}${unit(delta)}</button>`).join('')}</div>
+          ${label('reset',icon('again')+t('もどす','Reset'),'pill')}
+        </div>
+      </div>
+    </section>`, focus);
+    dial.enableDrag($('.lab .clock'), ()=>practiceTime, setPractice);
+  }
+  function setPractice(n) {
+    practiceTime = dial.wrap(n);
+    const svg = $('.lab .clock');
+    dial.move(svg, practiceTime);
+    svg.setAttribute('aria-label',format(practiceTime));
+    $('.lab output').innerHTML = timeTag(practiceTime);
+  }
+  function openPanel(which) {
+    stopReading();
+    const help = which==='help';
+    const how = `<div class="help-text">
+      <p>${t('すきな コースを えらんで、5もんずつ あそぼう。正しい こたえを えらぶと、ほしが もらえるよ。','Pick a course and play five questions at a time. Solve each question to earn a star.')}</p>
+      <p>${t('「きく」で お話を きこう。「ゆっくり」でも きけるよ。日本語と 英語は いつでも かえられるよ。','Tap Listen to hear the story or Slower to hear it slowly. Switch languages at any time.')}</p>
+      <p>${t('青い 短い はりは「時」、赤い 長い はりは「分」。こまったら ヒントを 見よう！','The short blue hand shows hours. The long red hand shows minutes. Tap Hint for help.')}</p>
+      <p>${t('「ほしのきろく」から すきな もんだいに もう一度 チャレンジできるよ。きろくは このブラウザに のこるよ。','Choose any question from My stars to try it again. Stars are saved in this browser.')}</p>
+      ${label('sound','')}
+      <small>${t('日本語音声　VOICEVOX Nemo','Japanese voice　VOICEVOX Nemo')}<br>${t('英語音声　Kokoro','English voice　Kokoro')}</small>
+    </div>`;
+    const book = `<div class="book"><strong>${icon('star')} ${earned.size} / 40</strong>
+      <p>${t('あそびたい もんだいを えらぼう。','Pick a question to practice.')}</p>
+      ${Object.keys(courses).map(mode=>`<div class="row ${mode}"><h3>${name(mode)}</h3><div>
+        ${list(mode).map((q,i)=>`<button class="${earned.has(q.id)?'won':''}" data-review="${q.id}"
+          aria-label="${name(mode)} ${i+1} ${earned.has(q.id)?t('クリア','completed'):''}">
+          ${icon('star')}${i+1}</button>`).join('')}</div></div>`).join('')}
+      </div>`;
+    panel.innerHTML = `<div class="panel-top"><h2 id="panelTitle">${help?t('あそびかた','How to play'):t('ほしのきろく','My stars')}</h2>
+      ${roundBtn('close','close',t('とじる','Close'))}</div>${help?how:book}`;
+    if (help) updateSound();
+    panel.showModal();
+    panel.scrollTop = 0;
+  }
+  function updateSound() {
+    const btn = $('[data-act="sound"]');
+    btn.innerHTML = icon(sound?'speaker':'mute') + (sound ? t('こうか音　オン','Sound effects on') : t('こうか音　オフ','Sound effects off'));
+    btn.setAttribute('aria-pressed',String(sound));
+  }
+  const actions = {
+    home, help:()=>openPanel('help'), stars:()=>openPanel('stars'), close:()=>panel.close(),
+    sound:()=>{ sound=!sound; updateSound(); save(); chime([660]); },
+    lab:()=>{ page='lab'; render(true); }, reset:()=>setPractice(610),
+    listen:()=>readAloud('listen'), slow:()=>readAloud('slow'),
+    next:advance, replay:()=>begin(round), continue:()=>start(current().mode),
+    hint:()=>{
+      showHint=!showHint;
+      render();
+      $('[data-act="hint"]').focus({preventScroll:true});
+      if (showHint) $('.hint').scrollIntoView({block:'nearest'});
+    }
+  };
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    const {act,course,review,value,step} = b.dataset;
+    if (act==='ja' || act==='en') {
+      if (act === lang) return;
+      stopReading();
+      lang = act;
+      save(); render();
+      $(`[data-act="${lang}"]`).focus({preventScroll:true});
+    } else if (course) start(course);
+    else if (review) { panel.close(); begin([bank.find(q=>q.id===review)]); }
+    else if (value !== undefined) answer(Number(value));
+    else if (step) setPractice(practiceTime + Number(step));
+    else actions[act]?.();
+  });
+  document.addEventListener('visibilitychange',()=>{ if (document.hidden) stopReading(); });
+  window.addEventListener('pagehide',stopReading);
+  render();
+})();
