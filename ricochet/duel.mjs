@@ -9,6 +9,7 @@ export class Duel {
     this.turn = 0;
     this.active = null;
     this.rival = null;
+    this.knockout = null;
   }
   target(stage,index,boss) {
     this.pending.push({enemy:{stage,index,boss}});
@@ -17,6 +18,7 @@ export class Duel {
   miss(wounds,failed) { this.pending.push({wounds,failed}); }
 
   step(dt, reduced = false) {
+    if(this.knockout!==null) this.knockout+=dt;
     const beat=this.active;
     if (beat?.progress >= 1) {
       if (this.rival.boss && !reduced) this.side=-this.side;
@@ -24,13 +26,20 @@ export class Duel {
     }
     let enter=false;
     if (!this.active) {
-      while (this.pending[0]?.enemy) {
+      // Keep the fallen rival in the panel while the next prompt is already
+      // playable. Shorten only the pose if the player starts typing again.
+      const rolling=this.pending.length>1;
+      const backlog=this.pending.length>1 && this.pending[0]?.enemy && this.pending.some((e,i)=>i>0 && e.enemy);
+      const hold=backlog ? .12 : this.rival?.boss ? (rolling ? .34 : .94) : (rolling ? .24 : .68);
+      const waiting=this.knockout!==null && this.knockout<hold;
+      while (!waiting && this.pending[0]?.enemy) {
         this.rival=this.pending.shift().enemy;
+        this.knockout=null;
         this.side=1;
         this.turn=0;
         enter=true;
       }
-      if(this.pending.length && this.rival) {
+      if(!waiting && this.pending.length && this.rival) {
         const event=this.pending.shift();
         this.active={...event,progress:0,turn:this.turn++,impact:false,pass:false,new:true};
       }
@@ -51,6 +60,7 @@ export class Duel {
     if(pass) move.pass=true;
     const impact=!move.impact && (!crossing || p>=.79);
     if(impact) move.impact=true;
+    if(impact && move.final) this.knockout=0;
     const vault=(move.turn+this.rival.stage)%2===0;
     const run=crossing ? Math.sin(Math.PI*shift) : 0;
     const dodge=crossing ? Math.sin(Math.PI*clamp(p/.83)) : 0;

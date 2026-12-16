@@ -1,13 +1,13 @@
-import { Prompt, deck, meaning } from './lexicon.mjs';
+import { Prompt, deck, meaning } from './lexicon.mjs?v=agent1';
 import { Soundtrack } from './score.mjs?v=ink3';
-import { Action } from './action.mjs?v=ink3';
+import { Action } from './action.mjs?v=agent1';
 
 const $ = selector => document.querySelector(selector);
 const body = document.body, input = $('#typing'), help = $('#instructions');
 const sound = new Soundtrack();
 const action = new Action($('#film'), (cue,chain)=>sound.cue(cue,chain));
-const chapter = ['紅の屋上', 'ガラス回廊', '夜明けの塔'];
-const bosses = ['赤城','氷室','獅堂'];
+const chapter = ['おくじょう', 'ガラスのろうか', 'あさのとう'];
+const bosses = ['アカギ','ヒムロ','シドウ'];
 const hearts = [...document.querySelectorAll('#hearts i')];
 const maxLife = hearts.length;
 const prefix = 'tk777.ricochet.';
@@ -83,9 +83,9 @@ function guide() {
   if (run.boss) $('#guard i').style.transform = 'scaleX('+rest.length/(typed.length+rest.length)+')';
   $('#guide').dataset.rest = rest;
   $('#guide').style.setProperty('--letters', Math.max(8, typed.length+rest.length));
-  $('#typed').textContent = typed.replace(' ','␣');
+  $('#typed').textContent = typed.replaceAll(' ','␣');
   $('mark').textContent = rest[0] === ' ' ? '␣' : rest[0];
-  $('#rest').textContent = rest.slice(1).replace(' ','␣');
+  $('#rest').textContent = rest.slice(1).replaceAll(' ','␣');
   $('#keys .next')?.classList.remove('next');
   keycaps.get(rest[0])?.classList.add('next');
   $('#keys .space').parentElement.hidden = language !== 'en';
@@ -112,7 +112,7 @@ function word() {
   run.prompt = new Prompt(item);
   run.boss = (index+1)%6 === 0 || index === items.length-1;
   $('#scene-no').textContent = '0'+(stage+1);
-  $('#location').textContent = drill ? '復習' : chapter[stage];
+  $('#location').textContent = drill ? 'ふくしゅう' : chapter[stage];
   $('#word').textContent = language==='en' ? meaning(item.text) : item.text;
   $('#boss').hidden = !run.boss;
   $('#boss strong').textContent = bosses[stage];
@@ -175,7 +175,7 @@ function finish(failed = false) {
   const duration = elapsed();
   input.blur();
   $('#guide').dataset.rest = '';
-  $('#typed').textContent = run.prompt.typed.replace(' ','␣');
+  $('#typed').textContent = run.prompt.typed.replaceAll(' ','␣');
   $('mark').textContent = $('#rest').textContent = '';
   $('#keys .next')?.classList.remove('next');
   $('#boss').hidden = true;
@@ -183,7 +183,7 @@ function finish(failed = false) {
   const record = !failed && !run.drill && run.score > best();
   const saved = record && write('high.' + language, run.score);
   $('#outcome').textContent = failed ? 'GAME OVER' : run.drill ? 'PRACTICE' : saved ? 'NEW BEST' : 'MISSION COMPLETE';
-  $('#result-label').textContent = failed ? 'ライフが尽きた' : run.drill ? '復習完了' : '任務完了';
+  $('#result-label').textContent = failed ? 'ライフが なくなった' : run.drill ? 'ふくしゅう できた！' : 'クリア！';
   $('#points').textContent = pad(run.score);
   $('#rank').classList.toggle('failed',failed);
   $('#rank').textContent = failed ? run.index+'/'+run.items.length : run.misses === 0 ? 'S' : run.hits >= 19*run.misses ? 'A' : run.hits >= 9*run.misses ? 'B' : 'C';
@@ -191,15 +191,24 @@ function finish(failed = false) {
   $('#kpm').textContent = kpm;
   $('#chain').textContent = run.max;
   const review = [...run.missed].slice(0,3).map(item=>item.text).join('・');
-  $('#review').textContent = (run.missed.size ? '復習　'+review+(run.missed.size>3?' ほか'+(run.missed.size-3)+'問':'') : 'ノーミス！ 全問正解です。') +
-    (record && !saved ? '　記録を保存できませんでした。' : '');
+  $('#review').textContent = (run.missed.size ? 'もういちど　'+review+(run.missed.size>3?'　ほか'+(run.missed.size-3)+'もん':'') : 'ぜんぶ せいかい！') +
+    (record && !saved ? '　きろくを ほぞんできませんでした。' : '');
   $('#drill').hidden = !run.missed.size;
-  finishTimer = setTimeout(() => {
+  // Fast typists can finish while the last crossing is still on screen.
+  // Let the final pose land first, with a deadline for backgrounded tabs.
+  const deadline=performance.now()+3500;
+  function results() {
+    const ready=failed ? action.defeated : action.duel.pending.length===0 && action.duel.knockout>=.46;
+    if (!ready && !document.hidden && !graphicsLost && performance.now()<deadline) {
+      finishTimer=setTimeout(results,60);
+      return;
+    }
     action.pause();
     sound.pause();
     if (!document.hidden && document.hasFocus()) sound.cue(failed ? 'defeat' : 'clear');
     screen('result');
-  },reduced.matches ? 550 : failed ? 1550 : 1270);
+  }
+  finishTimer=setTimeout(results,reduced.matches ? 670 : failed ? 1550 : 1360);
 }
 
 function type(key) {
@@ -220,7 +229,7 @@ function type(key) {
     if (failed) {
       message('ライフ 0 / '+maxLife);
       finish(true);
-    } else message('残りライフ '+(maxLife-run.misses)+'　もう一度　'+(run.prompt.rest[0]===' '?'SPACE':run.prompt.rest[0].toUpperCase()));
+    } else message('ライフ のこり '+(maxLife-run.misses)+'　つぎは　'+(run.prompt.rest[0]===' '?'SPACE':run.prompt.rest[0].toUpperCase()));
     return;
   }
   message();
@@ -257,15 +266,15 @@ document.addEventListener('keydown',e => {
     if (e.key==='Enter' && !e.repeat && document.activeElement===body && state()==='title') begin();
     return;
   }
-  if (e.isComposing || composing || e.key==='Process') { message('半角英数に切り替えてください'); return; }
+  if (e.isComposing || composing || e.key==='Process') { message('キーボードを えいご（ABC）にしてね'); return; }
   if (e.key === ' ' && e.target.matches('button')) return;
   if (/^[a-z ]$/i.test(e.key)) {
     e.preventDefault();
     if(!e.repeat) type(e.key);
-  } else if (e.key.length === 1 && /[^\x00-\x7f]/.test(e.key)) message('半角英数に切り替えてください');
+  } else if (e.key.length === 1 && /[^\x00-\x7f]/.test(e.key)) message('キーボードを えいご（ABC）にしてね');
 });
 input.addEventListener('compositionstart',()=>{ composing=true; });
-input.addEventListener('compositionend',()=>{ composing=false; input.value=''; message('半角英数に切り替えてください'); });
+input.addEventListener('compositionend',()=>{ composing=false; input.value=''; message('キーボードを えいご（ABC）にしてね'); });
 input.addEventListener('paste',e=>e.preventDefault());
 input.addEventListener('drop',e=>e.preventDefault());
 input.addEventListener('input',e=>{
@@ -273,15 +282,15 @@ input.addEventListener('input',e=>{
   const data = e.data ?? input.value;
   input.value='';
   if (data && /^[a-z ]$/i.test(data)) type(data);
-  else if (data) message('半角英数で1文字ずつ入力してください');
+  else if (data) message('ABCで 1もじずつ うってね');
 });
 // Canvas 2D can lose its backing store under graphics pressure. Wait for
 // explicit resume after restoration so no typing is scored behind a blank panel.
 function graphicsState(lost) {
   graphicsLost = lost;
   if (lost) pause();
-  $('#paused-label').textContent = lost ? '描画の復旧待ち' : '一時停止';
-  $('#play').firstChild.textContent = lost ? '描画の復旧待ち' : playLabel;
+  $('#paused-label').textContent = lost ? 'がめんを なおしています' : 'ひとやすみ';
+  $('#play').firstChild.textContent = lost ? 'がめんを なおしています' : playLabel;
   for (const id of ['play','resume','restart','replay','drill']) $('#'+id).disabled = lost;
 }
 const playLabel = $('#play').firstChild.textContent;

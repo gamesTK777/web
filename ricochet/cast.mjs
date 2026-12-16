@@ -1,8 +1,11 @@
 import { picture } from './assets.mjs';
 
-// All coordinates are in the original 1254px plates. Each cel has a separate
+// Coordinates are in each source atlas. Each cel has a separate
 // ground pivot, action point and chest, so VFX follow the drawing on either side.
-const plates = Object.fromEntries(['lead','regular','turn','akagi','worn','himuro','shido'].map(name=>[name,picture(name)]));
+const plates = Object.fromEntries([
+  'lead','worn','duel-ready','duel-strike','duel-down',
+  'akagi','himuro','shido','chief-ready','chief-down'
+].map(name=>[name,picture(name)]));
 const bosses = ['akagi','himuro','shido'];
 const lead = [
   [0,0,610,635, 248,626, 548,86, 250,173],
@@ -22,18 +25,50 @@ const boss = [
   [0,635,594,619, 277,1242, 590,832, 246,896],
   [594,635,660,619, 896,1245, 1235,724, 904,813]
 ];
-const pursuit = [
-  [0,0,575,647, 337,640, 467,293, 331,173],
-  [575,0,679,647, 974,640, 1092,209, 974,168],
-  [0,647,608,607, 301,1253, 570,817, 346,814],
-  [548,647,706,607, 876,1253, 1195,851, 1008,817]
-];
-const brace = [
-  [0,0,605,627, 317,585, 470,241, 323,241],
-  [535,0,719,627, 944,589, 1135,270, 969,247],
-  [0,627,600,627, 314,1239, 557,973, 333,841],
-  [600,627,654,627, 942,1238, 1183,945, 980,824]
-];
+// [source x,y,width,height, pivot x,y, effect x,y, chest x,y, scale].
+// Rows keep the same identities across stances and the grounded poses.
+const rivals = {
+  'duel-ready': [
+    [0,0,588,605, 311,589, 504,172, 346,216,.442],
+    [553,0,701,605, 913,588, 1234,185, 963,229,.422],
+    [0,606,622,648, 313,1233, 591,799, 261,843,.426],
+    [566,606,688,648, 899,1234, 1230,899, 955,786,.407]
+  ],
+  'duel-strike': [
+    [0,0,620,627, 311,596, 606,158, 305,191,.44],
+    [576,0,678,627, 884,610, 1234,130, 885,184,.429],
+    [0,628,636,626, 294,1242, 620,732, 293,810,.41],
+    [452,628,802,626, 851,1224, 1240,837, 930,898,.374]
+  ],
+  'duel-down': [
+    [0,200,624,380, 316,511, 568,387, 405,397,.46],
+    [627,190,627,390, 943,542, 1160,355, 990,381,.46],
+    [0,775,625,300, 318,1017, 523,912, 401,920,.465],
+    [627,775,627,300, 931,1026, 1170,910, 1048,910,.468]
+  ],
+  'chief-ready': [
+    [0,0,724,742, 367,715, 640,224, 396,236,.369],
+    [0,745,724,709, 363,1430, 694,892, 380,997,.38],
+    [0,1454,724,718, 357,2154, 700,1556, 326,1652,.375]
+  ],
+  'chief-down': [
+    [0,50,1024,455, 503,433, 891,259, 644,290,.304],
+    [0,528,1024,455, 518,918, 857,750, 616,742,.299],
+    [0,1010,1024,526, 491,1462, 928,1178, 709,1287,.305]
+  ]
+};
+// On two sheets the long coats cross the mathematical midpoint. These
+// paths follow the clear gutter between figures, retaining the entire hem.
+const gutters = {
+  'duel-ready': [
+    [[536,0],[536,510],[603,527],[603,605]],
+    [[618,606],[618,936],[563,962],[563,1100],[630,1123],[630,1254]]
+  ],
+  'duel-strike': [
+    [[635,0],[635,215],[554,344],[554,535],[622,555],[622,627]],
+    [[650,628],[650,788],[483,867],[468,965],[454,1001],[451,1254]]
+  ]
+};
 const scars = [
   [[344,111],[179,346],[318,439]],
   [[1014,177],[786,307],[1052,403]],
@@ -55,30 +90,14 @@ function scuff(c,pose,damage) {
   }
 }
 
-// The lower two coats interlock on the sheet. Separate them along the gutter.
-function separate(c,pose) {
-  const edge=pose%2===0 ? 0 : 1254;
-  c.beginPath();
-  if(pose<2) {
-    c.moveTo(540,0); c.lineTo(540,440); c.lineTo(600,440); c.lineTo(600,627);
-    c.lineTo(edge,627); c.lineTo(edge,0);
-  } else {
-    c.moveTo(606,647); c.lineTo(606,921); c.lineTo(550,948); c.lineTo(550,1254);
-    c.lineTo(edge,1254); c.lineTo(edge,647);
-  }
-  c.closePath(); c.clip();
-}
-
-export function actor(kind,pose,x,y,s,facing,damage=0,exit=0) {
+export function actor(kind,pose,x,y,s,facing,damage=0) {
   const name=typeof kind==='number' ? bosses[kind] : kind;
   const image=plates[name];
-  const regular=name==='regular' || name==='turn';
-  const sheet=name==='turn' ? brace : regular ? pursuit : name==='lead' ? lead : name==='worn' ? worn : boss;
-  const cel=sheet[pose];
-  let [sx,sy,w,h,px,py,fx,fy,cx,cy]=cel;
-  if(name==='shido' && pose===2) w-=8;
-  if(name==='shido' && pose===3) {sx-=8; w+=8;}
-  const scale=s*(regular ? .432 : .448);
+  const sheet=rivals[name] ?? (name==='lead' ? lead : name==='worn' ? worn : boss);
+  const [sx,sy,width,h,px,py,fx,fy,cx,cy,ratio=.448]=sheet[pose];
+  const left=sx-(name==='shido' && pose===3 ? 8:0);
+  const w=sx+width-left-(name==='shido' && pose===2 ? 8:0);
+  const scale=s*ratio;
   const project=(u,v)=>[x+(u-px)*scale*facing,y+(v-py)*scale];
   return {
     tip:project(fx,fy),
@@ -89,19 +108,18 @@ export function actor(kind,pose,x,y,s,facing,damage=0,exit=0) {
       c.translate(x+dx,y+dy);
       c.scale(facing*scale,scale);
       c.translate(-px,-py);
-      if((name==='regular' && pose>1) || (name==='turn' && pose<2)) separate(c,pose);
-      if(exit>0) {
-        // Tear the panel into offset strips on the final letter.
-        c.globalAlpha*=1-exit**2;
-        for(let i=0;i<14;i++) {
-          const v=Math.floor(h*i/14), dh=Math.floor(h*(i+1)/14)-v;
-          const shift=exit*exit*(80+((i*139)%300));
-          c.drawImage(image,sx,sy+v,w,dh,sx-shift,sy+v,w,dh+.6);
-        }
-      } else {
-        c.drawImage(image,sx,sy,w,h,sx,sy,w,h);
-        if (name==='lead') scuff(c,pose,damage);
+      const gutter=gutters[name]?.[pose>>1];
+      if(gutter) {
+        const edge=pose%2 ? image.naturalWidth : 0;
+        c.beginPath();
+        c.moveTo(edge,sy);
+        for(const [u,v] of gutter) c.lineTo(u,v);
+        c.lineTo(edge,sy+h);
+        c.closePath();
+        c.clip();
       }
+      c.drawImage(image,left,sy,w,h,left,sy,w,h);
+      if (name==='lead') scuff(c,pose,damage);
       c.restore();
     }
   };

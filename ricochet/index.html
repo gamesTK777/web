@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#161518">
-  <title>RICOCHET リコシェ｜タイピングアクション − TK777 ARCADE</title>
-  <meta name="description" content="一打ごとに火花が散る、全3章のタイピングアクション。日本語ローマ字と英単語に対応。苦手な言葉だけの復習もできます。">
-  <link rel="icon" href="art/title.svg">
+  <title>エージェントタイプ｜タイピングアクション − TK777 ARCADE</title>
+  <meta name="description" content="エージェントタイプは、身近なことばや短い文で遊べるタイピングゲーム。ローマ字と英語が選べて、まちがえた問題だけをもう一度練習できます。">
+  <link rel="icon" href="art/title.svg?v=agent1">
   <link rel="preload" href="art/cover.webp" as="image">
-  <link rel="stylesheet" href="./design.css?v=ink3">
+  <link rel="stylesheet" href="./design.css?v=agent1">
   <script defer src="../shared/site-analytics.js?v=1" data-page="ricochet"></script>
-  <script type="module" src="./game.mjs?v=ink3"></script>
+  <script type="module" src="./game.mjs?v=agent1"></script>
 </head>
 <body data-screen="title">
   <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
@@ -28,19 +28,19 @@
       <div class="menu">
         <div class="lockup">
           <div class="kicker"><i></i>TYPING ACTION</div>
-          <h1><img src="art/title.svg" alt="RICOCHET"></h1>
-          <div class="reading">リコシェ</div>
+          <h1><img src="art/title.svg?v=agent1" alt="エージェントタイプ" width="738" height="127"></h1>
+          <div class="tagline">キーをうって ボスをたおせ！</div>
         </div>
         <div class="options">
-          <div class="switch" role="group" aria-label="出題の種類">
+          <div class="switch" role="group" aria-label="ことばをえらぶ">
             <button data-lang="jp" aria-pressed="true">ローマ字</button>
-            <button data-lang="en" aria-pressed="false">英単語</button>
+            <button data-lang="en" aria-pressed="false">えいご</button>
           </div>
-          <button class="primary" id="play">ゲームスタート<svg><use href="#go"/></svg></button>
-          <button class="manual" id="help"><svg><use href="#help-icon"/></svg>遊び方</button>
+          <button class="primary" id="play">スタート<svg><use href="#go"/></svg></button>
+          <button class="manual" id="help"><svg><use href="#help-icon"/></svg>あそびかた</button>
         </div>
       </div>
-      <div class="record"><svg><use href="#medal"/></svg> BEST SCORE <strong id="best">000000</strong></div>
+      <div class="record"><svg><use href="#medal"/></svg> ベストスコア <strong id="best">000000</strong></div>
     </section>
     <section id="game" aria-label="タイピング">
       <header>
@@ -53,11 +53,11 @@
           <div id="hearts" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
         </div>
         <div class="points"><small>SCORE</small><b id="score"></b></div>
-        <button id="pause" aria-label="一時停止" title="一時停止（Esc）"><svg viewBox="0 0 24 24"><path stroke-width="5" d="M8 4v16m8-16v16"/></svg></button>
+        <button id="pause" aria-label="ひとやすみ" title="ひとやすみ（Esc）"><svg viewBox="0 0 24 24"><path stroke-width="5" d="M8 4v16m8-16v16"/></svg></button>
       </header>
       <div class="strip">
         <canvas id="film" aria-hidden="true"></canvas>
-        <div id="combo"><b>0</b><span>CHAIN</span></div>
+        <div id="combo"><b>0</b><span>COMBO</span></div>
         <div id="reward"></div>
         <div id="boss"><div><span>BOSS</span> <strong></strong></div><div id="guard"><i></i></div></div>
       </div>
@@ -66,48 +66,48 @@
         <div id="word" aria-live="polite"></div>
         <div id="guide" aria-label="入力ガイド"><span id="typed"></span><mark></mark><span id="rest"></span></div>
         <div id="keys" aria-hidden="true"></div>
-        <input aria-label="半角英字で入力" id="typing" lang="en" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="タップして英字キーボードを開く">
+        <input aria-label="アルファベットでうとう" id="typing" lang="en" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="タップして キーボードをひらく">
         <div id="feedback" role="status"></div>
       </div>
     </section>
     <section id="result" class="modal" aria-labelledby="result-label">
       <div class="paper">
         <div class="kicker"><i></i><span id="outcome"></span></div>
-        <h2 id="result-label">任務完了</h2>
+        <h2 id="result-label">クリア！</h2>
         <div class="total"><div><small>SCORE</small><b id="points"></b></div><span id="rank"></span></div>
         <div class="metrics">
-          <div>正確率<b id="acc"></b></div>
-          <div>打鍵数 / 分<b id="kpm"></b></div>
-          <div>最大連続<b id="chain"></b></div>
+          <div>せいかい<b id="acc"></b></div>
+          <div>1分の文字数<b id="kpm"></b></div>
+          <div>さいこうコンボ<b id="chain"></b></div>
         </div>
         <p id="review"></p>
-        <button class="primary" id="replay">もう一度<svg><use href="#go"/></svg></button>
-        <button class="secondary" id="drill">ミスした言葉を復習</button>
-        <button class="manual" id="home">タイトルへ戻る</button>
+        <button class="primary" id="replay">もういちど<svg><use href="#go"/></svg></button>
+        <button class="secondary" id="drill">まちがえたところを れんしゅう</button>
+        <button class="manual" id="home">タイトルにもどる</button>
       </div>
     </section>
     <section id="paused" class="modal" aria-labelledby="paused-label">
       <div class="paper">
         <div class="kicker"><i></i>INTERMISSION</div>
-        <h2 id="paused-label">一時停止</h2>
-        <button class="primary" id="resume">再開する<svg><use href="#go"/></svg></button>
-        <button class="secondary" id="restart">最初からやり直す</button>
-        <button class="manual" id="quit">タイトルへ戻る</button>
+        <h2 id="paused-label">ひとやすみ</h2>
+        <button class="primary" id="resume">つづける<svg><use href="#go"/></svg></button>
+        <button class="secondary" id="restart">はじめから やりなおす</button>
+        <button class="manual" id="quit">タイトルにもどる</button>
       </div>
     </section>
     <button id="audio" title="サウンド切替" aria-label="サウンド" aria-pressed="true"><svg><use href="#volume"/></svg></button>
     <dialog id="instructions" aria-labelledby="how-label">
       <div class="paper">
         <div class="kicker"><i></i>HOW TO PLAY</div>
-        <h2 id="how-label">遊び方</h2>
-        <h3>01　画面の英字をタイプ</h3>
-        <p>キーボードを半角英数に切り替え、赤いキーから順に入力。スマホでは入力欄をタップし、英字キーボードを使います。</p>
-        <h3>02　ライフは5つ</h3>
-        <p>ミスすると相手の反撃を受け、ライフが1つ減ります。同じ文字から打ち直しましょう。全3章を通して5回ミスするとゲームオーバー。結果画面でミスした言葉だけを復習できます。</p>
-        <h3>03　ボスとの一騎打ち</h3>
-        <p>1問で1人を倒し、10文字連続正解で跳弾が発生。6問ごとのボス戦では1文字ごとに交差し、正しく打つと回避して反撃します。時間制限はありません。</p>
-        <p class="footnote">「し」は shi も si も可。語末の「ん」は nn、英語の ␣ はスペース。Esc で一時停止します。</p>
-        <form method="dialog"><button class="primary">閉じる</button></form>
+        <h2 id="how-label" tabindex="-1" autofocus>あそびかた</h2>
+        <h3>01　赤い文字をうとう</h3>
+        <p>パソコンは「半角英数」にしてね。スマホは下のわくをタップして ABC にしよう。赤い文字と おなじキーを おしてね。</p>
+        <h3>02　ボスをたおそう</h3>
+        <p>1もんできると、てきを1人たおせるよ。6もんごとに ボスがとうじょう！ ゆっくり うっても だいじょうぶ。</p>
+        <h3>03　ハートは5つ</h3>
+        <p>まちがえると ハートが1つへるよ。おなじ文字を もういちど！ ハートがなくなると ゲームオーバー。あとで、まちがえたところを れんしゅうできるよ。</p>
+        <p class="footnote">「し」は SHI でも SI でも OK。さいごの「ん」は NN。えいごの ␣ はスペースだよ。ひとやすみするときは ⏸ か Esc をおそう。</p>
+        <form method="dialog"><button class="primary">とじる</button></form>
       </div>
     </dialog>
     <noscript>ゲームを遊ぶにはブラウザで JavaScript を有効にしてください。</noscript>

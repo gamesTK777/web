@@ -53,3 +53,37 @@ test('reduced motion retains damage, final defeat and hits while staying on one 
   assert.equal(hits.filter(x=>x.move.failed).length,1);
   assert.ok(hits.at(-1).move.failed);
 });
+
+test('a knockout is visible before the next opponent, even when the next key is already queued',()=>{
+  for(const boss of [false,true]) for(const reduced of [false,true]) {
+    const d=new Duel();
+    d.target(0,boss?5:1,boss);
+    d.strike(true,3);
+    d.target(1,0,false);
+    d.strike(false,4);
+    let fallen=0, next=0;
+    for(let i=0;i<80;i++) {
+      const m=d.step(1/60,reduced);
+      if(d.knockout!==null) {
+        assert.equal(d.rival.stage,0);
+        if(d.knockout>=.08) fallen++;
+      }
+      if(d.rival.stage===1 && m.impact) next++;
+    }
+    assert.ok(fallen>=9);
+    assert.equal(next,1);
+    assert.equal(d.knockout,null);
+  }
+});
+
+test('a miss never shows a defeated rival and the final boss stays down until results',()=>{
+  const d=new Duel();
+  d.target(2,5,true);
+  d.miss(1,false);
+  frames(d,.7);
+  assert.equal(d.knockout,null);
+  d.strike(true,1);
+  frames(d,1.3);
+  assert.ok(d.knockout>.8);
+  assert.equal(d.rival.stage,2);
+});

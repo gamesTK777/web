@@ -8,43 +8,76 @@ function type(prompt, keys) {
   }
 }
 
-test('each chapter draws five distinct words and a finale, all cues are playable', t => {
-  // Sweep every position in each pool, including the last, deterministically.
+test('every cue appears once per 18 runs with a fresh draw for each language', t => {
   const rng = t.mock.method(Math, 'random', () => 0);
-  for (const language of ['jp', 'en']) {
-    const all = new Set();
-    for (let pick = 0; pick < 20; pick++) {
-      rng.mock.mockImplementation(() => (pick + 0.5) / 20);
-      const run = deck(language);
-      assert.equal(run.length, 18);
-      assert.equal(new Set(run.map(item => item.text)).size, 18);
-      run.forEach((item, i) => {
-        all.add(item.text);
-        const prompt = new Prompt(item);
-        const suggestion = prompt.rest;
-        assert.equal(prompt.typed, '');
-        assert.equal(prompt.done, false);
-        assert.match(suggestion, /^[a-z]+( [a-z]+)*$/);
-        assert.equal(suggestion.includes(' '), language === 'en' && i % 6 === 5);
-        assert.equal(Boolean(item.kana), language === 'jp');
-        type(prompt, suggestion.toUpperCase());
-        assert.equal(prompt.done, true);
-        assert.equal(prompt.typed, suggestion);
-        assert.equal(prompt.rest, '');
-        assert.equal(prompt.hit('a'), false);
-      });
+  const seen = { jp: new Set(), en: new Set() };
+  for (const pick of [0, .9999]) {
+    // Deal from opposite ends on successive cycles, alternating languages.
+    rng.mock.mockImplementation(() => pick);
+    const cycle = { jp: new Set(), en: new Set() };
+    for (let round = 0; round < 18; round++) {
+      for (const language of ['jp', 'en']) {
+        const run = deck(language);
+        assert.equal(run.length, 18);
+        run.forEach((item, i) => {
+          const key = item.kana || item.text;
+          const pool = cycle[language];
+          assert.ok(!pool.has(key), 'repeat: ' + key);
+          pool.add(key);
+          const prompt = new Prompt(item);
+          const suggestion = prompt.rest;
+          const stage = Math.floor(i / 6);
+          assert.equal(prompt.typed, '');
+          assert.equal(prompt.done, false);
+          assert.match(suggestion, /^[a-z]+( [a-z]+)*$/);
+          const label = meaning(item.text);
+          assert.match(label, /^[ぁ-んー]+( [ぁ-んー]+)*$/u, item.text);
+          assert.ok(label.length <= 10, label);
+          if (language === 'en') {
+            assert.equal(item.kana, '');
+            assert.equal(item.text, suggestion.toUpperCase());
+            assert.equal(suggestion.includes(' '), i % 6 >= 3, item.text);
+            assert.ok(suggestion.length <= [10, 12, 13][stage], item.text);
+            for (const word of item.text.split(' ')) assert.ok(word.length <= 6, word);
+          } else {
+            assert.equal(item.kana, item.text.replaceAll(' ', ''));
+            assert.match(suggestion, /^[a-z]+$/);
+            assert.ok(suggestion.length <= [13, 15, 15][stage], item.kana);
+          }
+          type(prompt, suggestion.toUpperCase());
+          assert.equal(prompt.done, true);
+          assert.equal(prompt.typed, suggestion);
+          assert.equal(prompt.rest, '');
+          assert.equal(prompt.hit('a'), false);
+        });
+      }
     }
-    assert.equal(all.size, 75);
-    if (language === 'en') {
-      for (const cue of all) assert.match(meaning(cue), /[ぁ-んァ-ン一-龯]/u, cue);
+    for (const language of ['jp', 'en']) {
+      assert.equal(cycle[language].size, 324);
+      if (pick === 0) seen[language] = cycle[language];
+      else assert.deepEqual(cycle[language], seen[language]);
     }
   }
 });
 
-test('meaning translates uppercase cues only and falls back to the original text', () => {
-  assert.equal(meaning('ROOF'), '屋根');
-  assert.equal(meaning('FIRST LIGHT'), '夜明けの光');
-  for (const text of ['UNKNOWN', 'roof', '夜風', 'constructor']) assert.equal(meaning(text), text);
+test('meanings use short kana translations for single words and complete lines', () => {
+  assert.equal(meaning('CAT'), 'ねこ');
+  assert.equal(meaning('I CAN SWIM'), 'およげるよ');
+  assert.equal(meaning('YOU CAN DO IT'), 'きみなら できるよ');
+  for (const text of ['UNKNOWN', 'cat', 'ねこ', 'constructor']) assert.equal(meaning(text), text);
+});
+
+test('Japanese spaces are visual hints, English spaces are keys', () => {
+  const jp = new Prompt({ text: 'ねこが ねる', kana: 'ねこがねる' });
+  type(jp, 'nekoga');
+  assert.equal(jp.hit(' '), false);
+  type(jp, 'neru');
+  assert.equal(jp.done, true);
+  const en = new Prompt({ text: 'YOU CAN DO IT', kana: '' });
+  type(en, 'you');
+  assert.equal(en.hit('c'), false);
+  type(en, ' can do it');
+  assert.equal(en.done, true);
 });
 
 test('mistakes preserve the current path and its other possible spellings', () => {

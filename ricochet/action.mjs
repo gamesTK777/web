@@ -1,6 +1,6 @@
-import { actor } from './cast.mjs';
+import { actor } from './cast.mjs?v=agent1';
 import { picture } from './assets.mjs';
-import { Duel } from './duel.mjs';
+import { Duel } from './duel.mjs?v=agent1';
 
 const art = ['roof','glass','spire'].map(name=>picture('print-'+name));
 const portrait = picture('cover');
@@ -94,7 +94,7 @@ export class Action {
     this.pieces=[]; this.flashes=[]; this.cuts=[]; this.shake=0;
     this.duel=new Duel(); this.cutAge=1; this.enterAge=1;
     this.wounds=0; this.hurt=0; this.defeated=false;
-    this.kick=0; this.enemyKick=0; this.enemyHurt=0; this.down=0;
+    this.kick=0; this.enemyKick=0; this.enemyHurt=0; this.counterAge=1;
     this.style=0; this.spark=0; this.dashAge=1; this.jump=false;
     this.resize();
     this.resume();
@@ -145,15 +145,15 @@ export class Action {
       if(stage!==this.stage && !reduced) this.cuts.push({from:this.stage,age:0});
       this.stage=stage;
       this.enterAge=this.t===dt ? 1 : 0;
-      this.enemyKick=this.enemyHurt=this.down=0;
+      this.enemyKick=this.enemyHurt=0;
+      this.counterAge=1;
       this.style=boss ? 0 : (index+stage)%2;
-      this.braced=false;
     }
     const {move,side}=m;
     const miss=!!move?.wounds;
     if (m.first) {
       if(!miss) this.style=(index+stage+move.turn)%3;
-      if(!boss && !reduced) this.braced=miss || move.turn%4<2;
+      if(!boss) this.counterAge=0;
       if (boss && !miss) {
         this.enemyKick=1;
         this.cue('counter');
@@ -175,13 +175,18 @@ export class Action {
         this.kick=this.enemyHurt=1;
         if(move.final) {
           this.cue(boss ? 'boss' : 'break');
-          this.down=.001;
           if (boss && !reduced) this.cutAge=0;
           if (!boss) { this.dashAge=0; this.jump=index===1 || index===3; }
         }
       }
     }
-    if (this.down) this.down=clamp(this.down+dt*4.7);
+    this.counterAge+=dt;
+    const age=this.duel.knockout;
+    const fallAt=reduced ? 0 : boss ? .11 : .075;
+    const down=age!==null && age>=fallAt;
+    const landed=down ? age-fallAt : 0;
+    const reply=!boss && !down && this.counterAge<.24;
+    const drive=reply && !reduced ? Math.sin(Math.PI*this.counterAge/.24) : 0;
     this.enterAge+=dt;
     this.dashAge+=dt;
     const dash=reduced || boss || this.hurt>.18 || this.defeated ? 0 : Math.sin(Math.PI*clamp(this.dashAge/.58));
@@ -193,16 +198,28 @@ export class Action {
     const offset=gap*(1-2*m.shift);
     const enter=reduced || move ? 0 : (1-clamp(this.enterAge/.27))**2;
     const x=w/2-offset+side*s*(dash*14-this.hurt*18-(reduced?0:this.kick*6));
-    const rx=w/2+offset+side*s*(enter*32+this.enemyHurt*14+(reduced?0:this.enemyKick*6));
+    const lunge=Math.min(gap*.17,32*s)*drive;
+    const rx=w/2+offset+(down ? 0 : side*(s*(enter*32+this.enemyHurt*14+(reduced?0:this.enemyKick*6))-lunge));
     const lift=m.heroAir || (this.jump ? dash*.66 : 0);
-    const y=base-55*s*lift, ry=base-55*s*m.foeAir;
+    const y=base-55*s*lift;
+    const ry=down ? base : base-55*s*m.foeAir;
     const worn=this.wounds>=3;
     const heroPose=this.defeated ? 3 : m.heroLow>.2 || this.wounds===4 && this.kick<.26 ? 2 :
       lift>.24 && !worn ? 3 : run>.35 ? 1 : this.style;
-    const foePose=boss ? (m.foeLow>.22 ? 2 : m.foeAir>.22 ? 3 : (m.run>.15 || this.enemyKick>.22 ? 1 : 0))
-      : (index+stage*2)%4;
     const hero=actor(worn?'worn':'lead',heroPose,x,y,s,side,this.wounds);
-    const foe=actor(boss ? stage : this.braced ? 'turn' : 'regular',foePose,rx,ry,s,-side,0,this.down);
+    const regular=(index+stage*2)%4;
+    let foe;
+    if(down) {
+      foe=actor(boss?'chief-down':'duel-down',boss?stage:regular,rx,base,s,-side);
+    } else if(!boss) {
+      const jump=regular===2 ? drive*26*s : 0;
+      foe=actor(reply?'duel-strike':'duel-ready',regular,rx,ry-jump,s,-side);
+    } else if(move || this.enemyKick>.2) {
+      const pose=m.foeLow>.22 ? 2 : m.foeAir>.22 ? 3 : 1;
+      foe=actor(stage,pose,rx,ry,s,-side);
+    } else {
+      foe=actor('chief-ready',stage,rx,ry,s,-side);
+    }
     const [hitX,hitY]=foe.center;
     const [bodyX,bodyY]=hero.center;
     c.save();
@@ -236,25 +253,36 @@ export class Action {
       }
       c.restore();
     }
-    for (const [px,alt] of [[x,lift],[rx,m.foeAir]]) {
+    for (const [px,alt] of [[x,lift],[rx,down ? -.55 : m.foeAir]]) {
       c.fillStyle='#130e0dc9'; c.beginPath();
       c.ellipse(px,base,(112-50*alt)*s,6*s,0,0,Math.PI*2); c.fill();
     }
     const direction=m.shift>.5 ? -side : side;
     this.rails(c,time,x,base,lift,m.heroLow,direction,run,red);
-    this.rails(c,time,rx,base,m.foeAir,m.foeLow,-direction,m.run,ink);
+    if(!down) this.rails(c,time,rx,base,m.foeAir,m.foeLow,-direction,Math.max(m.run,drive*.79),ink);
     if (run>.35) {
       c.save();
       for(let i=2;i>0;i--) {
         c.globalAlpha=(run-.35)*(.53-i*.17);
         hero.draw(c,-direction*i*44*s,lift*8*s*i);
-        if(boss) foe.draw(c,direction*i*44*s,m.foeAir*8*s*i);
+        if(boss && !down) foe.draw(c,direction*i*44*s,m.foeAir*8*s*i);
       }
       c.restore();
     }
     c.save();
     c.globalAlpha=1-enter*.85;
     foe.draw(c);
+    if(down && !reduced && landed<.34) {
+      // The ink strike travels along the floor, behind the typing panel.
+      const p=landed/.34;
+      c.globalAlpha=1-p;
+      for(const sign of [-1,1]) for(let i=0;i<9;i++) {
+        const z=frac(.618*i+stage*.17);
+        const dx=sign*s*(77+z*55+p*88);
+        const dy=s*(1+Math.sin(Math.PI*p)*(11+z*27));
+        dashMark(c,rx+dx,base-dy,sign*s*(12+27*z)*(1-p),-dy*.4,3.5*s*(1-p),[white,ink,red][i%3]);
+      }
+    }
     c.restore();
     hero.draw(c);
     if (m.first && boss && !miss) {

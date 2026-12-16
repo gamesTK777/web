@@ -31,11 +31,11 @@ main{height:100vh;height:var(--h,100dvh);position:relative;isolation:isolate;ove
 .lockup{transform:rotate(-4deg);margin:0 -2% 0 -3%;user-select:none}
 .kicker{font:bold clamp(10px,1.05vw,22px)/1.15 Arial,sans-serif;display:flex;align-items:center;letter-spacing:.24em;gap:12px}
 .kicker i{width:28px;height:1em;background:repeating-linear-gradient(90deg,var(--red) 0 7px,transparent 7px 10px);transform:skewX(-23deg)}
-.lockup .kicker{margin-left:5.5%}
-h1 img{width:100%;display:block}
-.reading{display:flex;align-items:center;gap:4%;padding:0 7% 0 1%;letter-spacing:.56em;font-size:clamp(13px,1.55vw,28px);font-weight:1000}
-.reading:before,.reading:after{content:"";height:2px;flex:1;background:var(--ink)}
-.reading:after{margin-left:-.56em}
+.lockup .kicker{margin:0 0 1.4% 4.5%}
+h1 img{width:100%;height:auto;display:block}
+.tagline{display:flex;align-items:center;gap:4%;margin:1.7% 6% 0 1%;letter-spacing:.1em;font-size:clamp(13px,1.32vw,26px);font-weight:1000;white-space:nowrap}
+.tagline:before,.tagline:after{content:"";height:2px;flex:1;background:var(--ink)}
+.tagline:after{margin-left:-.38em}
 .options{width:78%;margin:0 0 0 7%;display:grid;gap:clamp(12px,2.1vh,24px)}
 .switch{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--ink);padding:3px;font-size:clamp(14px,1.1vw,20px);letter-spacing:.06em}
 .switch button{min-height:clamp(36px,4.8vh,52px);letter-spacing:inherit}
@@ -54,8 +54,9 @@ h1 img{width:100%;display:block}
 [data-screen=title] #audio{top:max(12px,3.5vh,env(safe-area-inset-top))}
 #audio:hover,#pause:hover{background:var(--red)}
 [data-screen=play] #audio{right:calc(var(--edge) + 54px)}
-#game{height:100%;color:var(--white);display:grid;grid-template-rows:var(--bar) minmax(0,1fr) auto;overflow:hidden}
+#game{height:100%;color:var(--white);display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:var(--bar) minmax(0,1fr) auto;overflow:hidden}
 header{display:flex;align-items:center;padding:0 var(--edge);gap:clamp(18px,3vw,46px);border-bottom:1px solid #ffffff38}
+#pause{flex-shrink:0}
 .scene-head{display:flex;align-items:center;gap:16px;flex:1;white-space:nowrap}
 #life,#hearts{display:flex;align-items:center;gap:5px}
 #life{gap:14px;flex:1}
@@ -86,7 +87,7 @@ canvas{display:block;width:100%;height:100%}
 #guard i{display:block;height:100%;background:repeating-linear-gradient(90deg,var(--red) 0 15px,#c2111b 15px 17px);transform-origin:right}
 #rank.failed{font-size:clamp(25px,5vw,38px);letter-spacing:-.05em}
 #game[data-danger] .strip:after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 5vmin #ba000962}
-#desk{position:relative;display:grid;isolation:isolate;justify-items:center;padding:clamp(10px,2.2vh,34px) var(--edge) clamp(18px,3.6vh,50px);border-top:3px solid var(--red);text-align:center}
+#desk{position:relative;display:grid;grid-template-columns:minmax(0,1fr);isolation:isolate;justify-items:center;padding:clamp(10px,2.2vh,34px) var(--edge) clamp(18px,3.6vh,50px);border-top:3px solid var(--red);text-align:center}
 #desk:before,#desk:after{
   content:"";position:absolute;inset:0 auto 0 0;width:30%;pointer-events:none;z-index:-1;
   background:radial-gradient(circle,#e8d9bf24 1px,transparent 1.4px) 0 0/5px 5px,
@@ -114,6 +115,7 @@ dialog{color:inherit;padding:0;background:none;border:0;width:min(500px,94vw);ma
 dialog::backdrop{background:#141316c9}
 dialog .paper{width:100%;box-shadow:none}
 h2{font-size:clamp(26px,4.5vh,44px);font-weight:1000;line-height:1.15;margin:12px 0 22px}
+#result-label{font-size:min(7.75vw,clamp(26px,4.5vh,38px))}
 h3{margin:1.3em 0 .4em;font-size:16px}
 .paper p{font-size:14px;line-height:1.65;margin:10px 0 18px}
 .paper .kicker{font-size:12px;letter-spacing:.12em}
@@ -127,6 +129,12 @@ h3{margin:1.3em 0 .4em;font-size:16px}
 .metrics{display:flex;justify-content:space-between;margin:18px 0;font-size:13px}
 .metrics b{display:block;font:900 23px/1.35 var(--mono)}
 #review{color:#7e1820}
+@media (max-height:720px){
+  dialog .paper{padding-block:18px}
+  dialog h2{margin:8px 0 12px}
+  dialog h3{margin:14px 0 4px}
+  dialog .paper p{margin:5px 0 12px;line-height:1.55}
+}
 @media (min-aspect-ratio:2/1){
   .poster{width:90vw;left:12%;background-size:cover}
   .menu{left:6vw;width:min(35vw,73vh)}
@@ -148,11 +156,20 @@ h3{margin:1.3em 0 .4em;font-size:16px}
   .record strong{font-size:18px}
   #game .progress{position:static;padding:0;margin:0 0 6px}
 }
+@media (max-width:1050px){
+  header{gap:1.8vw}
+  .scene-head{gap:1.6vw}
+  .scene-head strong{font-size:clamp(14px,1.9vw,20px);letter-spacing:.05em}
+  #scene-no{font-size:clamp(24px,3.8vw,35px)}
+  .points b{font-size:clamp(22px,3.4vw,35px)}
+}
 @media (max-width:800px){
   #life{flex-direction:column;gap:5px}
   #life small{font-size:10px}
   #hearts{gap:3px}
   #hearts i{width:14px}
+  .points{display:block}
+  .points b{display:block}
 }
 @media (pointer:coarse),(max-width:680px){
   #keys{display:none}
@@ -174,9 +191,9 @@ h3{margin:1.3em 0 .4em;font-size:16px}
   #scene-no{font-size:20px}
   #steps{gap:2px}
   #steps i{min-width:9px}
-  .points{display:block;padding-right:46px}
+  .points{padding-right:46px}
   .points small{font-size:10px}
-  .points b{font-size:17px;display:block}
+  .points b{font-size:17px}
   #life{flex:0 0 auto}
   #hearts{gap:2px}
   #hearts i{width:clamp(10px,3.1vw,14px)}
@@ -195,13 +212,13 @@ h3{margin:1.3em 0 .4em;font-size:16px}
   .manual{min-height:28px;font-size:13px}
   .record{bottom:10px}
   .record strong{font-size:15px}
-  .reading{font-size:12px}
+  .tagline{font-size:12px}
   #desk{padding-top:6px;padding-bottom:20px}
   #keys{display:none}
   #guide{margin:4px 0;font-size:min(32px,calc(132vw / var(--letters,16)))}
 }
 @media(max-height:465px){
-  .reading,.lockup .kicker,.record{display:none}
+  .tagline,.lockup .kicker,.record{display:none}
   .menu{top:56%;width:min(35vw,70vh)}
   .portal{top:3px}
   #word{font-size:16px}
@@ -223,19 +240,25 @@ h3{margin:1.3em 0 .4em;font-size:16px}
   .poster{height:54%}
   .menu{width:min(82vw,46vh);bottom:9%;top:auto;transform:translateX(-50%)}
   .menu .kicker{display:none}
-  .menu .reading{font-size:11px}
+  .menu .tagline{font-size:11px}
 }
 @media (max-aspect-ratio:13/10) and (max-height:465px) {
   .poster{height:47%}
   .menu{bottom:2%;width:min(72vw,235px)}
 }
+@media (max-width:445px) {
+  #scene-no{display:none}
+  header{gap:8px}
+  .scene-head strong{font-size:12px}
+  .metrics{font-size:12px}
+  .paper .secondary{font-size:clamp(14px,4.3vw,17px);letter-spacing:.025em}
+}
 @media (max-width:380px) {
   header{gap:5px}
-  .scene-head{gap:3px}
   .scene-head strong{font-size:11px}
   .points b{font-size:14px}
-  .points{padding-right:41px}
-  #scene-no{font-size:15px}
+  #hearts i{width:3vw}
+  #hearts{gap:1.5px}
 }
-@media (max-width:335px) {#scene-no{display:none}}
+@media (max-width:340px) {:root{--edge:8px}}
 @media (prefers-reduced-motion:reduce){button{transition:none}}
