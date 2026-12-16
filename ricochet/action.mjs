@@ -1,4 +1,4 @@
-import { actor } from './cast.mjs?v=agent2';
+import { actor } from './cast.mjs?v=agent3';
 import { picture } from './assets.mjs';
 import { Duel } from './duel.mjs?v=agent1';
 
@@ -9,6 +9,7 @@ const white = '#fff5df', ink = '#171416', red = '#ee1325';
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const clamp = n => Math.max(0,Math.min(1,n));
 const frac = x => x-Math.floor(x);
+const counterTime = .24;
 function line(c, x, y, endX, endY, color, width){
   c.strokeStyle=color;
   c.lineWidth=width;
@@ -152,9 +153,14 @@ export class Action {
     const {move,side}=m;
     const miss=!!move?.wounds;
     if (m.first) {
-      if(!miss) this.style=(index+stage+move.turn)%3;
-      if(!boss) this.counterAge=0;
+      // Hold the silhouette through a fast run of letters. Retrigger the
+      // mirrored part of the arc at the same screen position, never at zero.
+      if(!boss) {
+        if(!miss && this.counterAge>=counterTime) this.style=(index+stage+move.turn)%3;
+        this.counterAge=Math.max(0,Math.min(this.counterAge,counterTime-this.counterAge));
+      }
       if (boss && !miss) {
+        this.style=1;
         this.enemyKick=1;
         this.cue('counter');
       }
@@ -185,8 +191,8 @@ export class Action {
     const fallAt=reduced ? 0 : boss ? .11 : .075;
     const down=age!==null && age>=fallAt;
     const landed=down ? age-fallAt : 0;
-    const reply=!boss && !down && this.counterAge<.24;
-    const drive=reply && !reduced ? Math.sin(Math.PI*this.counterAge/.24) : 0;
+    const reply=!boss && !down && this.counterAge<counterTime;
+    const drive=reply && !reduced ? Math.sin(Math.PI*this.counterAge/counterTime) : 0;
     this.enterAge+=dt;
     this.dashAge+=dt;
     const dash=reduced || boss || this.hurt>.18 || this.defeated ? 0 : Math.sin(Math.PI*clamp(this.dashAge/.58));
@@ -196,7 +202,7 @@ export class Action {
     const base=h-Math.min(.085*h,33*s);
     const gap=Math.min(w*.269, (boss ? .227 : .257)*w + (boss ? 12*s : 0));
     const offset=gap*(1-2*m.shift);
-    const enter=reduced || move ? 0 : (1-clamp(this.enterAge/.27))**2;
+    const enter=reduced ? 0 : (1-clamp(this.enterAge/.27))**2;
     const x=w/2-offset+side*s*(dash*14-this.hurt*18-(reduced?0:this.kick*6));
     const lunge=Math.min(gap*.17,32*s)*drive;
     const rx=w/2+offset+(down ? 0 : side*(s*(enter*32+this.enemyHurt*14+(reduced?0:this.enemyKick*6))-lunge));

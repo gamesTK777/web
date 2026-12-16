@@ -1,6 +1,6 @@
 import { Prompt, deck, meaning } from './lexicon.mjs?v=agent1';
 import { Soundtrack } from './score.mjs?v=ink3';
-import { Action } from './action.mjs?v=agent2';
+import { Action } from './action.mjs?v=agent3';
 
 const $ = selector => document.querySelector(selector);
 const body = document.body, input = $('#typing'), help = $('#instructions');
