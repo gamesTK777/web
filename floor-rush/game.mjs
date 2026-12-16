@@ -2,8 +2,9 @@ import cherry from './charts/cherry.mjs';
 import orbit from './charts/orbit.mjs';
 import sunrise from './charts/sunrise.mjs';
 import { Sound } from './music.mjs';
+import { comboTier } from './spark.mjs';
 import { Club } from './club.mjs';
-import { Round, grades, gradeColors } from './rhythm.mjs';
+import { Round, grades, gradeColors, phase } from './rhythm.mjs';
 
 const tracks = [
   {id:'cherry', title:'Cherry Rush', chart:cherry, sample:90.42, hue:0, colors:['#ff2085','#20d4ff','#fa2cc2']},
@@ -155,8 +156,17 @@ document.addEventListener('fullscreenchange',()=>{
 
 function feedback(type,note,grade) {
   club.respond(type,note,grade,now);
-  if(type==='hit') sound.tap(note.lane,!!note.length);
-  if(type==='rush') sound.cheer();
+  const beat=type==='hit' ? phase(round.chart.beats,note.time) : round.beat;
+  const info={beat,grade,combo:round.combo,rush:round.rush,bpm:round.chart.bpm,duration:note.length};
+  if(type==='hit') sound.tap(note.lane,!!note.length,info);
+  if(type==='rush') sound.cheer(info);
+  if(type==='judge') {
+    if(note.length) sound.release(note.lane,grade!==3,beat);
+    if(round.combo===10 || (round.combo>0 && round.combo%25===0)) {
+      sound.milestone(info);
+      club.milestone(round.combo,now);
+    }
+  }
 }
 
 function updateHUD() {
@@ -171,8 +181,19 @@ function updateHUD() {
   }
   if(lastCombo!==round.combo) {
     lastCombo=round.combo;
-    $('#streak').hidden=round.combo<2;
-    $('#streak b').textContent=round.combo;
+    const counter=$('#streak');
+    counter.hidden=round.combo<2;
+    counter.querySelector('b').textContent=round.combo;
+    counter.dataset.tier=comboTier(round.combo);
+    if(!options.calm && round.combo>=2) {
+      const peak=club.show.peak;
+      const big=peak && now-peak.start<.16;
+      counter.animate?.([
+        {transform:'scale('+(big?1.29:1.105)+')'},
+        {transform:'scale(.985)',offset:.78},
+        {transform:'scale(1)'}
+      ],{duration:big?300:142,easing:'ease-out'});
+    }
   }
   $('#timeline i').style.transform='scaleX('+Math.min(1,Math.max(0,now/round.chart.duration))+')';
   const meter=round.rush?(round.until-round.beat)/16:round.meter/18;
@@ -198,8 +219,8 @@ function results() {
     dd.textContent=count;
     $('#grades').append(dt,dd);
   });
-  if(score>old) sound.cheer();
   sound.stop();
+  if(score>old) sound.cheer({beat:round.beat,bpm:round.chart.bpm});
   clearHands();
   show('result');
 }
@@ -221,7 +242,7 @@ function frame() {
   if(countdown>0) {
     if(lastBeat!==countdown) {
       lastBeat=countdown;
-      sound.tone(760,410,sound.ctx.currentTime,.071,.12);
+      sound.count();
     }
     const c=club.c;
     c.save();
@@ -313,8 +334,11 @@ function press(id,lane) {
   if(club.down[lane]) return;
   club.down[lane]=true;
   club.gesture(lane);
-  now=Math.max(resumeAt,songTime());
-  if(songTime()>=resumeAt) round.press(lane,now);
+  const raw=songTime();
+  now=Math.max(resumeAt,raw);
+  if(raw>=resumeAt && !round.press(lane,now) && now>=0 && !round.held[lane]) {
+    sound.ghost(lane);
+  }
 }
 function release(id) {
   const lane=held.get(id);

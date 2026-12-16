@@ -87,10 +87,14 @@ export class Round {
     if (grade < 0) return;
     this.next[lane]++;
     this.feedback('hit',note,grade);
-    if (!note.length) return this.judge(note,grade);
+    if (!note.length) {
+      this.judge(note,grade);
+      return true;
+    }
     note.state = 'holding';
     note.grade = grade;
     this.held[lane] = note;
+    return true;
   }
 
   release(lane,time) {

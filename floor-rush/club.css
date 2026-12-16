@@ -104,6 +104,26 @@ canvas{display:block;width:100%;height:100%}
 #streak{top:max(var(--top),3vh);left:50%;translate:-50%;text-align:center}
 #streak b{display:block;font:italic 700 clamp(40px,9vmin,115px)/.94 var(--display)}
 #streak span{color:white}
+#streak[data-tier="1"]{--spark:#5af5ff}
+#streak[data-tier="2"]{--spark:#d6ff23}
+#streak[data-tier="3"]{--spark:#ffc142}
+#streak[data-tier="4"]{--spark:#ff60d1}
+#streak:not([data-tier="0"]) b{
+  color:var(--spark);text-shadow:0 2px #fff,0 4px #19052a,0 0 18px var(--spark);
+  -webkit-text-stroke:1px #fff
+}
+#streak:not([data-tier="0"]) span{
+  display:block;font-size:clamp(10px,1.75vmin,19px);line-height:1.25;
+  margin-top:4px;background:var(--spark);color:#130627;text-shadow:none;
+  transform:skew(-12deg);padding-inline:.45em
+}
+#streak:not([data-tier="0"])::after,#streak:not([data-tier="0"])::before{
+  content:"";position:absolute;top:24%;left:calc(100% + 1.1vmin);
+  width:clamp(25px,7vmin,98px);height:44%;background:var(--spark);
+  clip-path:polygon(0 8%,100% 0,83% 22%,6% 32%,9% 41%,75% 36%,58% 56%,10% 65%,13% 74%,47% 70%,26% 97%,17% 100%);
+  filter:drop-shadow(0 0 5px var(--spark))
+}
+#streak:not([data-tier="0"])::before{left:auto;right:calc(100% + .75vmin);scale:-1 1}
 #meter{bottom:var(--bottom);left:50%;transform:translateX(-50%);width:min(52vw,60vh);display:flex;align-items:center;gap:.75em}
 #meter>div{flex:1;background:#efe0ff38;height:6px;transform:skewX(-20deg)}
 #meter.hot{filter:drop-shadow(0 0 7px #ff26e4)}
@@ -194,4 +214,9 @@ kbd:nth-child(n+3){border-color:var(--cyan);background:#111d38}
 }
 @media(max-width:480px){.club-link{font-size:16px}.menu-bar{inset-inline:13px}nav{gap:6px}#how{padding:0 10px;font-size:12px}nav button,#pause{width:40px;height:40px}.best{font-size:13px}}
 @media(max-width:360px){#how{font-size:0;gap:0;width:40px}#levels button{min-height:34px;height:34px}#songs .cover{aspect-ratio:1.45}.collection{margin:0 auto}}
+@media(max-height:680px) and (orientation:portrait){
+  #streak{top:11%}
+  #streak b{font-size:min(8.9vmin,6.2vh)}
+  #streak:not([data-tier="0"]) span{margin-top:2px}
+}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

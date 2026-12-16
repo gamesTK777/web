@@ -1,3 +1,4 @@
+import { SparkShow } from './spark.mjs';
 import { drawCrowd } from './crowd.mjs';
 import { grades, gradeColors } from './rhythm.mjs';
 
@@ -166,7 +167,6 @@ export class Club {
     this.line=this.padY-Math.min(39,h*.056);
     this.horizon=h*(w<h?.305:.346);
     this.pads.style.width=this.trackWidth+'px';
-    this.particles=[];
     this.cache=null;
   }
 
@@ -178,6 +178,7 @@ export class Club {
     this.lane=0;
     this.feedback=null;
     this.rushStart=-100;
+    this.show=new SparkShow();
     this.foil=null;
     this.pulses=[0,0,0,0];
     this.arms=[0,1].map(pose=>({pose,lift:.3,velocity:0,thrust:0}));
@@ -204,7 +205,11 @@ export class Club {
     }
     if(type==='judge') {
       this.feedback={time,grade};
-      if (note.length && grade!==3) this.burst(note.lane,1.3);
+      if(grade===3) this.show.peak=null;
+      else if(note.length) {
+        this.pulses[note.lane]=1;
+        this.show.strike(note.lane,time,1.13,this.round.combo,true);
+      }
       return;
     }
     const lane=this.lane=note.lane;
@@ -214,7 +219,7 @@ export class Club {
     hand.velocity=8.5;
     this.charge=1;
     this.pulses[lane]=1;
-    this.burst(lane,grade?1:1.35);
+    this.show.strike(lane,time,[1.05,.9,.76][grade],this.round.combo);
   }
 
   confetti() {
@@ -249,15 +254,8 @@ export class Club {
     }
   }
 
-  burst(lane,power) {
-    if(this.options.calm) return;
-    const x=this.x(lane,1);
-    for(let i=0;i<24;i++){
-      const angle=Math.random()*pi;
-      const speed=(70+Math.random()*330)*this.unit*power;
-      this.particles.push({x,y:this.line,vx:Math.cos(angle)*speed,vy:-Math.sin(angle)*speed,
-        span:.19+.35*Math.random(),age:0,color:[lanes[lane],lime,'#ffffff'][i%3]});
-    }
+  milestone(combo,time) {
+    this.show.peak={combo,start:time};
   }
 
   // Stable projection: camera motion affects the floor and audience, never the targets.
@@ -334,6 +332,13 @@ export class Club {
         poly(c,[this.x(i-.5,0),horizon,this.x(i+.5,0),horizon,this.x(i+.5,1),line,this.x(i-.5,1),line],shaft);
         c.restore();
       }
+    }
+    c.save();
+    c.shadowColor='#ffdcba';c.shadowBlur=11;
+    segment(c,this.x(-.5,1),line,this.x(3.5,1),line,'#fff',3+pulse*1.8);
+    c.restore();
+    if(!this.options.calm) this.show.draw(c,this,time,lanes);
+    for(let i=0;i<4;i++){
       const keyWidth=this.trackWidth/4;
       const x=this.x(i,1);
       const pressed=this.down[i] || round.held[i];
@@ -344,20 +349,13 @@ export class Club {
       c.save();
       c.translate(x,padY);
       const size=keyWidth*.9;
-      c.beginPath();c.roundRect(-size/2,-padH/2,size,padH,6);
-      c.fillStyle=pressed?lanes[i]:lanes[i]+'29';
-      c.strokeStyle=lanes[i];c.lineWidth=2;
-      c.fill();c.stroke();
+      const lit=this.show.key(c,i,time,size,padH,lanes[i],pressed,this.options.calm);
       c.font='italic 700 '+Math.max(14,Math.floor(padH*.77))+'px Barlow,sans-serif';
       c.textAlign='center';c.textBaseline='middle';
-      c.fillStyle=pressed?'#13091c':'white';
+      c.fillStyle=lit?'#13091c':'white';
       c.fillText(keys[i],0,-1);
       c.restore();
     }
-    c.save();
-    c.shadowColor='#ffdcba';c.shadowBlur=11;
-    segment(c,this.x(-.5,1),line,this.x(3.5,1),line,'#fff',3+pulse*1.8);
-    c.restore();
   }
 
   notes(c,time,approach) {
@@ -383,34 +381,8 @@ export class Club {
     }
   }
 
-  effects(c,time,dt) {
+  effects(c,time) {
     const {w,h}=this;
-    for(let i=0;i<4;i++){
-      const power=this.pulses[i];
-      if(power<.04) continue;
-      const x=this.x(i,1);
-      c.save();
-      c.globalCompositeOperation='lighter';
-      glow(c,x,this.line,Math.min(w*.16,h*.17),lanes[i],power*.9);
-      if(!this.options.calm) {
-        c.globalAlpha=power;
-        c.strokeStyle='#fff';c.lineWidth=3*power;
-        c.beginPath();
-        c.ellipse(x,this.line,(1.15-power)*this.trackWidth*.16,(1.15-power)*this.trackWidth*.065,0,0,tau);
-        c.stroke();
-      }
-      c.restore();
-    }
-    this.particles=this.particles.filter(part=>{
-      part.age+=dt;
-      if(part.age>part.span) return false;
-      part.vy+=dt*620*this.unit;
-      part.x+=part.vx*dt;part.y+=part.vy*dt;
-      c.globalAlpha=1-part.age/part.span;
-      segment(c,part.x,part.y,part.x-part.vx*.035,part.y-part.vy*.035,part.color,2.2*this.unit);
-      return true;
-    });
-    c.globalAlpha=1;
     const age=time-this.feedback?.time;
     if(age>=0 && age<.41) {
       const {grade}=this.feedback;
@@ -436,6 +408,7 @@ export class Club {
     c.fillStyle='#080416';
     c.fillRect(0,0,w,h);
     this.background(c,beat,energy,rush,pulse,calm);
+    if(!calm) this.show.stage(c,w,h,time);
     this.shower(c,time);
     const approach=({easy:1.95,normal:1.48,hard:1.24})[this.song.level]/options.speed;
     for(let side=0;side<2;side++){
@@ -451,6 +424,6 @@ export class Club {
     }
     this.road(c,time,approach,pulse);
     this.notes(c,time,approach);
-    this.effects(c,time,dt);
+    this.effects(c,time);
   }
 }
