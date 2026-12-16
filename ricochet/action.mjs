@@ -1,4 +1,4 @@
-import { actor } from './cast.mjs?v=agent1';
+import { actor } from './cast.mjs?v=agent2';
 import { picture } from './assets.mjs';
 import { Duel } from './duel.mjs?v=agent1';
 
@@ -212,7 +212,7 @@ export class Action {
     if(down) {
       foe=actor(boss?'chief-down':'duel-down',boss?stage:regular,rx,base,s,-side);
     } else if(!boss) {
-      const jump=regular===2 ? drive*26*s : 0;
+      const jump=regular===1 ? drive*26*s : 0;
       foe=actor(reply?'duel-strike':'duel-ready',regular,rx,ry-jump,s,-side);
     } else if(move || this.enemyKick>.2) {
       const pose=m.foeLow>.22 ? 2 : m.foeAir>.22 ? 3 : 1;
