@@ -18,8 +18,8 @@ export function phase(beats, time) {
 export class Round {
   constructor(chart, level, feedback) {
     this.chart = chart;
-    this.notes = chart[level].map(([time,lane,length]) => ({
-      time, lane, length, end:time+length, state:'ready'
+    this.notes = chart[level].map(([time,lane,length],i) => ({
+      time, lane, length, accent:chart.accents?.[i], end:time+length, state:'ready'
     }));
     this.lanes = Array.from({length:4}, (_,i) => this.notes.filter(n=>n.lane===i));
     this.held = [null,null,null,null];

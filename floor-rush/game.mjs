@@ -1,18 +1,23 @@
 import cherry from './charts/cherry.mjs';
 import orbit from './charts/orbit.mjs';
 import sunrise from './charts/sunrise.mjs';
-import { Sound } from './music.mjs';
+import switchIt from './charts/switch.mjs';
+import bloom from './charts/bloom.mjs';
+import { Sound } from './music.mjs?v=duo1';
 import { comboTier } from './spark.mjs';
-import { Club } from './club.mjs';
-import { Round, grades, gradeColors, phase } from './rhythm.mjs';
+import { Club } from './club.mjs?v=duo1';
+import { Round, grades, gradeColors, phase } from './rhythm.mjs?v=duo1';
 
 const tracks = [
   {id:'cherry', title:'Cherry Rush', chart:cherry, sample:90.42, hue:0, colors:['#ff2085','#20d4ff','#fa2cc2']},
   {id:'orbit', title:'Out of Orbit', chart:orbit, sample:93.18, hue:-58, colors:['#4364ff','#1cfff4','#8b6eff']},
-  {id:'sunrise', title:'One More Sunrise', chart:sunrise, sample:41.67, hue:65, colors:['#ff5859','#ffcd37','#ff790d']}
+  {id:'sunrise', title:'One More Sunrise', chart:sunrise, sample:41.67, hue:65, colors:['#ff5859','#ffcd37','#ff790d']},
+  {id:'switch', title:'Switch It', chart:switchIt, sample:31.81, hue:148, colors:['#ccff19','#1dfff2','#66ff56'], fresh:true},
+  {id:'bloom', title:'Laser Bloom', chart:bloom, sample:94.82, hue:-34, colors:['#ac5aff','#ff705e','#ff54bd'], fresh:true}
 ];
 const keys = ['KeyD','KeyF','KeyJ','KeyK'];
 const levels = ['easy','normal','hard'];
+const available = tracks.map(song=>levels.filter(l=>song.chart[l]?.length));
 const $ = query => document.querySelector(query);
 const all = query => [...document.querySelectorAll(query)];
 const screens = ['select','loading','floor','break','result'];
@@ -42,7 +47,7 @@ const sound = new Sound(options);
 const club = new Club($('#view'),$('#pads'),options);
 const held = new Map();
 let screen = 'select';
-let index = 0, level = 'normal';
+let index = 0, level = 'normal', preferred = 'normal';
 let listening = false, requestId = 0;
 let round, buffer, animation, pausedAt, resumeAt;
 let lastBeat, lastSecond, lastCombo, lastScore;
@@ -114,23 +119,37 @@ const bestKey = ()=>'high.'+tracks[index].id+'.'+level;
 function select(i,difficulty) {
   const restart = listening && i!==index;
   index = (i+tracks.length)%tracks.length;
-  level = difficulty;
   const song=tracks[index];
+  const choices=available[index];
+  const fixed=choices.length===1;
+  // A dedicated chart should not overwrite the last player-selected difficulty.
+  if(!fixed && choices.includes(difficulty)) preferred=difficulty;
+  level=choices.includes(preferred) ? preferred : choices[0];
   all('#songs button').forEach((b,n)=>b.setAttribute('aria-pressed',String(n===index)));
-  all('#levels button').forEach(b=>b.setAttribute('aria-pressed',String(b.value===level)));
+  $('#levels').classList.toggle('fixed',fixed);
+  all('#levels button').forEach(b=>{
+    b.hidden=!choices.includes(b.value);
+    b.disabled=fixed||b.hidden;
+    b.setAttribute('aria-pressed',String(b.value===level));
+  });
   for(const el of all('.song-name')) el.textContent=song.title;
   for(const el of all('.level')) el.textContent=level.toUpperCase();
-  document.documentElement.style.setProperty('--x',index*50+'%');
+  document.documentElement.dataset.record=song.id;
   const best=read(bestKey(),null);
   $('#best').textContent = best===null?'—':scoreText(best);
   if(restart) preview();
 }
 for(const [i,song] of tracks.entries()) {
   const button=document.createElement('button');
-  button.style.setProperty('--x',i*50+'%');
-  button.innerHTML='<div class="cover"></div><div class="info"><strong>'+song.title+
+  button.dataset.record=song.id;
+  const badge=song.fresh?'<span class="fresh">NEW</span>':'';
+  button.innerHTML='<div class="cover"></div>'+badge+'<div class="info"><strong>'+song.title+
     '</strong><small>'+Math.round(song.chart.bpm)+' BPM　'+stamp(song.chart.duration)+'</small></div>';
-  button.onclick=()=>{select(i,level);button.blur();};
+  if(song.fresh) {
+    button.className='new-track';
+    button.setAttribute('aria-label','新曲 '+song.title+'　NORMAL 専用　'+button.querySelector('small').textContent);
+  }
+  button.onclick=()=>{select(i);button.blur();};
   $('#songs').append(button);
 }
 for(const b of all('#levels button')) b.onclick=()=>{select(index,b.value);b.blur();};
@@ -157,7 +176,7 @@ document.addEventListener('fullscreenchange',()=>{
 function feedback(type,note,grade) {
   club.respond(type,note,grade,now);
   const beat=type==='hit' ? phase(round.chart.beats,note.time) : round.beat;
-  const info={beat,grade,combo:round.combo,rush:round.rush,bpm:round.chart.bpm,duration:note.length};
+  const info={beat,grade,combo:round.combo,rush:round.rush,bpm:round.chart.bpm,duration:note.length,accent:note.accent,energy:round.energy};
   if(type==='hit') sound.tap(note.lane,!!note.length,info);
   if(type==='rush') sound.cheer(info);
   if(type==='judge') {
@@ -317,9 +336,11 @@ async function resume() {
 function menu() {
   cancelAnimationFrame(animation);
   silence();
+  // A preview can now replace the song without retaining the previous PCM.
+  buffer=null;
   clearHands();
   show('select');
-  select(index,level);
+  select(index);
 }
 $('#go').onclick=begin;
 $('#pause').onclick=pause;
@@ -337,7 +358,7 @@ function press(id,lane) {
   const raw=songTime();
   now=Math.max(resumeAt,raw);
   if(raw>=resumeAt && !round.press(lane,now) && now>=0 && !round.held[lane]) {
-    sound.ghost(lane);
+    sound.ghost(lane,round.beat);
   }
 }
 function release(id) {
@@ -377,8 +398,12 @@ document.addEventListener('keydown',e=>{
     if(arrows.includes(e.key)){
       e.preventDefault();
       const i=arrows.indexOf(e.key);
-      const l=levels.indexOf(level);
-      select(index+(i===0?-1:i===1?1:0),levels[(l+3+(i===2?-1:i===3?1:0))%3]);
+      if(i<2) select(index+(i===0?-1:1));
+      else {
+        const choices=available[index];
+        const l=choices.indexOf(level);
+        select(index,choices[(l+choices.length+(i===2?-1:1))%choices.length]);
+      }
       document.activeElement?.blur();
     }
     if(e.key==='Enter' && e.target===document.body) begin();

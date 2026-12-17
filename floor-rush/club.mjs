@@ -1,12 +1,16 @@
 import { SparkShow } from './spark.mjs';
 import { drawCrowd } from './crowd.mjs';
-import { grades, gradeColors } from './rhythm.mjs';
+import { grades, gradeColors } from './rhythm.mjs?v=duo1';
 
 const pi=Math.PI;
 const tau=pi*2;
 const clamp=n=>Math.min(1,Math.max(0,n));
 const keys=['D','F','J','K'];
-const lanes=['#ff3185','#ff85ed','#65eaff','#459aff'];
+const palettes={
+  club:['#ff3185','#ff85ed','#65eaff','#459aff'],
+  switch:['#baff13','#ffca30','#1dffc2','#13caff'],
+  bloom:['#ff458a','#ff9464','#c078ff','#67ddff']
+};
 const lime='#daff20';
 
 function picture(file) {
@@ -173,6 +177,7 @@ export class Club {
   begin(round,song) {
     this.round=round;
     this.song=song;
+    this.lanes=palettes[song.id]||palettes.club;
     this.last=-1;
     this.charge=0;
     this.lane=0;
@@ -219,7 +224,8 @@ export class Club {
     hand.velocity=8.5;
     this.charge=1;
     this.pulses[lane]=1;
-    this.show.strike(lane,time,[1.05,.9,.76][grade],this.round.combo);
+    const power=[1.05,.9,.76][grade]*(note.accent==null ? 1 : .87+note.accent*.26);
+    this.show.strike(lane,time,power,this.round.combo);
   }
 
   confetti() {
@@ -300,8 +306,42 @@ export class Club {
     c.fillRect(0,0,w,h);
   }
 
+  // Keep the track's jacket motif on the pads, away from incoming notes.
+  insignia(c,lane,width,height,lit,pressure) {
+    if(this.lanes===palettes.club) return;
+    const side=lane<2 ? -1 : 1;
+    const r=Math.min(width*.079,height*.29);
+    const push=this.options.calm ? 0 : pressure;
+    c.save();
+    c.translate(side*width*(.314+.034*push),0);
+    c.scale(side,1);
+    const hue=lit ? '#190d34' : this.lanes[lane];
+    if(this.song.id==='switch') {
+      c.lineJoin='round';
+      c.lineCap='round';
+      c.lineWidth=Math.max(1.6,r*.27);
+      c.strokeStyle=hue;
+      for(const x of [-.89,-.12,.65]){
+        c.globalAlpha=lit ? .85 : .67+x*.33;
+        c.beginPath();
+        c.moveTo(x*r,-r*.67);
+        c.lineTo((x+.55)*r,0);
+        c.lineTo(x*r,r*.67);
+        c.stroke();
+      }
+    } else {
+      c.rotate(push*.52);
+      for(let i=0;i<6;i++){
+        c.rotate(pi/3);
+        c.globalAlpha=i%2 ? .64 : 1;
+        poly(c,[0,-r*1.08,r*.21,-r*.5,0,-r*.14,-r*.21,-r*.5],hue);
+      }
+    }
+    c.restore();
+  }
+
   road(c,time,approach,pulse) {
-    const {horizon,line,w,h,round}=this;
+    const {horizon,line,w,h,round,lanes}=this;
     const bottom=1+(h-line)/(line-horizon);
     const span=this.width(bottom)/2;
     const top=this.width(0)/2;
@@ -313,7 +353,7 @@ export class Club {
     for(let i=0;i<=4;i++){
       const edge=i===0||i===4;
       segment(c,this.x(i-.5,0),horizon,this.x(i-.5,bottom),h,
-        edge ? (i===0?'#ff53ae':'#51d5ff') : '#af99eb77',edge ? 2.5:1.2);
+        edge ? (i===0?lanes[0]:lanes[3]) : '#af99eb77',edge ? 2.5:1.2);
     }
     const from=Math.max(0,Math.floor(round.beat));
     for(let i=from;i<round.chart.beats.length;i++){
@@ -350,6 +390,7 @@ export class Club {
       c.translate(x,padY);
       const size=keyWidth*.9;
       const lit=this.show.key(c,i,time,size,padH,lanes[i],pressed,this.options.calm);
+      this.insignia(c,i,size,padH,lit,thick);
       c.font='italic 700 '+Math.max(14,Math.floor(padH*.77))+'px Barlow,sans-serif';
       c.textAlign='center';c.textBaseline='middle';
       c.fillStyle=lit?'#13091c':'white';
@@ -359,7 +400,7 @@ export class Club {
   }
 
   notes(c,time,approach) {
-    const {round}=this;
+    const {round,lanes}=this;
     for(let i=round.first;i<round.notes.length;i++){
       const note=round.notes[i];
       const {lane,state}=note;

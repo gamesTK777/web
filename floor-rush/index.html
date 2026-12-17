@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0b051c">
   <title>FLOOR RUSH｜TK777 ARCADE</title>
-  <meta name="description" content="英語ボーカルのクラブチューンで、両手を上げてフロアを沸かせるリズムゲーム。キーボードとタッチに対応。">
+  <meta name="description" content="英語ボーカルのクラブチューン全5曲。キーボードとタッチでフロアを沸かせよう！ 新曲 Switch It と Laser Bloom は NORMAL 専用。">
   <link rel="preload" as="image" href="art/hero.webp">
-  <link rel="stylesheet" href="club.css">
+  <link rel="stylesheet" href="club.css?v=duo1">
   <script defer src="../shared/site-analytics.js?v=1" data-page="floor-rush"></script>
-  <script type="module" src="game.mjs"></script>
+  <script type="module" src="game.mjs?v=duo1"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
@@ -43,7 +43,7 @@
           <div id="songs" role="group" aria-label="楽曲"></div>
           <div id="levels" role="group" aria-label="難易度">
             <button value="easy">EASY</button>
-            <button value="normal">NORMAL</button>
+            <button value="normal">NORMAL<span class="only">専用</span></button>
             <button value="hard">HARD</button>
           </div>
           <button id="go" class="action"><svg><use href="#start"/></svg>PLAY<i></i></button>
@@ -90,12 +90,14 @@
       <button class="close" aria-label="閉じる"><svg><use href="#cross"/></svg></button>
       <h2>遊び方</h2>
       <div id="diagram"><kbd>D</kbd><kbd>F</kbd><kbd>J</kbd><kbd>K</kbd></div>
+      <p>ジャケットをタップして選曲。キーボードでは ← → で曲、↑ ↓ で難易度を選び、Enter でスタートできます。</p>
+      <p>新曲「Switch It」と「Laser Bloom」は NORMAL 専用です。曲を選ぶと自動で切り替わります。</p>
       <h3>光るラインに合わせて打つ</h3>
       <p>左から D・F・J・K。バーが手前のラインに重なった瞬間に押します。スマホでは、同じ列の画面下側をタップ。</p>
       <h3>長いバーは押し続ける</h3>
       <p>終点まで手を上げ続けると成功。横に並んだ2本は両手で同時に押しましょう。</p>
       <h3>鍵盤で曲に参加する</h3>
-      <p>4つの鍵盤は、曲のコードに合わせて音が変わります。10コンボで高音が加わり、25コンボ以降は拍にぴったり合うと左右に音が返ります。50コンボからはステージに花火も上がります。</p>
+      <p>4つの鍵盤の音色は曲ごとに変わります。拍にぴったり合わせるとアクセントがつき、長押しすると音が伸びます。コンボをつなぐと新しいリズムが重なります。</p>
       <h3>フロアを沸かせる</h3>
       <p>リズムに乗るとゲージがたまり、満タンで16拍の RUSH に突入。ミスしても最後まで踊れます。</p>
       <p>Esc で一時停止。設定でタイミングや演出の強さを調整できます。</p>
