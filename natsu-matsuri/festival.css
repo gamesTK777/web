@@ -15,7 +15,7 @@ h1,h2,h3,p{font-weight:normal;margin:0}
 h1,h2,h3{font-family:var(--brush)}
 em{color:var(--gold);font-style:normal}
 #cover,#intro,#layer,#world,#stall,#field{position:fixed;inset:0;width:100%;height:100%}
-#cover{background:linear-gradient(90deg,#02082270,transparent 62%),linear-gradient(#01061920,transparent 70%,#00062266),url(art/cover.webp?v=3) center center/cover}
+#cover{background:linear-gradient(90deg,#02082270,transparent 62%),linear-gradient(#01061920,transparent 70%,#00062266),url(art/cover.webp?v=4) 88% center/cover}
 #intro{display:flex;align-items:center;overflow-y:auto;isolation:isolate}
 #petals{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
 #petals i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fffec8;box-shadow:0 0 5px #ffab29,0 0 12px 1px #ffac3d;animation:float 6s linear infinite}
@@ -157,8 +157,6 @@ body[data-screen=event] #hud{width:min(720px,96vw)}
  .place{font-size:14px;grid-template-columns:48px auto 44px;gap:5px}
 }
 @media(max-width:640px),(max-aspect-ratio:4/5){
- #cover{background-position:81% center}
- #cover:after{position:absolute;content:"";inset:0;background:linear-gradient(0deg,#030920f2,transparent 80%)}
  .copy{width:100%;padding:39svh 0 6svh;margin:auto auto 0}
  h1{font-size:26vw}
  .subtitle:before,.subtitle:after{width:15vw}
@@ -210,6 +208,27 @@ body[data-screen=event] #hud{width:min(720px,96vw)}
  #foot{gap:5px}
 }
 @media(prefers-reduced-motion:reduce){#petals{display:none}}
+@media(orientation:portrait){
+ /* The two faces share a focal point 76.5% across the wide illustration. */
+ #cover{
+   --picture-width:min(128svh,247vw);
+   --picture-height:calc(var(--picture-width) * .563);
+   background-color:#060d25;background-repeat:no-repeat;
+   background-size:0 0,100% 100%,var(--picture-width) auto;
+   background-position:center,center,max(100vw - var(--picture-width),50vw - var(--picture-width) * .765) top
+ }
+ #cover:after{position:absolute;content:"";inset:0;height:var(--picture-height);background:linear-gradient(180deg,transparent 51%,#060d25a8 80%,#060d25 100%)}
+}
+@media(orientation:portrait) and (min-aspect-ratio:4/5){
+ .copy{width:100%;padding:42svh 0 5svh;margin:auto auto 0}
+ h1{font-size:20svh}
+ #best{height:4vh}
+ #help{margin-top:5px}
+}
+@media(orientation:portrait) and (max-height:650px){
+ .copy{padding-bottom:3svh}
+ #best{height:4vh}
+}
 /* Keep the real stall and host in view until an activity begins. */
 #layer.live{place-items:end center;background:linear-gradient(transparent 52%,#090a2055);backdrop-filter:none}
 #card.welcome .perk{font-size:15px;font-weight:bold;color:#a13b20}
