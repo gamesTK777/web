@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 88">
+<defs>
+  <linearGradient id="g" x2="0" y2="1"><stop stop-color="#fff7d1"/><stop offset=".6" stop-color="#ffdb80"/><stop offset="1" stop-color="#b88539"/></linearGradient>
+  <path id="wing" d="M52 38 34 20 1 14 14 27 36 31 24 31 33 40 48 43 39 45 50 52 57 48Z"/>
+</defs>
+<g fill="url(#g)" stroke="#603817" stroke-width=".7">
+<use href="#wing"/><use href="#wing" transform="translate(128 0) scale(-1 1)"/>
+<path fill-rule="evenodd" d="M64 1 73 28 84 42 73 55 64 86 55 55 44 42 55 28ZM64 18 56 42 64 67 72 42Z"/>
+<path fill="#a3f2ff" d="M64 27 69 42 64 56 59 42Z"/>
+<path d="M19 52Q64 93 109 52Q64 78 19 52Z"/></g></svg>
