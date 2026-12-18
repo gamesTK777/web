@@ -8,7 +8,9 @@ const $=q=>document.querySelector(q), hud=$('#hud'), map=$('#world'), pad=$('#st
 const layer=$('#layer'), card=$('#card'), canvas=$('#activity'), ctx=canvas.getContext('2d')
 const info={...rules,...foods,...shows}
 const read=k=>{try{return localStorage.getItem('yoi.'+k)}catch{return null}}
-function store(k,v){try{localStorage.setItem('yoi.'+k,v)}catch{}}
+function store(k,v){try{localStorage.setItem('yoi.'+k,v);return true}catch{return false}}
+const savedAxes=read('reverseAxes')||''
+const reverse={x:savedAxes.includes('x'),y:savedAxes.includes('y')}
 const num=x=>x.toLocaleString('ja-JP')
 const stamp=t=>[Math.floor(t/60),Math.floor(t)%60].map(x=>String(x).padStart(2,'0')).join(':')
 const button=(id,text,hot=false,off=false)=>`<button id="${id}" class="${hot?'main-btn':'minor'}" ${off?'disabled':''}>${text}</button>`
@@ -80,16 +82,43 @@ function returnField(){
 }
 function help(){
   panel('','遊び方',`<div class="instructions"><p><em>所持金2,000円、体力はハート3個。</em><br>屋台を選んで遊び、ポイントを集めよう。残金が100円を下回ると、最後の体験が終わった時点で集計します。</p>
-    <p>左下の丸かWASD・矢印キーで歩き、画面をドラッグして見回します。道をタップして移動したり、屋台を直接選んだりできます。「会場案内」からは全店へひとっ飛び。</p>
+    <p>左下の丸かWASD・矢印キーで歩き、画面をドラッグして見回します。右上のメニューの「操作設定」で左右・上下の視点移動を別々に反転できます。道をタップして移動したり、屋台を直接選んだりできます。「会場案内」からは全店へひとっ飛び。</p>
     <p><em>お腹がすいたら</em><br>食べ物で体力を回復。体力ゼロのときは無料で15秒休んでハートを1個戻せます。</p>
     <p><em>やぐらと川辺</em><br>盆踊りと花火は何度でも無料で楽しめます。ポイントが入るのはそれぞれ初回だけです。</p>
     <p><em>時間ボーナス</em><br>入場から終了までが短いほど、最大1,200ポイントが加わります。メニューを見ている時間や調理時間も含まれます。</p></div>`+button('cancel','閉じる',true),'宵まつり')
 }
 function options(){
   panel('','ひといき',`<div class="option">
-   ${button('cancel','会場に戻る',true)+button('guideBtn','会場案内')+button('more','遊び方')+
+   ${button('cancel','会場に戻る',true)+button('guideBtn','会場案内')+button('controls','操作設定')+button('more','遊び方')+
    button('mute',sound?'音を消す':'音を出す')+(document.fullscreenEnabled?button('fullBtn',document.fullscreenElement?'全画面を終了':'全画面にする'):'')+
    button('exit','タイトルへ')}</div><p class="detail">メニュー中も時計は進みます。</p>`,'宵まつり')
+}
+function controls(){
+  const row=(axis,label)=>`<div class="axis" role="group" aria-label="${label}の視点">
+    <strong>${label}</strong>
+    <button id="${axis}Normal" data-axis="${axis}" data-dir="normal">通常</button>
+    <button id="${axis}Reverse" data-axis="${axis}" data-dir="reverse">反転</button>
+    <span id="${axis}Example" aria-live="polite"></span></div>`
+  panel('controls','操作設定',row('x','左右')+row('y','上下')+
+    '<p class="detail" id="saveNote" role="status">変更はこのブラウザに自動保存されます。</p>'+
+    action(button('resetLook','初期値に戻す'),button('cancel',mode==='title'?'閉じる':'会場に戻る',true)),'ドラッグで見回す方向')
+  showDirections()
+  card.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+}
+function showDirections(){
+  for(const axis of ['x','y']){
+    $('#'+axis+'Normal').setAttribute('aria-pressed',String(!reverse[axis]))
+    $('#'+axis+'Reverse').setAttribute('aria-pressed',String(reverse[axis]))
+  }
+  $('#xExample').textContent='右にドラッグ　→　'+(reverse.x?'左':'右')+'を向く'
+  $('#yExample').textContent='上にドラッグ　→　'+(reverse.y?'下':'上')+'を向く'
+}
+function setDirection(axis,inverted){
+  if(axis)reverse[axis]=inverted
+  else reverse.x=reverse.y=false
+  showDirections()
+  const saved=store('reverseAxes',(reverse.x?'x':'')+(reverse.y?'y':''))
+  $('#saveNote').textContent=saved?'このブラウザに保存しました。':'保存できないため、今回はこのページでのみ有効です。'
 }
 function photo(b){
   const style='background-image:url(art/'+b.photo+'.webp);background-position:center '+b.row*100/3+'%'
@@ -194,13 +223,17 @@ map.onpointerdown=e=>{
   look={id:e.pointerId,x:e.clientX,y:e.clientY,total:0}
   map.setPointerCapture(e.pointerId)
 }
+// Keep a quick look gesture from swallowing the next menu tap as a scroll stop.
+map.addEventListener('touchmove',e=>{
+  if(look&&e.cancelable)e.preventDefault()
+},{passive:false})
 map.onpointermove=e=>{
   if(look?.id!==e.pointerId)return
   const x=e.clientX-look.x,y=e.clientY-look.y
   look.total+=Math.hypot(x,y);look.x=e.clientX;look.y=e.clientY
   if(look.total>4){
     const unit=Math.max(430,Math.min(1000,innerWidth))
-    world.look(x/unit,y/unit)
+    world.look((reverse.x?-x:x)/unit,(reverse.y?-y:y)/unit)
   }
 }
 map.onpointerup=e=>{
@@ -273,10 +306,13 @@ document.addEventListener('click',async e=>{
   unlock()
   if(mode!=='title')sfx('tap')
   if(b.dataset.place)return visit(b.dataset.place)
+  if(b.dataset.axis)return setDirection(b.dataset.axis,b.dataset.dir==='reverse')
   if(b.dataset.cmd==='help')return help()
   switch(b.id){
     case 'start':case 'again':return start()
     case 'options':case 'menuBtn':return options()
+    case 'controlsBtn':case 'controls':return controls()
+    case 'resetLook':return setDirection()
     case 'rest':case 'sit':return rest()
     case 'visit':if(near)visit(near.id);return
     case 'guide':case 'guideBtn':return directory()
