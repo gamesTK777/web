@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 760 226" role="img" aria-label="アイスタイプ">
+ <defs>
+  <linearGradient id="ice" x2="0" y2="1">
+   <stop stop-color="#fff"/><stop offset=".33" stop-color="#fff"/><stop offset=".51" stop-color="#affbff"/><stop offset=".53" stop-color="#57daff"/><stop offset=".83" stop-color="#d3ffff"/><stop offset="1" stop-color="#fff"/>
+  </linearGradient>
+  <linearGradient id="gold" x2="0" y2="1">
+   <stop stop-color="#fff9cb"/><stop offset=".4" stop-color="#f2bc56"/><stop offset=".6" stop-color="#ffef97"/><stop offset="1" stop-color="#cd8d42"/>
+  </linearGradient>
+  <path id="i" d="M0 57Q51 42 82 0L105 11Q91 30 70 46V112H42V64L11 76Z"/>
+  <g id="letters" transform="translate(42 34) skewX(-9)" fill-rule="evenodd" stroke-linejoin="round">
+    <path d="M0 9L97 9 107 19Q99 52 68 72L54 55Q50 97 19 114L-2 95Q34 82 30 40H56L55 52Q70 42 75 31H0Z"/>
+    <use xlink:href="#i" x="99"/>
+    <path d="M214 10H290L301 20Q294 45 280 63L318 94L297 113L263 80Q243 101 217 112L198 91Q250 77 270 33H214Z"/>
+    <path d="M352 0H382L374 15H411L422 26Q407 94 337 115L318 94Q350 84 365 72L344 57L328 69L309 53Q341 30 352 0ZM366 35L356 46L380 59L391 35Z"/>
+    <use xlink:href="#i" x="414"/>
+    <path d="M526 15H593Q594 34 616 35Q602 92 544 113L527 92Q577 79 586 39H526ZM598 11A18 18 0 1 0 634 11A18 18 0 1 0 598 11ZM609 11A7 7 0 1 0 623 11A7 7 0 1 0 609 11Z"/>
+  </g>
+  <path id="spark" d="M0 -24L4 -5 18 0 4 5 0 24 -4 5 -18 0 -4 -5Z"/>
+  <path id="branch" d="M0 0V-23 M-6-18L0-12 6-18" fill="none" stroke-width="2.6" stroke-linecap="round"/>
+  <g id="snow" stroke="#bcfaff"><use xlink:href="#branch"/><use xlink:href="#branch" transform="rotate(60)"/><use xlink:href="#branch" transform="rotate(120)"/><use xlink:href="#branch" transform="rotate(180)"/><use xlink:href="#branch" transform="rotate(240)"/><use xlink:href="#branch" transform="rotate(300)"/></g>
+ </defs>
+ <g transform="translate(32 0) rotate(-4 361 100)">
+  <use xlink:href="#letters" y="11" stroke="#06194b" stroke-width="23" fill="#102669"/>
+  <use xlink:href="#letters" y="8" stroke="url(#gold)" stroke-width="16" fill="#195493"/>
+  <use xlink:href="#letters" y="2" stroke="#173d8c" stroke-width="12" fill="#15356c"/>
+  <use xlink:href="#letters" stroke="#419be0" stroke-width="5" fill="url(#ice)"/>
+  <use xlink:href="#letters" stroke="white" stroke-width="1.9" fill="url(#ice)"/>
+  <g fill="#fff9ce"><use xlink:href="#spark" x="34" y="45"/><use xlink:href="#spark" x="440" y="117"/><use xlink:href="#spark" x="203" y="43"/></g>
+  <use xlink:href="#snow" transform="translate(702 82) rotate(14) scale(1.18)"/>
+  <g transform="translate(0 188)">
+   <path d="M55 0L221 -2 229 0 221 2Z M653 0L465 -2 457 0 465 2Z" fill="url(#gold)"/>
+   <use xlink:href="#spark" transform="translate(205) scale(.38)" fill="#ffe8a3"/><use xlink:href="#spark" transform="translate(483) scale(.38)" fill="#ffe8a3"/>
+   <text x="348" y="11" font-family="Georgia,serif" font-size="31" font-weight="bold" letter-spacing="8" text-anchor="middle" fill="#fff6c9" stroke="#081b53" stroke-width="6" paint-order="stroke">ICE TYPE</text>
+  </g>
+ </g>
+</svg>

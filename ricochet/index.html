@@ -9,6 +9,13 @@
   <link rel="icon" href="art/title.svg?v=agent1">
   <link rel="preload" href="art/cover.webp" as="image">
   <link rel="stylesheet" href="./design.css?v=agent1">
+  <style>
+    .portal:hover{color:inherit}
+    .portal a{display:flex;align-items:center;gap:6px;min-height:42px;text-decoration:none}
+    .portal a:hover{color:#cb1620}
+    .portal span{color:#cb1620}
+    @media(max-width:360px){.portal{font-size:10px;padding-inline:5px;gap:4px}}
+  </style>
   <script defer src="../shared/site-analytics.js?v=1" data-page="ricochet"></script>
   <script type="module" src="./game.mjs?v=agent3"></script>
 </head>
@@ -24,7 +31,10 @@
   <main>
     <section id="title" aria-label="タイトル">
       <div class="poster" aria-hidden="true"></div>
-      <a href="../" class="portal"><svg><use href="#back"/></svg>TK777 ARCADE</a>
+      <nav class="portal" aria-label="ゲームをえらぶ">
+        <a href="../"><svg aria-hidden="true"><use href="#back"/></svg>TK777 ARCADE</a>
+        <span aria-hidden="true">/</span><a href="../type-series/">タイプシリーズ</a>
+      </nav>
       <div class="menu">
         <div class="lockup">
           <div class="kicker"><i></i>TYPING ACTION</div>

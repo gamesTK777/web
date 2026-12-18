@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="sky" x2=".7" y2="1">
+      <stop stop-color="#092444"/><stop offset=".46" stop-color="#212065"/><stop offset="1" stop-color="#490f58"/>
+    </linearGradient>
+    <linearGradient id="cold" x2=".35" y2=".9">
+      <stop stop-color="white"/><stop offset=".4" stop-color="#96fcff"/><stop offset="1" stop-color="#22bcff"/>
+    </linearGradient>
+    <linearGradient id="fire" x2=".25" y2="1">
+      <stop stop-color="#fff3ad"/><stop offset=".4" stop-color="#ffb778"/><stop offset="1" stop-color="#ff468c"/>
+    </linearGradient>
+    <path id="s" d="M0-10L2-2 9 0 2 2 0 10-2 2-9 0-2-2Z"/>
+  </defs>
+  <rect width="128" height="128" rx="26" fill="url(#sky)"/>
+  <g fill="none" stroke-linecap="round">
+    <path stroke="#656cff" stroke-width="2" d="M-4 77L38 34M43 105L125 23M8 114L94 28"/>
+    <path stroke="#c28cff" d="M0 62L67-5M109 46L135 20M24 115L120 19M87 124L135 76"/>
+    <path stroke="#ff76e8" stroke-width="4" d="M113 103L135 81M18 124L45 97"/>
+  </g>
+  <g transform="translate(9 21) rotate(-11 28 36)">
+    <path d="M3 10Q3 3 11 3H46Q55 3 55 12L58 52Q58 64 46 64H10Q0 64 0 52Z" fill="#1250bc" stroke="#7ceeff" stroke-width="3"/>
+    <rect x="4" y="3" width="50" height="48" rx="8" fill="url(#cold)" stroke="#ecffff" stroke-width="2"/>
+    <path fill="#142556" d="M18 12H42V19H27V25H40V32H27V42H18Z"/>
+    <path stroke="#f6ffff" stroke-width="3.5" stroke-linecap="round" d="M23 46H35"/>
+  </g>
+  <g transform="translate(60 42) rotate(12 28 36)">
+    <path d="M3 10Q3 3 11 3H46Q55 3 55 12L58 52Q58 64 46 64H10Q0 64 0 52Z" fill="#aa1978" stroke="#ff97c1" stroke-width="3"/>
+    <rect x="4" y="3" width="50" height="48" rx="8" fill="url(#fire)" stroke="#fff4c0" stroke-width="2"/>
+    <path fill="#45124c" d="M23 12H41V31Q41 42 28 42Q15 42 15 30H23Q23 35 28 35Q32 35 32 30V19H23Z"/>
+    <path stroke="#fffada" stroke-width="3.5" stroke-linecap="round" d="M23 46H35"/>
+  </g>
+  <use href="#s" x="89" y="22" fill="#fff191"/>
+  <use href="#s" x="42" y="103" fill="#f1faff"/>
+  <use href="#s" transform="translate(106 30) scale(.57)" fill="white"/>
+  <use href="#s" transform="translate(13 15) scale(.6)" fill="#8bf6ff"/>
+</svg>

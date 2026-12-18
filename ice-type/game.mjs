@@ -1,0 +1,370 @@
+import {Battle,chapters,skills,finger,fingers} from './battle.mjs';
+import {Sound} from './sound.mjs';
+import {Stage,titleSnow,ready,loadArt,colors} from './stage.mjs';
+
+const $=s=>document.querySelector(s);
+const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
+const sound=new Sound();
+const panel=$('#panel'),field=$('#field');
+const storage='tk777.ice-type.v1';
+let memory={};
+try{memory=JSON.parse(localStorage.getItem(storage))||{};}catch{}
+const best=chapters.map((_,i)=>({
+  stars:[1,2,3].includes(memory.records?.[i]?.stars)?memory.records[i].stars:0,
+  score:Math.max(0,Math.floor(Number(memory.records?.[i]?.score)||0))
+}));
+let introduced=memory.intro===true, muted=memory.muted===true;
+let guide=[0,1,2].includes(memory.guide)?memory.guide:0;
+let review=String(memory.review||'').replace(/[^A-Z]/g,'').slice(0,26);
+let charm=Number.isInteger(memory.charm)&&best[memory.charm]?.stars?memory.charm:-1;
+let saved=true;
+function save(){
+  try{localStorage.setItem(storage,JSON.stringify({intro:introduced,muted,guide,records:best,review,charm}));saved=true;}
+  catch{saved=false;}
+}
+let screen='home', modal='',game,stage,last=0,request=0,noticeUntil=0;
+let trial=0,errors=0;
+const test='FJFJ';
+const palette=['#ff9bb2','#ffd386','#96edc3','#6ee6ff','#6ee6ff','#96edc3','#ffd386','#ff9bb2'];
+const keys={};
+const mode=()=>game?.boss?'boss':'play';
+const next=()=>Math.max(0,best.findIndex(b=>!b.stars));
+const count=()=>best.filter(b=>b.stars).length;
+const stars=n=>'<div class="stars" aria-label="星 '+n+'こ">'+[1,2,3].map(i=>'<span class="'+(i<=n?'lit':'')+'">'+icon('star')+'</span>').join('')+'</div>';
+
+function activeView(view){
+  screen=view;
+  document.body.dataset.view=view;
+  field.hidden=view==='home';
+  $('#lesson').hidden=view!=='lesson';
+  $('#battle').hidden=view==='lesson';
+  $('#target').hidden=view!=='play';
+  $('#route').hidden=view!=='play';
+  $('#combo').hidden=true;
+  $('#callout').textContent='';
+  $('#warning').hidden=true;
+  $('#start span').textContent=count()&&count()<chapters.length?'つづきから':'はじめる';
+  document.activeElement?.blur();
+}
+function soundUI(){
+  $('#sound').innerHTML=icon(muted?'mute':'audio');
+  $('#sound').setAttribute('aria-label',muted?'音を出す':'音を消す');
+  $('#sound').dataset.muted=String(muted);
+}
+function menuMusic(){sound.resume();sound.scene('menu');}
+function close(){
+  modal='';
+  if(panel.open)panel.close();
+  document.activeElement?.blur();
+  last=performance.now();
+}
+function home(){
+  request++;
+  close();activeView('home');
+  $('#loading').hidden=true;
+  game=stage=null;
+  menuMusic();
+}
+function popup(name,title,html){
+  modal=name;
+  $('#heading').textContent=title;
+  $('#content').innerHTML=html;
+  panel.classList.toggle('wide',name==='levels');
+  if(!panel.open)panel.showModal();
+  panel.scrollTop=0;
+  ($('#content .primary')||$('#content .mark')||$('#close')).focus({preventScroll:true});
+}
+const button=(label,action,cls='glass')=>'<button class="'+cls+'" data-action="'+action+'">'+label+'</button>';
+function crystals(){
+  if(!count())return '';
+  return '<div class="charms">'+chapters.map((s,i)=>
+    '<button style="--shine:'+colors[i]+'" aria-label="'+s.gem+'" title="'+s.gem+'" data-gem="'+i+'" aria-pressed="'+(i===charm)+'" '+(best[i].stars?'':'disabled')+'>'+icon('burst')+'</button>'
+  ).join('')+'</div><small id="jewel">'+(charm>=0?chapters[charm].gem+' で まほうを出そう！':'結晶をえらぶと まほうの色が変わるよ')+'</small>';
+}
+function levels(){
+  menuMusic();
+  const cards=chapters.map((s,i)=>'<button class="card '+(i===next()?'mark':'')+'" data-action="level-'+i+'"><img alt="" src="'+loadArt(s.bg).src+'"><span class="num">'+(i+1)+'</span><strong>'+s.name+'</strong><small>'+s.lesson+'</small>'+stars(best[i].stars)+'</button>').join('');
+  popup('levels','ステージを えらぼう','<div class="cards">'+cards+'</div><div class="note">雪の結晶 <b>'+count()+' / 6</b>　★ '+best.reduce((v,b)=>v+b.stars,0)+' / 18</div>'+crystals()+
+    (review?button('にがてな文字を れんしゅう','review'):'')+button('指のおきかた から','intro'));
+}
+function help(){
+  if(screen==='home')menuMusic();
+  popup('help','あそびかた','<div class="manual"><p>けむり玉でお店をおそう「けむり団」が やってきた！　まほうつかいのユキと 町をまもろう。</p>'+
+    '<h3>① ゆびの おきかた</h3><p>人さしゆびは 左が <b>F</b>、右が <b>J</b>。左手は A S D F、右手は J K L と L の右にあるキーが おうち。打ったら もどしてね。なれたら 手もとを見ずに 画面を見よう。</p>'+
+    '<h3>② 文字を 1つ おそう</h3><p>光る文字と おなじキーをポン！ 大文字も Shift はいらないよ。ボスは左から じゅんばんに。まちがえても 何度でも OK。画面のキーも おせるよ。<br>ガイドは「オン」「自動」「オフ」の順に切りかわるよ。「自動」は4れんぞくで ヒントが消えるよ。</p>'+
+    '<h3>③ まほうを えらぼう</h3><p><b>1</b>　30で こおりのかべ。けむり玉を2回ふせぐ。<br><b>2</b>　60で ふぶき。2人を こおらせる。<br><b>3</b>　100で アイスボム。見える全員を こおらせる。<br>ボスには ふぶきで5秒、ボムで10秒 こうげきを止めるよ。ボタンでも、スペースキーで今いちばん強いわざを出しても OK！</p>'+
+    '<h3>④ 星を あつめよう</h3><p>クリアで★1つ。正しく打てた文字が75％で★2つ、90％で4れんぞくもできたら★3つ。時間は気にしなくていいよ。ハートがなくなっても 助けがくるよ。</p></div>'+
+    (screen==='home'?button('指のおきかた から','intro','primary'):button('もどる','pause','primary')));
+}
+function pause(){
+  if(!game||game.finished||screen==='home')return;
+  sound.scene('off');
+  popup('pause','ひとやすみ',button('つづける','resume','primary')+button('あそびかた','help')+button('もういちど','retry')+button('タイトルへ','home'));
+}
+function resume(){
+  close();sound.resume();sound.scene(screen==='lesson'?'menu':mode());
+}
+function dismiss(){
+  if(modal==='pause')resume();
+  else if(modal==='help'&&screen!=='home')pause();
+  else if(modal==='result'||modal==='error')home();
+  else close();
+}
+function result(){
+  const g=game,i=g.stage.index;
+  sound.scene('menu');sound.play('star');
+  const retry=button('もういちど','retry');
+  const proceed=i<0||i===chapters.length-1?button('ステージへ','levels','primary'):button('つぎの町へ','level-'+(i+1),'primary');
+  const line='<p class="prize">'+icon('burst')+(i<0?'にがてな文字に チャレンジできたね！':g.stage.gem+(g.unlocked?' を てにいれた！':' の町を まもった！'))+'</p>';
+  const msg=g.stars===3?'すごい！ 星が 3つ そろったよ。':g.accuracy<75?'ゆっくりで OK！ つぎは 75％を めざそう。':'90％と 4れんぞくで 星が 3つになるよ。';
+  popup('result',i===5?'お城を まもったよ！':'やったね！ クリア！','<div id="result-stars">'+stars(g.stars)+'</div>'+line+
+    '<div class="rec"><div>スコア<strong>'+g.score+'</strong></div><div>せいかくさ<strong>'+g.accuracy+'%</strong></div><div>れんぞく<strong>'+g.max+'</strong></div></div>'+
+    '<p class="note">'+msg+(i<0?'':'<br>ベスト '+best[i].score+'　／　結晶 '+count()+'こ')+'</p>'+
+    (g.wrong.size?button('おさらい　'+[...g.wrong].slice(0,6).join(' ')+(g.wrong.size>6?' …':''),'review'):'')+
+    proceed+'<div class="pair">'+retry+button('タイトルへ','home')+'</div>'+(!saved?'<p>このブラウザには記録を残せませんでした。</p>':''));
+}
+function practice(){
+  const letters=review||'FJ';
+  start({...chapters[0],index:-1,name:'おさらい',count:Math.max(8,letters.length),keys:letters,boss:(letters+letters).slice(0,3)},false);
+}
+function action(name){
+  if(name.startsWith('level-')){const i=Number(name.slice(6));start(chapters[i],i===0&&!introduced);return;}
+  const actions={home,help,levels,review:practice,intro:()=>start(chapters[0],true),retry:()=>start(game.stage,screen==='lesson'),resume,pause};
+  actions[name]?.();
+}
+function message(text,seconds=1.24){
+  $('#callout').textContent=text;
+  noticeUntil=game.time+seconds;
+}
+function event(type,data){
+  stage.event(type,data);
+  if(type==='cast'){
+    sound.play('hit');sound.play(data.spell);
+    if(data.combo&&data.combo%5===0)message(data.combo+' れんぞく！　こおりのあらし');
+  } else if(type==='miss'){
+    sound.play('miss');errors++;
+    message('だいじょうぶ！　'+game.letter+' を おしてみよう');
+  } else if(type==='charge'){
+    sound.play('charge');
+    if(!game.boss)message(skills[data].name+' が つかえるよ！');
+  } else if(type==='boss'){
+    sound.scene('boss');sound.play('boss');
+    message('ボスだ！ 左から じゅんばんに！',2);
+  } else if(type==='hint')message(data);
+  else if(type==='win'){
+    sound.play('win');
+    game.winAt=game.time;
+    const record=best[game.stage.index];
+    if(record){
+      game.unlocked=!record.stars;
+      record.stars=Math.max(record.stars,game.stars);
+      record.score=Math.max(record.score,game.score);
+    }
+    if(game.stage.index<0||game.wrong.size)review=[...game.wrong].join('');
+    save();
+    message('ナイス！',1);
+  } else {
+    sound.play(type);
+    const notices={wall:'かべで 2回 まもるよ！',blizzard:data?.boss?'5秒 こうげきを ストップ！':'ふぶき！',bomb:data?.boss?'10秒 こうげきを ストップ！':'アイスボム！',blocked:'かべで まもった！',hurt:'けむり玉！ あわてず つづけよう',rescue:'雪の力で かいふく！'};
+    if(notices[type])message(notices[type]);
+  }
+}
+async function start(s,intro=false){
+  const id=++request;
+  close();
+  sound.resume();sound.scene('off');
+  $('#loading').hidden=false;
+  try{await ready(s);}
+  catch{
+    if(id===request){
+      $('#loading').hidden=true;
+      popup('error','絵を読みこめませんでした','<p>通信を確認してから、もう一度開いてください。</p>'+button('タイトルへ','home'));
+    }
+    return;
+  }
+  if(id!==request)return;
+  game=new Battle(s,event);
+  stage=new Stage($('#battle'),$('#target'),game,charm);
+  $('#loading').hidden=true;
+  trial=errors=0;
+  $('#chapter').textContent=intro?'LESSON':s.index===-1?'REVIEW':'STAGE 0'+(s.index+1);
+  $('#place').textContent=intro?'ゆびの れんしゅう':s.name;
+  activeView(intro?'lesson':'play');
+  sound.scene(intro?'menu':'play');sound.play('start');
+  last=performance.now();
+  update();
+  if(document.hidden)pause();
+}
+function beginFight(){
+  introduced=true;save();
+  activeView('play');
+  $('#chapter').textContent='STAGE 01';
+  $('#place').textContent=game.stage.name;
+  errors=0;
+  sound.scene('play');sound.play('start');
+  message('ユキと けむり団を とめよう！',2);
+  update();
+}
+function makeHands(){
+  const palm='<path d="M9 47L9 29 60 22 Q62 38 69 40L77 32Q87 25 89 35L72 60Q66 68 63 78H22Q21 71 13 60Z" fill="#73a1cc" stroke="#cbeaff"/>';
+  const left=[22,10,3,9];
+  return '<svg viewBox="0 0 196 83">'+[0,1].map(side=>'<g transform="'+(side?'translate(196 0) scale(-1 1)':'')+'">'+palm+left.map((y,i)=>'<rect id="finger'+(side?7-i:i)+'" x="'+(9+13*i)+'" y="'+y+'" height="'+(48-y)+'" width="12" rx="6" fill="#73a1cc" stroke="#cbeaff"/>').join('')+'</g>').join('')+'</svg>';
+}
+$('#hands').innerHTML=makeHands();
+for(const line of ['QWERTYUIOP','ASDFGHJKL','ZXCVBNM']){
+  const row=document.createElement('div');row.className='row';
+  for(const k of line){
+    const key=document.createElement('button');
+    key.className='key';key.textContent=k;key.dataset.letter=k;
+    key.setAttribute('aria-label',k+'　'+fingers[finger(k)]);
+    key.onclick=()=>input(k);keys[k]=key;row.append(key);
+  }
+  $('#keyboard').append(row);
+}
+const spells=skills.map((item,i)=>{
+  const el=document.createElement('button');
+  el.title=item.hint;el.className='spell';el.dataset.skill=i+1;
+  el.innerHTML='<kbd>'+(i+1)+'</kbd>'+icon(['ward','wind','burst'][i])+item.name+'<small>'+item.cost+'</small>';
+  el.onclick=()=>spell(i+1);
+  $('#spells-list').append(el);
+  return el;
+});
+function update(){
+  const intro=screen==='lesson';
+  const letter=intro?test[trial]:game.letter;
+  const show=intro||errors>0||guide===0||(guide===1&&game.combo<4);
+  const index=show?finger(letter):-1;
+  const letters=intro?test:game.boss?game.stage.boss:letter;
+  const pos=intro?trial:game.bossIndex;
+  const marker=intro?$('#trial'):$('#target');
+  const html=[...letters].map((k,i)=>'<span class="'+(i<pos?'done':i===pos?'current':'')+'">'+k+'</span>').join('');
+  if(marker.innerHTML!==html)marker.innerHTML=html;
+  if(!intro)marker.hidden=game.finished;
+  $('#nudge').innerHTML=game.finished?'おみごと！':intro&&errors?'もういちど　<b>'+letter+'</b> を おそう':show?'<b>'+letter+'</b>　'+fingers[index]+'で おそう':'手もとを 見ないで トライ！';
+  $('#guide').hidden=intro;
+  $('#guide').textContent=['ガイド　オン','ガイド　自動','ガイド　オフ'][guide];
+  for(const [k,el] of Object.entries(keys))el.classList.toggle('hot',show&&k===letter);
+  for(let i=0;i<8;i++) {
+    const f=$('#finger'+i);
+    f.style.fill=i===index?'#ffdf66':'#73a1cc';
+    f.style.stroke=i===index?'white':palette[i];
+    f.style.strokeWidth=i===index?'2':'1';
+  }
+  $('#who').textContent=index>=0?fingers[index]:'指を おうちに';
+  $('#hearts').innerHTML=[0,1,2].map(i=>'<span class="'+(i<game.hearts?'':'off')+'">♥</span>').join('');
+  $('#score').textContent=String(game.score).padStart(5,'0');
+  $('#power').textContent=game.power;
+  $('#mana div').style.width=game.power+'%';
+  $('#mana').classList.toggle('full',game.power>=100);
+  spells.forEach((el,i)=>{
+    const ok=skills[i].cost<=game.power && !game.finished && (i!==0||game.shield<2);
+    el.classList.toggle('ready',ok);el.disabled=intro;
+    el.setAttribute('aria-label',skills[i].name+' '+skills[i].cost+(ok?' 使えます':''));
+  });
+  $('#combo').hidden=intro||game.combo<2;
+  $('#combo b').textContent=game.combo;
+  $('#route i').style.width=100*game.progress/game.total+'%';
+}
+function input(k){
+  if(screen==='home'||modal||game.finished||!$('#loading').hidden)return;
+  sound.resume();
+  const intro=screen==='lesson';
+  const ok=intro?k===test[trial]:game.type(k);
+  const el=keys[k];
+  clearTimeout(el.timer);
+  el.classList.remove('good','bad');el.classList.add(ok?'good':'bad');
+  el.timer=setTimeout(()=>el.classList.remove('good','bad'),165);
+  if(ok)errors=0;
+  if(intro) {
+    sound.play(ok?'hit':'miss');
+    if(ok)trial++;else errors++;
+    if(trial===test.length){beginFight();return;}
+  }
+  update();
+}
+function spell(i){
+  if(screen!=='play'||modal||game.finished||!$('#loading').hidden)return;
+  sound.resume();
+  if(game.use(i))errors=0;
+  update();
+}
+$('#rest').onclick=pause;
+$('#skip').onclick=beginFight;
+$('#guide').onclick=()=>{
+  guide=(guide+1)%3;save();update();sound.play('select');
+  if(screen==='play')message(['光るキーと 指を見よう','4れんぞくで ヒントが消えるよ','まちがえたら ヒントが出るよ'][guide],2);
+};
+$('#start').onclick=()=>start(chapters[next()],!introduced&&next()===0);
+$('#levels').onclick=levels;
+$('#how').onclick=help;
+$('#close').onclick=dismiss;
+$('#content').onclick=e=>{
+  const gem=e.target.closest('[data-gem]');
+  if(gem&&!gem.disabled){
+    const idx=Number(gem.dataset.gem);
+    charm=idx===charm?-1:idx;
+    save();sound.play('star');
+    for(const button of document.querySelectorAll('[data-gem]'))button.setAttribute('aria-pressed',String(Number(button.dataset.gem)===charm));
+    $('#jewel').textContent=charm>=0?chapters[charm].gem+' で まほうを出そう！':'結晶をえらぶと まほうの色が変わるよ';
+    return;
+  }
+  const el=e.target.closest('[data-action]');
+  if(el)action(el.dataset.action);
+};
+panel.oncancel=e=>{e.preventDefault();dismiss();};
+$('#sound').onclick=()=>{
+  muted=!muted;sound.setMuted(muted);soundUI();save();
+  if(!muted){
+    if(screen==='home'||screen==='lesson')menuMusic();else sound.scene(mode());
+    sound.play('select');
+  }
+};
+$('#screen').hidden=!document.fullscreenEnabled;
+$('#screen').onclick=async()=>{
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  }catch{if(screen==='play')message('全画面にできませんでした');}
+};
+document.addEventListener('fullscreenchange',()=>$('#screen').setAttribute('aria-label',document.fullscreenElement?'全画面をやめる':'全画面'));
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey||modal||!$('#loading').hidden)return;
+  if(screen==='home'){
+    if(e.code==='Enter'&&!e.repeat&&e.target===document.body){e.preventDefault();$('#start').click();}
+    return;
+  }
+  if(e.code==='Escape'){e.preventDefault();pause();return;}
+  const code=e.code;
+  const letter=/^Key[A-Z]$/.test(code)?code[3]:/^[a-zA-Z]$/.test(e.key)?e.key.toUpperCase():'';
+  const skill=/^(Digit|Numpad)[123]$/.test(code)?Number(code.at(-1)):code==='Space'?0:-1;
+  if(!letter&&skill<0)return;
+  e.preventDefault();
+  if(e.repeat)return;
+  if(letter)input(letter);else spell(skill);
+});
+function leave(){
+  if(screen!=='home'&&!modal&&$('#loading').hidden)pause();
+}
+window.addEventListener('blur',leave);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)leave();last=performance.now();});
+function frame(ms){
+  const dt=Math.max(0,Math.min(.06,(ms-last)/1000));last=ms;
+  if(!modal&&$('#loading').hidden&&!document.hidden) {
+    if(screen==='home')titleSnow($('#snow'),ms/1000);
+    if(screen==='play'){
+      const hp=game.hearts,shield=game.shield;
+      game.tick(dt);
+      if(game.hearts!==hp||game.shield!==shield)update();
+      stage.render(dt);
+      $('#warning').hidden=game.finished||(!game.shot&&game.threat<.79);
+      if(game.time>=noticeUntil&&$('#callout').textContent)$('#callout').textContent='';
+      if(game.finished && game.time-game.winAt>1.7)result();
+    }
+  }
+  requestAnimationFrame(frame);
+}
+sound.setMuted(muted);
+soundUI();
+activeView('home');
+loadArt('foes');loadArt('yuki');loadArt(chapters[next()].bg);
+requestAnimationFrame(frame);
