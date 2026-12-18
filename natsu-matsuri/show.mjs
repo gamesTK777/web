@@ -1,7 +1,7 @@
-import {beat,performanceMode,syncDance} from './sound.mjs'
+import {beat,performanceMode,syncDance} from './sound.mjs?v=5'
 
 export const shows={
-  bon:{how:'金の輪が太鼓と重なる拍で、画面をタップして踊ろう。',max:300,duration:16.8},
+  bon:{how:'「宵まつり音頭」に合わせ、金の輪が太鼓と重なったらタップ！',max:300,duration:28*beat},
   fire:{how:'縮む金の輪が花に重なる瞬間、花の中心をタップ。全8発、3連続で追い花火！',max:400,duration:22}
 }
 const tau=Math.PI*2, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x))

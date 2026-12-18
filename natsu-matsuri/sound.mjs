@@ -1,4 +1,4 @@
-// Festival orchestra, crowd and effects. All voices are synthesized locally.
+// 宵まつり音頭 has 120 beats. Dance cues and the loop share the 100 BPM grid.
 export const beat=.60
 let ctx,master,band,field,fx,noise,voices,clock
 let enabled=true,distanceVolume=0,show='',lastBeat=-1,origin=0,nextNight=0,nextVoice=0
@@ -57,66 +57,62 @@ function bell(to,t,f,v,pan=0) {
   for(const [n,m,d] of [[1,1,1.15],[2.06,.4,.64],[2.91,.12,.44],[4.32,.08,.245]])
     tone(to,t,'sine',n*f,d,m*v,pan)
 }
-function pluck(t,n,v){
-  const f=Hz(n)
-  tone(band,t,'silk',f*1.008,.45,v,-.28,f*.98)
-  tone(band,t,'silk',f*.995,.28,v*.24,-.42)
-  hiss(band,t,2500,1,.072,v,-.2,880)
-}
-function flute(t,n,len,bend){
-  const f=Hz(n),osc=tone(band,t,'flute',f,len+.04,.13,.22,f,.027,len*.66)
-  osc.frequency.cancelScheduledValues(t)
-  osc.frequency.setValueAtTime(f*(bend?.906:.977),t)
-  osc.frequency.linearRampToValueAtTime(f,t+(bend?.074:.04))
-  for(let i=1;i*0.036<len-.08;i++)
-    osc.frequency.linearRampToValueAtTime(f*(1+Math.sin(i*1.23)*.006),t+.08+i*.036)
-  hiss(band,t,f*3,1.4,len,.049,.2,f*3.2,.02,len*.47)
-}
-// Original 16-bar ondo. The short pickup syllables alternate with longer
-// descending answers, and the off-beats lean just behind the straight eighth.
-const song=[
-  [74,76,79,0,81,79,76,0], [74,0,69,71,74,0,76,0],
-  [79,0,81,83,81,0,79,76], [74,0,0,0,0,0,0,0],
-  [81,0,79,81,83,0,81,79],[76,0,74,76,79,0,76,0],
-  [69,71,74,76,79,76,74,71],[69,0,0,0,0,0,0,0],
-  [74,0,76,79,81,0,81,79],[83,81,79,76,79,0,74,0],
-  [76,0,79,76,74,71,69,71],[74,0,0,0,0,0,0,0],
-  [81,83,81,79,76,0,74,0],[79,0,76,74,71,0,69,71],
-  [74,76,79,0,76,0,71,0],[74,0,0,0,0,0,0,0]
-]
-function score(i,t) {
-  const bar=Math.floor(i/4)%16, j=i%4, row=song[bar], off=t+beat*.56
-  const root=[50,50,55,50,55,55,57,57,50,55,57,50,55,52,57,50][bar]
-  const rest=bar%4===3
-  if(j%2===0){
-    drum(band,t,j===0?.56:.47)
-    if(j===0 && bar%2===0)bell(band,t,1232,.035,-.5)
-    if(j===2||bar%2)drum(band,off,.27,-.23,true)
-  }else{
-    drum(band,t,.25,.12,true)
-    clap(band,t+.006,.25,-.42)
-    clap(band,t+.021,.18,.59)
-    if(j===3)drum(band,off,.31)
+const songURL=new URL('./art/yoi-ondo.mp3',import.meta.url)
+const verses=[0,34,66,92]
+let song,loading=false,track,verse=68,danceCount=0,retryAfter=0
+
+// A short crossfade replaces the previous playhead on entry or tab resume.
+// For a late download, join the beat already being played, never restart the game.
+function playSong(){
+  if(!song)return
+  const now=ctx.currentTime,at=Math.max(now+.012,origin)
+  if(track){
+    const {source,level}=track
+    level.gain.cancelScheduledValues(now)
+    level.gain.setTargetAtTime(0,now,.012)
+    source.stop(now+.07)
   }
-  if(rest){
-    if(j===2)drum(band,t+beat*.25,.23,-.33,true)
-    if(j<=2)bell(band,off,1560,.035,-.58)
-  }
-  pluck(t+.009,j%2===0?root:root+12,.135)
-  if(j!==0||bar%2===0)pluck(off,row[2*j+1]?row[2*j+1]-12:root+7,.104)
-  for(let k=j*2;k<j*2+2;k++){
-    if(!row[k])continue
-    const strong=k%2===0, held=strong&&!row[k+1]
-    flute((strong?t:off)+.016,row[k],beat*(held?.96:strong?.52:.42),strong&&j===0)
+  const source=ctx.createBufferSource(),level=gain(band,0)
+  source.buffer=song
+  source.loop=true
+  source.loopEnd=Math.min(120*beat,song.duration)
+  source.connect(level)
+  level.gain.setTargetAtTime(1,at,.006)
+  source.start(at,(verse*beat+at-origin)%source.loopEnd)
+  track={source,level}
+}
+
+export async function prepareSong(){
+  if(!ctx||song||loading||Date.now()<retryAfter)return
+  loading=true
+  try{
+    const response=await fetch(songURL)
+    if(!response.ok)throw Error('HTTP '+response.status)
+    const data=await response.arrayBuffer()
+    const decoded=await ctx.decodeAudioData(data)
+    if(Math.abs(decoded.duration-120*beat)>.1)throw Error('音源の長さが一致しません')
+    song=decoded
+    playSong()
+  }catch(error){
+    song=null
+    retryAfter=Date.now()+5000
+    console.warn('宵まつり音頭の読み込みに失敗しました。太鼓で続けます。',error)
+  }finally{
+    loading=false
   }
 }
-function schedule(t) {
+
+// Keep the scoring rhythm available even during a slow or failed download.
+function schedule(t){
+  if(song||show!=='bon')return
   const next=Math.floor((t+.115-origin)/beat)
   lastBeat=Math.max(lastBeat,next-2)
   while(lastBeat<next){
-    lastBeat++
-    const at=origin+lastBeat*beat
-    if(at>=t-.03 && (show==='bon'||distanceVolume>.002) && show!=='fire')score(lastBeat,Math.max(t,at))
+    const i=++lastBeat,at=origin+i*beat
+    if(at<t-.03)continue
+    drum(band,at,i%2?.25:.59,0,!!(i%2))
+    if(i%2)clap(band,at+.01,.19,-.33)
+    if(i%4===2)drum(band,at+.36,.26,.22)
   }
 }
 function tick() {
@@ -143,7 +139,7 @@ function mix() {
   if(!ctx)return
   const t=ctx.currentTime
   const v=show==='bon'?1:show==='fire'?0:distanceVolume
-  band.gain.setTargetAtTime(.73*v,t,.11)
+  band.gain.setTargetAtTime(.96*v,t,.11)
   field.gain.setTargetAtTime(show==='fire'?.3:.93,t,.23)
 }
 export function ambience(volume){
@@ -161,7 +157,8 @@ function init(){
   final.threshold.value=-11;final.ratio.value=6;final.knee.value=6;final.connect(ctx.destination)
   master=gain(final,enabled?.77:0)
   const dry=gain(master,1), room=ctx.createConvolver()
-  band=gain(dry,0);field=gain(dry,1);fx=gain(dry,.82)
+  // The mastered song already has a stereo ambience.
+  band=gain(master,0);field=gain(dry,1);fx=gain(dry,.82)
   const rate=ctx.sampleRate
   noise=ctx.createBuffer(1,rate*2,rate)
   const samples=noise.getChannelData(0)
@@ -179,10 +176,9 @@ function init(){
   const wave=a=>ctx.createPeriodicWave(new Float32Array(a.length+1),Float32Array.from([0,...a]))
   voices={
     flute:wave([1,.32,.21,.068,.041,.023]),
-    silk:wave([1,.72,.54,.32,.45,.21,.29,.27,.18,.05,.19,.1]),
     skin:wave([1,.15,.07,.046,.023])
   }
-  origin=ctx.currentTime+.05
+  origin=ctx.currentTime
   if(clock)clearInterval(clock)
   clock=setInterval(tick,50)
   mix()
@@ -196,14 +192,19 @@ export function unlock(){
 export function setAudio(value){
   enabled=!!value
   if(!ctx)return
+  if(enabled)prepareSong()
   master.gain.setTargetAtTime(enabled?.77:0,ctx.currentTime,.025)
   if(enabled && ctx.state!=='running')ctx.resume().catch(()=>{})
 }
 export function performanceMode(id) {
   show=id
   if(ctx && id==='bon'){
-    origin=ctx.currentTime+.025
+    // Start each dance at a sung passage. The field keeps playing after scoring.
+    origin=ctx.currentTime+.015
+    verse=verses[danceCount++%verses.length]
     lastBeat=-1
+    if(enabled)prepareSong()
+    playSong()
   }
   mix()
 }
@@ -213,6 +214,7 @@ export function syncDance(elapsed) {
   if(Math.abs(error)>.085){
     origin=ctx.currentTime-elapsed
     lastBeat=Math.floor(elapsed/beat)
+    playSong()
   }
 }
 function boom(t,v,p) {

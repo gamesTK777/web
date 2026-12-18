@@ -1,10 +1,10 @@
 import * as T from './vendor/three.module.min.js'
 import {booths,lane,lookup} from './festival.mjs'
 import {rand,texture,shade,haze,lamp,wood,sign,runner,ticket,sky,pavement,tree} from './materials.mjs'
-import {makeDancers} from './dance.mjs?v=3'
+import {makeDancers} from './dance.mjs?v=5'
 import {pond} from './shoal.mjs'
 import {stockroom} from './stalls.mjs'
-import {createNight} from './night.mjs'
+import {createNight} from './night.mjs?v=5'
 
 const PI=Math.PI,half=PI/2,tau=2*PI
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))

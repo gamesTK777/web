@@ -1,8 +1,8 @@
 import {booths,lookup,minimum,reason,pay,finish,timeBonus,newTrip} from './festival.mjs'
 import {createGame,rules} from './games.mjs?v=3'
 import {createFood,foods} from './food.mjs?v=3'
-import {createShow,shows} from './show.mjs?v=3'
-import {unlock,setAudio,sfx,ambience} from './sound.mjs'
+import {createShow,shows} from './show.mjs?v=5'
+import {unlock,setAudio,sfx,ambience,prepareSong} from './sound.mjs?v=5'
 
 const $=q=>document.querySelector(q), hud=$('#hud'), map=$('#world'), pad=$('#stick')
 const layer=$('#layer'), card=$('#card'), canvas=$('#activity'), ctx=canvas.getContext('2d')
@@ -61,10 +61,11 @@ function title(){
 }
 async function start(){
   if(loading)return
+  if(sound)prepareSong()
   loading=true;$('#start').disabled=true;$('#start').textContent='提灯を灯しています…'
   try{
     if(!world){
-      const [,module]=await Promise.all([document.fonts.load('32px Matsuri'),import('./world.mjs?v=3')])
+      const [,module]=await Promise.all([document.fonts.load('32px Matsuri'),import('./world.mjs?v=5')])
       world=await module.createWorld(map)
     }
     world.reset();world.render()
