@@ -1,0 +1,330 @@
+import {booths,lookup,minimum,reason,pay,finish,timeBonus,newTrip} from './festival.mjs'
+import {createGame,rules} from './games.mjs'
+import {createFood,foods} from './food.mjs'
+import {createShow,shows} from './show.mjs'
+import {unlock,setAudio,sfx,ambience} from './sound.mjs'
+
+const $=q=>document.querySelector(q), hud=$('#hud'), map=$('#world'), pad=$('#stick')
+const layer=$('#layer'), card=$('#card'), canvas=$('#activity'), ctx=canvas.getContext('2d')
+const info={...rules,...foods,...shows}
+const read=k=>{try{return localStorage.getItem('yoi.'+k)}catch{return null}}
+function store(k,v){try{localStorage.setItem('yoi.'+k,v)}catch{}}
+const num=x=>x.toLocaleString('ja-JP')
+const stamp=t=>[Math.floor(t/60),Math.floor(t)%60].map(x=>String(x).padStart(2,'0')).join(':')
+const button=(id,text,hot=false,off=false)=>`<button id="${id}" class="${hot?'main-btn':'minor'}" ${off?'disabled':''}>${text}</button>`
+const action=(...items)=>'<div class="actions">'+items.join('')+'</div>'
+const coarse=matchMedia('(pointer: coarse)')
+let world,loading,trip,from,near,mode='title',attraction,session,started,elapsed=0,hiddenAt,restSince
+let sound=read('sound')!=='off',best=Number(read('best'))||0,ended=false,previous=0
+let pid=null,look=null,active=null,dx=0,dz=0
+const keys=new Set()
+function updateSound(){
+  setAudio(sound&&!document.hidden)
+  $('#audioBtn use').setAttribute('href',sound?'#audio':'#muted')
+  $('#audioBtn').setAttribute('aria-label',sound?'音を消す':'音を出す')
+}
+function panel(cls,title,content,caption=''){
+  clearControls()
+  $('#field').hidden=true
+  layer.hidden=false;card.className=cls
+  card.innerHTML=`<div class="eyebrow">${caption}</div><h2 id="heading">${title}</h2>`+content
+  card.scrollTop=0;layer.scrollTop=0
+  if(cls==='directory')card.querySelector('.dir-top').prepend($('#heading'))
+}
+function change(name){
+  mode=name;document.body.dataset.screen=name
+  document.body.classList.toggle('fallback',!world)
+  $('#field').hidden=name!=='field'
+  $('#stall').hidden=name!=='event'
+  hud.hidden=name==='title'
+  layer.hidden=true;card.replaceChildren()
+  clearControls()
+}
+function status(){
+  $('#yen').textContent=num(trip.yen)
+  const life=$('#energy')
+  life.dataset.val=trip.energy
+  life.setAttribute('aria-label',trip.energy+' / 3')
+  life.innerHTML=[0,1,2].map(i=>'<i class="'+(trip.energy>=i+1?'full':trip.energy>i?'half':'')+'">♥</i>').join('')
+  $('#pts').textContent=num(trip.points)
+  $('#rest').hidden=trip.energy>=.5
+}
+function title(){
+  change('title')
+  trip=null;ended=false;ambience(0);setAudio(false)
+  $('#best').textContent=best?'自己ベスト　'+num(best)+' pt':''
+  $('#start').textContent='お祭りへ行く　›';$('#start').disabled=false
+}
+async function start(){
+  if(loading)return
+  loading=true;$('#start').disabled=true;$('#start').textContent='提灯を灯しています…'
+  try{
+    if(!world){
+      const [,module]=await Promise.all([document.fonts.load('32px Matsuri'),import('./world.mjs')])
+      world=await module.createWorld(map)
+    }
+    world.reset();world.render()
+  }catch(e){
+    console.error('会場を案内図に切り替えます',e)
+    world=null
+  }
+  loading=false;ended=false;near=null;trip=newTrip();elapsed=0;from=performance.now()
+  $('#time').textContent='00:00'
+  status();updateSound();sfx('bell');returnField()
+}
+function returnField(){
+  change('field')
+  near=null;$('#visit').hidden=true
+  $('#tip').textContent=coarse.matches?'左の丸で移動 ・ ドラッグで見回す\n屋台をタップすると入店':'WASD・矢印で移動　／　ドラッグで見回す　／　屋台をクリック'
+  if(!world)directory()
+}
+function help(){
+  panel('','遊び方',`<div class="instructions"><p><em>所持金2,000円、体力はハート3個。</em><br>屋台を選んで遊び、ポイントを集めよう。残金が100円を下回ると、最後の体験が終わった時点で集計します。</p>
+    <p>左下の丸かWASD・矢印キーで歩き、画面をドラッグして見回します。道をタップして移動したり、屋台を直接選んだりできます。「会場案内」からは全店へひとっ飛び。</p>
+    <p><em>お腹がすいたら</em><br>食べ物で体力を回復。体力ゼロのときは無料で15秒休んでハートを1個戻せます。</p>
+    <p><em>やぐらと川辺</em><br>盆踊りと花火は何度でも無料で楽しめます。ポイントが入るのはそれぞれ初回だけです。</p>
+    <p><em>時間ボーナス</em><br>入場から終了までが短いほど、最大1,200ポイントが加わります。メニューを見ている時間や調理時間も含まれます。</p></div>`+button('cancel','閉じる',true),'宵まつり')
+}
+function options(){
+  panel('','ひといき',`<div class="option">
+   ${button('cancel','会場に戻る',true)+button('guideBtn','会場案内')+button('more','遊び方')+
+   button('mute',sound?'音を消す':'音を出す')+(document.fullscreenEnabled?button('fullBtn',document.fullscreenElement?'全画面を終了':'全画面にする'):'')+
+   button('exit','タイトルへ')}</div><p class="detail">メニュー中も時計は進みます。</p>`,'宵まつり')
+}
+function photo(b){
+  const style='background-image:url(art/'+b.photo+'.webp);background-position:center '+b.row*100/3+'%'
+  return '<div class="photo" style="'+style+'"></div>'
+}
+function benefit(b){
+  if(b.kind==='game')return '体力 −'+(-b.energy)+'　最大'+info[b.id].max+'pt'
+  if(b.kind==='food')return '体力 ＋'+b.energy+'　'+info[b.id].duration+'秒'
+  return trip.visits[b.id]?'体験済み ・ もう一度見る':'初回 最大'+info[b.id].max+'pt'
+}
+function directory(){
+  const places=booths.map(b=>`<button data-place="${b.id}" class="place ${b.kind} ${trip.visits[b.id]?'visited':''}">
+    ${photo(b)}<span>${b.name}<small>${benefit(b)}</small></span><b>${b.cost?b.cost+'円':'無料'}</b></button>`)
+  panel('directory','会場案内',`<div class="dir-top">${button(world?'cancel':'menuBtn',world?'閉じる':'メニュー')}</div>
+    ${world?'':'<p>3D表示が使えないため、案内図から遊べます。3DはWebGL 2に対応したブラウザでお試しください。</p>'}
+    ${trip.energy===0?button('sit','無料で15秒休憩　体力 ＋1'):''}
+    <div class="list">${places.join('')}</div><p class="detail">行きたい場所を選んで移動　／　✓ は体験済み</p>`)
+}
+function visit(id){
+  const b=lookup(id)
+  if(!b||!trip||trip.playing||ended)return
+  attraction=b
+  world?.visit(b.id)
+  ambience(b.kind==='show'?.8:Math.pow(1-(34+b.z)/43,2))
+  const note=reason(trip,b)
+  const time=info[id].duration
+  const cost=b.cost?b.cost+'円':'無料'
+  const prompt=b.kind==='game'?'遊ぶ':b.kind==='food'?'買う':b.id==='bon'?'踊る':'花火を見る'
+  const text=b.kind==='food'?'屋台ごはん':b.kind==='game'?'縁日の遊び':'夏の催し'
+  panel('welcome',b.name,`<div class="preview">${photo(b)}<b>${benefit(b)}</b></div>
+   <p>${info[id].how}</p>
+   <div class="breakdown"><strong>${cost}</strong><span>${b.kind==='show'?'約'+Math.round(time)+'秒 ・ 得点は初回のみ':b.kind==='food'?'体力 '+trip.energy+' → '+Math.min(3,trip.energy+b.energy):'体力 −'+(-b.energy)}</span></div>
+   ${note?'<p class="warning">'+note+'</p>':trip.yen-b.cost<minimum?'<p class="warning">この体験が終わると最終集計です。</p>':''}
+   ${action(button('cancel','戻る'),button('begin',prompt,true,!!note))}
+   ${note?button('guideBtn','ほかの屋台へ'):''}`,text)
+}
+function begin(){
+  const b=attraction
+  if(!b||!pay(trip,b))return
+  change('event');status()
+  $('#stallName').textContent=b.name
+  $('#playTip').textContent=info[b.id].how
+  const fn={game:createGame,food:createFood,show:createShow}[b.kind]
+  const thisSession=fn(b.id,{sfx,finish:(points,line)=>{
+    if(session!==thisSession)return
+    const result=finish(trip,b,points)
+    if(!result)return
+    session.dispose?.();session=null
+    status();sfx('win')
+    const reward=b.kind==='food'?'体力 ＋'+result.recovery:result.points?'＋'+num(result.points)+' pt':'体験済み'
+    if(result.ended)return summary(b.name+'　'+reward)
+    change('result')
+    panel('result',b.name,`<p>${line}</p><div class="big">${reward}</div>
+      <p>残り ${num(trip.yen)}円　／　体力 ${trip.energy} / 3</p>
+      ${action(button('leave','会場に戻る',true),button('guideBtn','会場案内'))}`,b.kind==='food'?'ごちそうさま！':'お祭りの記録')
+  }})
+  session=thisSession;started=performance.now()
+  session.draw(ctx,0,0)
+}
+function summary(line){
+  elapsed=Math.max(0,(performance.now()-from)/1000)
+  ended=true
+  const bonus=timeBonus(elapsed),total=trip.points+bonus,record=total>best
+  if(record){best=total;store('best',best)}
+  change('summary');$('#time').textContent=stamp(elapsed);ambience(0)
+  panel('result','お祭りの思い出',`<p>${line}</p>
+    <p class="detail">残金${trip.yen}円でお祭り終了　・　${Object.keys(trip.visits).length}か所を訪問</p>
+    <div class="breakdown"><span>${num(trip.points)} pt</span><span>＋ 時間ボーナス <b id="bonus">${num(bonus)}</b> pt</span></div>
+    <p class="big"><span id="final">${num(total)}</span> <small>pt</small></p>
+    <p><em>${record?'自己ベスト更新！':'自己ベスト '+num(best)+' pt'}</em></p>
+    ${action(button('home','タイトル'),button('again','もう一度遊ぶ',true))}`,'宵まつり　✦　最終得点')
+}
+function rest(){
+  if(trip.energy!==0)return
+  change('rest');restSince=performance.now()
+  panel('','夕涼み','<p>ベンチでひと休み。15秒で体力を1回復します。</p><div class="big" id="seconds">15</div>'+button('cancel','休憩をやめる'),'休憩所　・　無料')
+}
+
+function clearControls(){
+  keys.clear();pid=null;look=null;dx=dz=0;pad.firstElementChild.style.transform=''
+  if(active!==null)session?.pointer?.('cancel',0,0,Math.max(0,(performance.now()-started)/1000))
+  active=null;world?.stop()
+}
+function steer(e){
+  const r=pad.getBoundingClientRect()
+  const x=e.clientX-r.x-r.width/2,y=e.clientY-r.y-r.height/2
+  const length=Math.max(r.width*.32,Math.hypot(x,y))
+  dx=x/length;dz=-y/length
+  pad.firstElementChild.style.transform=`translate(${dx*r.width*.29}px,${-dz*r.width*.29}px)`
+}
+pad.onpointerdown=e=>{
+  if(pid!==null)return
+  pid=e.pointerId
+  pad.setPointerCapture(pid);steer(e)
+}
+pad.onpointermove=e=>{if(e.pointerId===pid)steer(e)}
+pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{
+  if(pid===e.pointerId){pid=null;dx=dz=0;pad.firstElementChild.style.transform=''}
+}
+map.onpointerdown=e=>{
+  if(!world||mode!=='field'||!layer.hidden||look||e.button!==0)return
+  look={id:e.pointerId,x:e.clientX,y:e.clientY,total:0}
+  map.setPointerCapture(e.pointerId)
+}
+map.onpointermove=e=>{
+  if(look?.id!==e.pointerId)return
+  const x=e.clientX-look.x,y=e.clientY-look.y
+  look.total+=Math.hypot(x,y);look.x=e.clientX;look.y=e.clientY
+  if(look.total>4){
+    const unit=Math.max(430,Math.min(1000,innerWidth))
+    world.look(x/unit,y/unit)
+  }
+}
+map.onpointerup=e=>{
+  if(look?.id!==e.pointerId)return
+  const tap=look.total<8;look=null
+  if(!tap)return
+  const id=world.pick(e.clientX/map.clientWidth,e.clientY/map.clientHeight)
+  if(id){sfx('tap');visit(id)}
+}
+map.onpointercancel=map.onlostpointercapture=e=>{if(look?.id===e.pointerId)look=null}
+function gameInput(type,e){
+  if(!session?.pointer||mode!=='event'||active!==null&&active!==e.pointerId)return
+  if(type==='down'){
+    if(e.button!==0)return
+    active=e.pointerId;canvas.setPointerCapture(active)
+  }else if(type!=='move'&&active!==e.pointerId)return
+  const rect=canvas.getBoundingClientRect()
+  session.pointer(type,(e.clientX-rect.x)*960/rect.width,(e.clientY-rect.y)*600/rect.height,Math.max(0,(performance.now()-started)/1000))
+  if(type==='up'||type==='cancel')active=null
+}
+for(const name of ['down','move','up','cancel'])canvas.addEventListener('pointer'+name,e=>gameInput(name,e))
+canvas.onlostpointercapture=e=>gameInput('cancel',e)
+map.oncontextmenu=canvas.oncontextmenu=pad.oncontextmenu=e=>e.preventDefault()
+window.addEventListener('blur',clearControls)
+window.addEventListener('resize',()=>{
+  clearControls()
+  if(world&&mode!=='title')world.render()
+})
+map.addEventListener('webglcontextlost',e=>{
+  e.preventDefault()
+  world=null;document.body.classList.add('fallback')
+  if(mode==='field'&&layer.hidden)directory()
+})
+document.addEventListener('visibilitychange',()=>{
+  clearControls()
+  if(document.hidden){hiddenAt=performance.now();setAudio(false)}
+  else{
+    if(session&&hiddenAt!=null)started+=performance.now()-hiddenAt
+    if(trip){unlock();updateSound()}
+    hiddenAt=null;previous=0
+  }
+})
+function close(){
+  if(mode==='title'){layer.hidden=true;card.replaceChildren();return}
+  if(!ended&&mode!=='event')returnField()
+}
+window.addEventListener('keydown',e=>{
+  if(!layer.hidden){
+    if(e.key==='Escape')close()
+    return
+  }
+  if(mode!=='field')return
+  if(e.key.startsWith('Arrow'))e.preventDefault()
+  if(e.repeat)return
+  if(e.key==='Escape')return options()
+  if(e.code==='KeyM')return directory()
+  if(e.code==='KeyE'&&near)return visit(near.id)
+  keys.add(e.code)
+})
+window.addEventListener('keyup',e=>keys.delete(e.code))
+async function fullscreen(){
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+  }catch{}
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button')
+  if(!b||b.disabled||loading)return
+  unlock()
+  if(mode!=='title')sfx('tap')
+  if(b.dataset.place)return visit(b.dataset.place)
+  if(b.dataset.cmd==='help')return help()
+  switch(b.id){
+    case 'start':case 'again':return start()
+    case 'options':case 'menuBtn':return options()
+    case 'rest':case 'sit':return rest()
+    case 'visit':if(near)visit(near.id);return
+    case 'guide':case 'guideBtn':return directory()
+    case 'more':return help()
+    case 'cancel':case 'leave':return close()
+    case 'begin':return begin()
+    case 'mute':case 'audioBtn':
+      sound=!sound;store('sound',sound?'on':'off');updateSound()
+      if(mode==='title')setAudio(false)
+      if(b.id==='mute')options()
+      return
+    case 'full':case 'fullBtn':
+      await fullscreen()
+      if(b.id==='fullBtn')options()
+      return
+    case 'exit':return panel('','お祭りを出る？','<p>今回の記録は残りません。</p>'+action(button('cancel','戻る'),button('home','タイトルへ',true)))
+    case 'home':return title()
+  }
+})
+const key=(a,b)=>Number(keys.has(a)||keys.has(b))
+function loop(now){
+  requestAnimationFrame(loop)
+  if(!trip||document.hidden||ended)return
+  const dt=Math.max(0,Math.min(.05,(now-previous)/1000));previous=now
+  elapsed=Math.max(0,(now-from)/1000)
+  const stampNow=stamp(elapsed)
+  if($('#time').textContent!==stampNow)$('#time').textContent=stampNow
+  if(mode==='event'&&session){
+    session.draw(ctx,Math.max(0,(now-started)/1000),dt)
+  }else if(mode==='field'&&layer.hidden&&world){
+    const {which,volume}=world.move(dt,dx+key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),dz+key('KeyW','ArrowUp')-key('KeyS','ArrowDown'),key('KeyR','KeyR')-key('KeyQ','KeyQ'))
+    ambience(volume)
+    if(which!==near){
+      near=which
+      $('#visit').hidden=!near
+      $('#visit').textContent=near?near.name+'　'+(near.cost?near.cost+'円':'無料'):''
+    }
+  }else if(mode==='rest'){
+    const left=Math.ceil(15-(now-restSince)/1000)
+    if(left>0)$('#seconds').textContent=left
+    else{trip.energy=1;status();sfx('bell');returnField()}
+  }
+}
+$('#full').hidden=!document.fullscreenEnabled
+for(let i=0;i<45;i++){
+  const dot=document.createElement('i')
+  dot.style.cssText=`left:${i*27%101}%;top:${i*43%93+8}%;animation-duration:${i%7+5}s;animation-delay:-${i*5.41}s`
+  $('#petals').append(dot)
+}
+updateSound();title()
+requestAnimationFrame(loop)
