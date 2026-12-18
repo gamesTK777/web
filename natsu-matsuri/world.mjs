@@ -1,7 +1,9 @@
 import * as T from './vendor/three.module.min.js'
 import {booths,lane,lookup} from './festival.mjs'
 import {rand,texture,shade,haze,lamp,wood,sign,runner,ticket,sky,pavement,tree} from './materials.mjs'
-import {makeDancers} from './dance.mjs'
+import {makeDancers} from './dance.mjs?v=3'
+import {pond} from './shoal.mjs'
+import {stockroom} from './stalls.mjs'
 import {createNight} from './night.mjs'
 
 const PI=Math.PI,half=PI/2,tau=2*PI
@@ -11,11 +13,12 @@ const delta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
 const vec=(x,y,z)=>new T.Vector3(x,y,z)
 
 // Batch static objects by shape and material. Interactive volumes stay separate.
-function build(scene,pictures){
+function build(scene){
   const base=new T.Group(),batches=new Map(),paints=new Map(),clickable=[]
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry()
   const rod=new T.CylinderGeometry(.5,.5,1,10)
   const bulb=new T.SphereGeometry(.5,14,10)
+  const bead=new T.SphereGeometry(.5,8,6)
   const shadeGeo=new T.LatheGeometry([[-.44,.24],[-.37,.37],[-.22,.47],[0,.5],[.22,.47],[.37,.37],[.44,.24]].map(([y,r])=>new T.Vector2(r,y)),16)
   const houseRoof=new T.CylinderGeometry(.33,.706,1,4,1,false,PI/4)
   const timber=wood(),paper=[lamp(false),lamp(true)],leaves=tree()
@@ -32,6 +35,7 @@ function build(scene,pictures){
     return paints.get(color)
   }
   function part(parent,geo,mat,x,y,z,w,h,d,rx=0,ry=0,rz=0){
+    if(geo===bulb&&Math.max(w,h,d)<.115)geo=bead
     const obj=new T.Object3D()
     obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.set(rx,ry,rz)
     parent.add(obj)
@@ -75,30 +79,20 @@ function build(scene,pictures){
   }
   const shadow=shade(texture(128,128,c=>haze(c,64,64,64,64,'#100813ff')),{transparent:true,depthWrite:false})
   const gold=shade(null,{color:'#ffce69'}),ivory=shade(null,{color:'#fff0ad'})
-  const photoMaps={}
-  function backdrop(b){
-    const k=b.photo+b.row
-    if(!photoMaps[k]){
-      const tex=pictures[b.photo].clone()
-      tex.repeat.set(.995,.246);tex.offset.set(.0025,(3-b.row)*.25+.002)
-      tex.needsUpdate=true
-      photoMaps[k]=shade(tex)
-    }
-    return photoMaps[k]
-  }
+  const stock=stockroom({part,box,flat,light,bulb,rod,timber,ivory,gold,shadow})
   function stall(b,index){
     const g=new T.Group()
     g.position.set(b.x,0,b.z);g.rotation.y=-b.side*half
     base.add(g)
     const red=index%3===0,main=b.color
-    // Framed photographic backdrop, counter, fabrics and paired side panels
+    // The back wall, stock, staff and counter occupy different depth planes.
     box(g,'#3c1525',0,1.4,-1.55,4.3,2.8,.12)
-    flat(g,backdrop(b),0,1.76,-.54,4.11,1.88)
-    box(g,'#28131e',0,.42,-.1,4.12,.85,1.70)
+    stock(g,b,index)
+    box(g,'#28131e',0,.42,.42,4.12,.85,.70)
     flat(g,cloth[[1,0,2,1,0][index%5]],0,.448,.77,4.12,.84)
-    box(g,timber,0,.908,.003,4.24,.13,1.69)
+    box(g,timber,0,.908,.25,4.24,.13,1.19)
     box(g,'#df8e50',0,.947,.84,4.19,.026,.032)
-    box(g,'#451726',0,.985,.003,4.16,.06,1.60)
+    box(g,'#451726',0,.985,.233,4.16,.06,1.14)
     box(g,main,0,3.109,-.3,4.31,.09,3.35,.091)
     // Noren with folded awning, brass piping and brass eyelets
     const nameplate=sign(b)
@@ -132,38 +126,72 @@ function build(scene,pictures){
     target(g,b,fx,2.11,1.55,.13,1.92,.60)
     // Stall-specific merchandise and cooking tools at the near edge.
     if(b.id==='goldfish'){
-      box(g,'#1494b0',0,1.03,.03,3.12,.16,1.13)
-      box(g,shade(null,{color:'#3195b0'}),0,1.118,.03,3,.012,1.02)
-      for(let i=0;i<45;i++)part(g,bulb,i%4?'#ff5020':'#ffbe43',rand()*2.8-1.4,1.129,rand()*.87-.41,.132,.025,.055,0,rand()*6)
+      box(g,'#107f94',0,1.029,.214,3.16,.158,.94)
+      for(const s of [-1,1]){
+        box(g,'#4ab8cb',0,1.091,.214+s*.45,3.11,.138,.043)
+        box(g,'#bef4e8',0,1.16,.214+s*.45,3.12,.012,.046)
+        box(g,'#44b4c9',s*1.529,1.09,.214,.065,.131,.94)
+      }
     } else if(b.id==='tako'||b.id==='yaki'){
-      box(g,'#272334',-.28,1.043,.075,2.16,.102,.97)
-      if(b.id==='tako')for(let i=0;i<4;i++)for(let j=0;j<12;j++)
-        part(g,bulb,(i*j)%3?'#dd752a':'#ed9c42',j*.17-1.21,1.111,.399-i*.2,.16,.14,.16)
+      box(g,'#272334',-.28,1.043,.206,2.16,.102,.86)
+      if(b.id==='tako')for(let i=0;i<4;i++)for(let j=0;j<12;j++){
+        const x=j*.17-1.21,z=.51-i*.2
+        part(g,bulb,(i*j)%3?'#ed942a':'#ecae53',x,1.106,z,.16,.14,.16)
+        if(i<2){
+          part(g,bulb,'#8e321c',x,1.143,z,.142,.074,.142)
+          for(const d of [-1,1])part(g,bulb,ivory,x+.018*d,1.17,z,.017,.013,.101,0,.57,d*.241)
+          part(g,bulb,'#548234',x-.012,1.181,z,.032,.012,.022)
+        }
+      }
       for(let i=0;i<3;i++){
         part(g,rod,['#e7b952','#964537','#c5b298'][i],1.06+i*.17,1.2,.01,.141,.36,.141)
         part(g,rod,'#fee9cf',1.06+i*.17,1.42,.01,.05,.11,.05)
       }
     } else if(b.id==='cans'){
-      for(let j=0;j<3;j++)for(let i=j;i<3;i++)
-        part(g,rod,'#d1b285',.32*(i-j*.5)-.34,1.17+j*.31,0,.255,.31,.255)
+      for(let j=0;j<3;j++)for(let i=j;i<3;i++){
+        const x=.228*(i-j*.5)-.756,y=1.126+j*.214
+        part(g,rod,['#c33524','#146298','#c58321'][j],x,y,.098,.195,.213,.195)
+        for(const side of [-1,1])part(g,rod,'#eadaba',x,y+side*.092,.098,.201,.021,.201)
+        part(g,bulb,ivory,x,y,.186,.116,.116,.034)
+        part(g,bulb,'#d52718',x,y,.2,.067,.067,.027)
+      }
+      for(let j=0;j<3;j++)part(g,bulb,['#ea4441','#eeb551','#eacda2'][j],.32+j*.201,1.114,.26,.194,.194,.194)
     } else if(b.id==='banana'||b.id==='cotton'){
       for(let j=-3;j<=3;j++){
+        if(Math.abs(j)<2)continue
         const y=b.id==='banana'
         part(g,rod,'#deb66a',j*.34,1.2,.1,.024,.35,.024)
         part(g,bulb,(y?['#642e21','#ffa1b3','#884326']:['#ffbccc','#fff1ce','#bdf2ff'])[Math.abs(j%3)],j*.34,1.48,.1,y?.114:.35,.42,y?.12:.34,.13,0,.15)
       }
     } else if(b.id==='pong'){
-      for(let j=-3;j<=3;j++)part(g,rod,j%2?'#cf2027':'#f7eedb',j*.29,1.117,.035,.245,.222,.245)
+      for(let j=-3;j<=3;j++){
+        const x=j*.29
+        part(g,rod,j%2?'#cf2027':'#f7eedb',x,1.117,.035,.245,.222,.245)
+        part(g,rod,ivory,x,1.222,.035,.259,.018,.259)
+        part(g,rod,'#421822',x,1.232,.035,.229,.004,.229)
+        if(j%3===1)part(g,bulb,'#ffbc4d',x,1.241,.035,.156,.156,.156)
+      }
     } else if(b.id==='mole'){
       box(g,'#745030',0,1.092,0,2.42,.223,.895)
       for(let i=-2;i<=2;i++){
         part(g,rod,'#190f22',i*.42,1.209,0,.31,.015,.31)
-        if(i%2===0)part(g,bulb,'#b36536',i*.42,1.261,0,.27,.3,.27)
+        if(i%2===0){
+          const x=i*.42
+          part(g,bulb,'#ad673e',x,1.285,0,.282,.33,.28)
+          for(const s of [-1,1]){
+            part(g,bulb,'#211420',x+.058*s,1.352,.114,.028,.042,.023)
+            part(g,bulb,ivory,x+.061*s,1.363,.124,.012,.013,.012)
+            part(g,bulb,'#ff9981',x+.086*s,1.307,.11,.039,.016,.022)
+          }
+          part(g,bulb,'#ffc280',x,1.293,.133,.125,.077,.046)
+          part(g,bulb,'#342332',x,1.322,.153,.049,.035,.031)
+        }
       }
     }else if(b.id==='shoot'){
       for(let i=-1;i<=1;i++){
-        box(g,timber,i*.86,1.081,.34,.091,.114,.75,0,.25)
-        part(g,rod,'#291c27',i*.86-.14,1.098,-.24,.06,.6,.06,half,.25)
+        box(g,timber,i*.86,1.081,.37,.104,.114,.687,0,.25)
+        box(g,gold,i*.86-.052,1.098,.167,.11,.119,.098,0,.25)
+        part(g,rod,'#291c27',i*.86-.132,1.098,-.136,.06,.558,.06,half,.25)
       }
     } else if(b.id==='smart'){
       for(let i=-1;i<=1;i++){
@@ -171,7 +199,26 @@ function build(scene,pictures){
         box(g,'#dea45b',i*.88,1.23,.145,.734,.02,.818,.21)
         for(let j=0;j<11;j++)part(g,bulb,ivory,i*.88+rand()*.59-.3,1.249+j*.014,.5-j*.07,.047,.047,.047)
       }
-    }else{
+    }else if(b.id==='lottery'){
+      for(let j=-2;j<3;j++){
+        const x=j*.288
+        box(g,['#bf3740','#14315c','#22736b'][Math.abs(j)],x,1.112,.09,.246,.18,.294)
+        box(g,gold,x,1.114,.24,.036,.184,.01)
+        box(g,ivory,x,1.205,.09,.035,.012,.306)
+        connect(g,'#ffcf77',[x,1.211,.077],[x*.6,1.025,.694],.012)
+        part(g,bulb,'#bf4031',x*.6,1.055,.694,.049,.065,.053)
+      }
+    }else if(b.id==='drink'){
+      for(let j=-2;j<3;j++){
+        const x=j*.269
+        part(g,rod,'#44b7b7',x,1.138,.166,.174,.24,.174)
+        part(g,bulb,'#55d1cd',x,1.243,.166,.174,.152,.174)
+        part(g,rod,'#3ebbc7',x,1.318,.166,.085,.1,.085)
+        part(g,rod,'#205faf',x,1.378,.166,.103,.057,.103)
+        part(g,rod,ivory,x,1.15,.166,.176,.112,.176)
+        part(g,bulb,'#1a4993',x,1.15,.251,.092,.098,.02)
+      }
+    }else if(b.id==='ring'){
       for(let i=0;i<6;i++){
         const x=i*.23-.63,h=.14+.24*rand()
         part(g,rod,[main,'#ffcb52','#fde0cf','#3ca6b6'][i%4],x,1.013+h*.5,0,.145,h,.145)
@@ -273,42 +320,71 @@ export async function createWorld(canvas){
   scene.add(new T.HemisphereLight(0xfff1db,0xb9949d,1.6))
   const sun=new T.DirectionalLight(0xffd297,2.1)
   sun.position.set(5,10,6);scene.add(sun)
-  const loader=new T.TextureLoader(),photos={}
-  await Promise.all(['play','cook','extra','fair'].map(async n=>{
-    const tex=await loader.loadAsync('art/'+n+'.webp')
-    tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8
-    photos[n]=tex
-  }))
-  const places=build(scene,photos)
+  const places=build(scene),swim=pond(scene,lookup('goldfish'))
   const dance=makeDancers(scene),night=createNight(scene)
   const ray=new T.Raycaster()
   let x,z,yaw,pitch,bob,walk,aim,clock=0
   function reset(){x=0;z=6.25;yaw=0;pitch=.037;walk=0;bob=0;aim=null}
   reset()
-  let width=0,height=0
+  let width=0,height=0,fieldFov=65
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight
     if(!w||!h||w===width&&h===height)return
     width=w;height=h
     camera.aspect=w/h
-    camera.fov=Math.min(92,Math.max(56,68/Math.pow(camera.aspect/1.48,.55)))
+    fieldFov=camera.fov=Math.min(92,Math.max(56,68/Math.pow(camera.aspect/1.48,.55)))
     camera.updateProjectionMatrix()
     renderer.setPixelRatio(Math.min(devicePixelRatio,1.8,Math.sqrt(2450000/(w*h))))
     renderer.setSize(w,h,false)
   }
   function render(){
     resize()
+    camera.clearViewOffset();camera.aspect=width/height;camera.near=.045
+    camera.fov=fieldFov;camera.updateProjectionMatrix()
     camera.position.set(x,1.56+bob,z)
     camera.rotation.set(pitch,-yaw,0,'YXZ')
+    if(z>-9)swim(clock)
     dance(clock);night(clock);renderer.render(scene,camera)
+  }
+  // Off-axis projection keeps the counter and the host in the part of the
+  // screen not covered by the receipt. Never move the walking camera state.
+  function stage(id,rect,dt,time){
+    resize()
+    if(!width||!height)return
+    clock+=dt
+    const b=lookup(id),rh=Math.max(1,rect.height),rw=Math.max(1,rect.width)
+    const t=time??clock
+    let field
+    if(b.kind==='show'){
+      const isFire=id==='fire',a=.2*Math.sin(t*.32)
+      if(isFire){
+        camera.position.set(2.7,1.49,-29)
+        camera.lookAt(5.6,3.48,-34)
+      }else{
+        camera.position.set(7.88*Math.sin(a),2.37+.23*Math.cos(t*.43),7.88*Math.cos(a)-34)
+        camera.lookAt(0,1.32,-34)
+      }
+      field=Math.max(49,53*Math.min(1.45,rh/rw))
+    }else{
+      const pan=.19*Math.sin(t*.5)
+      camera.position.set(b.x-b.side*1.83,1.59,b.z+pan+.072)
+      camera.lookAt(b.x,1.403,b.z)
+      const visible=Math.max(1.21,1.38*rh/rw)
+      field=2*Math.atan(visible/(2*2.29))*180/PI
+    }
+    camera.fov=field
+    camera.near=id==='bon'?2.6:.045
+    camera.setViewOffset(rw,rh,-rect.left,-rect.top,width,height)
+    if(id==='goldfish')swim(clock)
+    dance(t);night(clock);renderer.render(scene,camera)
   }
   function visit(id){
     const b=lookup(id)
     if(b.kind==='show'){
       x=id==='bon'?0:2.1;z=id==='bon'?-26.17:-27.81;pitch=id==='bon'?.085:.14
     }else{
-      x=-b.side*Math.min(1.63,camera.aspect<1?1.4:.04)
-      z=b.z+.56;pitch=.021
+      x=b.side*(width<height?.06:.62)
+      z=b.z+.36;pitch=.055
     }
     yaw=Math.atan2(b.x-x,z-b.z)
     aim=null;bob=0;render()
@@ -351,5 +427,5 @@ export async function createWorld(canvas){
     yaw+=dx*3.26;pitch=clamp(pitch-dy*2.18,-.84,1.05)
   }
   render()
-  return {move,visit,pick,look,reset,render,stop:()=>aim=null}
+  return {move,visit,stage,pick,look,reset,render,stop:()=>aim=null}
 }

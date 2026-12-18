@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {newTrip,minimum,reason,pay,finish,booths,lookup,timeBonus} from '../festival.mjs'
 import {rules} from '../games.mjs'
-import {foods} from '../food.mjs'
+import {foods,makeAssists} from '../food.mjs'
 import {shows} from '../show.mjs'
 
 test('屋台の種類と入場時の残高',()=>{
@@ -58,4 +58,40 @@ test('残金100円で継続、最後の体験も加算し、終了後の再入�
   }
   assert.ok(timeBonus(200)>timeBonus(300))
   assert.equal(timeBonus(150),600)
+})
+
+test('6屋台の最短時間、手伝いの重複防止、おまかせ時の通常時間',()=>{
+  for(const [id,recipe] of Object.entries(foods)){
+    const clock=makeAssists(id,()=>{}),idle=makeAssists(id,()=>{})
+    assert.ok([2,3].includes(recipe.tasks.length))
+    assert.equal(idle.advance(recipe.duration-.1),recipe.duration-.1)
+    assert.equal(idle.advance(recipe.duration),recipe.duration)
+    let saved=0
+    for(const {action,points,until,seconds} of recipe.tasks){
+      const at=until-saved-.05
+      const send=(name,point,t=at)=>clock.pointer(name,...point,t)
+      if(action==='press'){
+        send('down',points[0],at-seconds)
+        send('up',points[0],at+.01)
+      }else if(action==='trace'){
+        send('down',points[0])
+        for(const p of points.slice(1))send('move',p)
+        send('up',points.at(-1))
+      }else{
+        for(const p of points){send('down',p);send('up',p)}
+      }
+      send('down',points[0],at+.02);send('up',points[0],at+.02)
+      saved+=recipe.tenths/10
+    }
+    assert.ok(clock.advance(recipe.minDuration-.02)<recipe.duration,id)
+    assert.equal(clock.advance(recipe.minDuration+.001),recipe.duration,id)
+    assert.ok(clock.result().includes(recipe.minDuration.toFixed(1)+'秒で完食'))
+  }
+})
+test('中断した長押しと、弧を飛ばす直線操作は短縮対象外',()=>{
+  const soda=makeAssists('drink',()=>{}),ice=makeAssists('ice',()=>{})
+  soda.pointer('down',475,141,1.7);soda.pointer('cancel',475,141,1.8)
+  ice.pointer('down',840,208,.2);ice.pointer('up',632,208,.6)
+  assert.equal(soda.advance(4.99),4.99)
+  assert.equal(ice.advance(7.99),7.99)
 })

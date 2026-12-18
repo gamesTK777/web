@@ -1,7 +1,7 @@
 import {booths,lookup,minimum,reason,pay,finish,timeBonus,newTrip} from './festival.mjs'
-import {createGame,rules} from './games.mjs'
-import {createFood,foods} from './food.mjs'
-import {createShow,shows} from './show.mjs'
+import {createGame,rules} from './games.mjs?v=3'
+import {createFood,foods} from './food.mjs?v=3'
+import {createShow,shows} from './show.mjs?v=3'
 import {unlock,setAudio,sfx,ambience} from './sound.mjs'
 
 const $=q=>document.querySelector(q), hud=$('#hud'), map=$('#world'), pad=$('#stick')
@@ -29,6 +29,7 @@ function panel(cls,title,content,caption=''){
   clearControls()
   $('#field').hidden=true
   layer.hidden=false;card.className=cls
+  layer.classList.toggle('live',cls==='welcome'&&!!world)
   card.innerHTML=`<div class="eyebrow">${caption}</div><h2 id="heading">${title}</h2>`+content
   card.scrollTop=0;layer.scrollTop=0
   if(cls==='directory')card.querySelector('.dir-top').prepend($('#heading'))
@@ -40,6 +41,7 @@ function change(name){
   $('#stall').hidden=name!=='event'
   hud.hidden=name==='title'
   layer.hidden=true;card.replaceChildren()
+  layer.classList.remove('live');$('#stall').classList.remove('live')
   clearControls()
 }
 function status(){
@@ -62,7 +64,7 @@ async function start(){
   loading=true;$('#start').disabled=true;$('#start').textContent='提灯を灯しています…'
   try{
     if(!world){
-      const [,module]=await Promise.all([document.fonts.load('32px Matsuri'),import('./world.mjs')])
+      const [,module]=await Promise.all([document.fonts.load('32px Matsuri'),import('./world.mjs?v=3')])
       world=await module.createWorld(map)
     }
     world.reset();world.render()
@@ -83,8 +85,8 @@ function returnField(){
 function help(){
   panel('','遊び方',`<div class="instructions"><p><em>所持金2,000円、体力はハート3個。</em><br>屋台を選んで遊び、ポイントを集めよう。残金が100円を下回ると、最後の体験が終わった時点で集計します。</p>
     <p>左下の丸かWASD・矢印キーで歩き、画面をドラッグして見回します。右上のメニューの「操作設定」で左右・上下の視点移動を別々に反転できます。道をタップして移動したり、屋台を直接選んだりできます。「会場案内」からは全店へひとっ飛び。</p>
-    <p><em>お腹がすいたら</em><br>食べ物で体力を回復。体力ゼロのときは無料で15秒休んでハートを1個戻せます。</p>
-    <p><em>やぐらと川辺</em><br>盆踊りと花火は何度でも無料で楽しめます。ポイントが入るのはそれぞれ初回だけです。</p>
+    <p><em>お腹がすいたら</em><br>食べ物で体力を回復。調理を手伝うと早く食べられます。体力ゼロのときは無料で15秒休んでハートを1個戻せます。</p>
+    <p><em>やぐらと川辺</em><br>盆踊りは太鼓に合わせて手拍子。花火は金の輪が重なる瞬間、花の中心をタップ。どちらも何度でも無料で楽しめます。ポイントが入るのはそれぞれ初回だけです。</p>
     <p><em>時間ボーナス</em><br>入場から終了までが短いほど、最大1,200ポイントが加わります。メニューを見ている時間や調理時間も含まれます。</p></div>`+button('cancel','閉じる',true),'宵まつり')
 }
 function options(){
@@ -121,12 +123,12 @@ function setDirection(axis,inverted){
   $('#saveNote').textContent=saved?'このブラウザに保存しました。':'保存できないため、今回はこのページでのみ有効です。'
 }
 function photo(b){
-  const style='background-image:url(art/'+b.photo+'.webp);background-position:center '+b.row*100/3+'%'
+  const style='background-image:url(art/'+b.photo+'.webp?v=3);background-position:center '+b.row*100/3+'%'
   return '<div class="photo" style="'+style+'"></div>'
 }
 function benefit(b){
   if(b.kind==='game')return '体力 −'+(-b.energy)+'　最大'+info[b.id].max+'pt'
-  if(b.kind==='food')return '体力 ＋'+b.energy+'　'+info[b.id].duration+'秒'
+  if(b.kind==='food')return '体力 ＋'+b.energy+'　最短'+info[b.id].minDuration+'秒'
   return trip.visits[b.id]?'体験済み ・ もう一度見る':'初回 最大'+info[b.id].max+'pt'
 }
 function directory(){
@@ -146,9 +148,10 @@ function visit(id){
   const note=reason(trip,b)
   const time=info[id].duration
   const cost=b.cost?b.cost+'円':'無料'
-  const prompt=b.kind==='game'?'遊ぶ':b.kind==='food'?'買う':b.id==='bon'?'踊る':'花火を見る'
+  const prompt=b.kind==='game'?'遊ぶ':b.kind==='food'?'買う':b.id==='bon'?'踊る':'打ち上げる'
   const text=b.kind==='food'?'屋台ごはん':b.kind==='game'?'縁日の遊び':'夏の催し'
-  panel('welcome',b.name,`<div class="preview">${photo(b)}<b>${benefit(b)}</b></div>
+  const perk=b.kind==='food'?`通常${time}秒　／　最短${info[id].minDuration}秒`:b.kind==='game'?`最大 ${info[id].max} pt`:benefit(b)
+  panel('welcome',b.name,`${world?'<div class="perk">'+perk+'</div>':'<div class="preview">'+photo(b)+'<b>'+perk+'</b></div>'}
    <p>${info[id].how}</p>
    <div class="breakdown"><strong>${cost}</strong><span>${b.kind==='show'?'約'+Math.round(time)+'秒 ・ 得点は初回のみ':b.kind==='food'?'体力 '+trip.energy+' → '+Math.min(3,trip.energy+b.energy):'体力 −'+(-b.energy)}</span></div>
    ${note?'<p class="warning">'+note+'</p>':trip.yen-b.cost<minimum?'<p class="warning">この体験が終わると最終集計です。</p>':''}
@@ -162,7 +165,9 @@ function begin(){
   $('#stallName').textContent=b.name
   $('#playTip').textContent=info[b.id].how
   const fn={game:createGame,food:createFood,show:createShow}[b.kind]
-  const thisSession=fn(b.id,{sfx,finish:(points,line)=>{
+  const liveStage=b.id==='bon'&&!!world
+  $('#stall').classList.toggle('live',liveStage)
+  const thisSession=fn(b.id,{sfx,liveStage,finish:(points,line)=>{
     if(session!==thisSession)return
     const result=finish(trip,b,points)
     if(!result)return
@@ -255,6 +260,11 @@ function gameInput(type,e){
   if(type==='up'||type==='cancel')active=null
 }
 for(const name of ['down','move','up','cancel'])canvas.addEventListener('pointer'+name,e=>gameInput(name,e))
+$('#stall').addEventListener('pointerdown',e=>{
+  if(e.target!==canvas&&active===null&&attraction?.id==='bon'&&mode==='event'){
+    session?.pointer('down',480,507,Math.max(0,(performance.now()-started)/1000))
+  }
+})
 canvas.onlostpointercapture=e=>gameInput('cancel',e)
 map.oncontextmenu=canvas.oncontextmenu=pad.oncontextmenu=e=>e.preventDefault()
 window.addEventListener('blur',clearControls)
@@ -341,7 +351,13 @@ function loop(now){
   const stampNow=stamp(elapsed)
   if($('#time').textContent!==stampNow)$('#time').textContent=stampNow
   if(mode==='event'&&session){
-    session.draw(ctx,Math.max(0,(now-started)/1000),dt)
+    const t=Math.max(0,(now-started)/1000)
+    if(world&&attraction.id==='bon')world.stage('bon',canvas.getBoundingClientRect(),dt,t)
+    session.draw(ctx,t,dt)
+  }else if(world&&!layer.hidden&&layer.classList.contains('live')){
+    const pane=card.getBoundingClientRect(),top=hud.getBoundingClientRect().bottom
+    const wide=pane.left>innerWidth*.26
+    world.stage(attraction.id,{left:0,top,width:wide?pane.left:innerWidth,height:(wide?innerHeight:pane.top)-top},dt)
   }else if(mode==='field'&&layer.hidden&&world){
     const {which,volume}=world.move(dt,dx+key('KeyD','ArrowRight')-key('KeyA','ArrowLeft'),dz+key('KeyW','ArrowUp')-key('KeyS','ArrowDown'),key('KeyR','KeyR')-key('KeyQ','KeyQ'))
     ambience(volume)

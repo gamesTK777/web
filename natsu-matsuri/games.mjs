@@ -1,10 +1,12 @@
-import { goldfish, shoot, lottery, mole } from './games/tap.mjs'
+import { lottery, mole } from './games/tap.mjs?v=3'
+import { goldfish } from './games/scoop.mjs'
+import { shoot } from './games/range.mjs'
 import { ring, cans, pong, smart } from './games/throw.mjs'
 import { label, box, ink, gold, white, clamp, star, rand } from './games/art.mjs'
 
 export const rules={
-  goldfish:{how:'泳ぐ金魚をタップして6回すくおう。金色の魚は80点！',max:500},
-  shoot:{how:'動くおもちゃをタップして撃とう。上の段ほど高得点。弾は6発！',max:720},
+  goldfish:{how:'金魚の上で押し続け、輪が緑に光ったら離そう。長く浸すと紙がふやけ、速く動かすと破れるよ。ポイは2枚、30秒で6匹を目指そう！',max:500},
+  shoot:{how:'6発のコルクで景品を倒そう。押したまま狙いを合わせて離すと発射。低い位置では揺れるだけ。重い景品は頭を狙おう！',max:720},
   lottery:{how:'ひもを1本選んでタップ！ おもちゃを3つ引こう。特賞は100点。',max:300},
   ring:{how:'ねらう棒の上で長押し。光る輪が棒の根元に重なったら離そう。全5投！',max:600},
   cans:{how:'缶を長押しし、パワーが満ちたら離そう。土台を崩すのがコツ。全4球！',max:850},

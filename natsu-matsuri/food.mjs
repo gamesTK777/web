@@ -1,12 +1,33 @@
 // 屋台の手仕事　|　960 × 600, time in seconds. No asynchronous timers.
 // Each timeline has its own cues so pausing the festival also pauses cooking.
+// Deadlines use the recipe clock, so the gesture always matches the utensil on screen.
+const trace=(until,hint,...points)=>({until,hint,points,action:'trace'})
+const tap=(until,hint,...points)=>({until,hint,points,action:'tap'})
+const press=(until,hint,point,seconds)=>({until,hint,points:[point],action:'press',seconds})
+function recipe(duration,tenths,how,...tasks){
+  return {duration,tenths,how,tasks,minDuration:(duration*10-tenths*tasks.length)/10}
+}
 export const foods = {
-  tako:   {duration:10, how:'だし生地にタコを入れ、くるくる返して香ばしく。'},
-  yaki:   {duration:9, how:'豚肉と野菜を炒め、蒸し麺に特製ソースを絡めます。'},
-  cotton: {duration:6, how:'溶かしたザラメの細い糸を巻き取って、ふわふわに。'},
-  banana: {duration:7, how:'串に刺したバナナをチョコにくぐらせ、粒チョコで彩ります。'},
-  ice:    {duration:8, how:'氷を薄く削り、いちごシロップと練乳をたっぷり。'},
-  drink:  {duration:5, how:'氷水で冷やしたラムネ。ビー玉を押し込んで開栓！'}
+  tako:recipe(10,8,'生地を流し、丸をタップして返し、マヨをかけよう。お手伝いで時短！',
+    trace(2.55,'右へなぞって生地を流そう',[224,235],[734,235]),
+    tap(5.05,'丸を２つタップして返そう',[394,235],[564,387]),
+    trace(7.65,'左へなぞってマヨをかけよう',[734,375],[224,375])),
+  yaki:recipe(9,7,'上になぞって炒め、ソースをかけて、仕上げに２回タップ。お手伝いで時短！',
+    trace(2.45,'上へなぞって具を炒めよう',[470,420],[470,171]),
+    trace(4.92,'右へなぞってソースを絡めよう',[259,285],[710,285]),
+    tap(6.82,'丸を２つタップして青のりをふろう',[352,326],[607,258])),
+  cotton:recipe(6,7,'長押しでザラメを注ぎ、弧をなぞってふわふわに巻こう。お手伝いで時短！',
+    press(1.94,'真ん中を長押ししてザラメを注ごう',[480,270],.42),
+    trace(4.15,'弧をなぞって巻き取ろう',[246,302],[304,217],[480,176],[653,217],[714,302])),
+  banana:recipe(7,8,'下になぞってチョコにひたし、粒チョコをタップで飾ろう。お手伝いで時短！',
+    trace(3.32,'下へなぞってチョコにひたそう',[475,171],[475,395]),
+    tap(5.18,'丸を２つタップして粒チョコを飾ろう',[496,183],[461,368])),
+  ice:recipe(8,9,'ハンドルの弧をなぞって氷を削り、シロップをかけよう。お手伝いで時短！',
+    trace(3.48,'弧をなぞってハンドルを回そう',[840,208],[808,298],[736,338],[665,298],[632,208]),
+    trace(5.95,'山をなぞってシロップをかけよう',[338,277],[480,174],[622,277])),
+  drink:recipe(5,5,'上になぞってビンを取り出し、ふたを長押しして開けよう。お手伝いで時短！',
+    trace(1.54,'上へなぞってビンを取り出そう',[475,414],[475,194]),
+    press(3.17,'ふたを長押しして開けよう',[475,141],.33))
 }
 
 const timeline = {
@@ -186,7 +207,7 @@ function caption(c,id,t,index){
   box(c,130,y-6,w,64,vert(c,y,54,'#2a2435fd','#141a2af5'),32)
   stroke(c,'#fed092',2)
   box(c,139,y+2,99,48,'#ca402d',24)
-  label(c,(index+1)+' / '+steps.length,188,y+27,24)
+  label(c,index===steps.length-1?'実食！':id==='drink'?'準備中':'調理中',188,y+27,24)
   label(c,text,528,y+27,Math.min(29,555/text.length))
   const done=clamp(t/foods[id].duration)
   line(c,234,586,726,586,'#321825a6',7)
@@ -856,7 +877,7 @@ function ramune(c,t){
     }
   }
   const move=p(t,3.05,4.94)
-  pose(c,475+move*126,272+128*(1-out)-move*172,-1.96*ease(move,0,.72))
+  pose(c,475+move*126,272+128*(1-out)+54*out*(1-ease(t,2.74,3.17))-move*172,-1.96*ease(move,0,.72))
   const glass=horiz(c,-85,170,'#0c5f75','#8deafa','#d0fffc','#8ddfdf','#51afb6','#085066')
   c.save()
   c.beginPath();c.moveTo(-75,198);c.lineTo(-75,21)
@@ -940,14 +961,240 @@ function munch(c,id,t){
   shine(c,95,-28,15)
   c.restore()
 }
+// Insert checkpoints on long strokes. Input is sampled across the pointer's
+// actual travel, so a fast flick works too, but jumping across a bend does not.
+function checkpoints(points){
+  const out=[points[0]]
+  for(let i=1;i<points.length;i++){
+    const [x,y]=points[i-1], [u,v]=points[i]
+    const n=Math.ceil(Math.hypot(u-x,v-y)/20)
+    for(let j=1;j<=n;j++)out.push([mix(x,u,j/n),mix(y,v,j/n)])
+  }
+  return out
+}
+function badge(c,x,y,passed,active){
+  c.beginPath()
+  for(let j=0;j<10;j++){
+    const a=TAU*j/10,r=j%2?10:21
+    c.lineTo(x+r*sin(a),y-r*cos(a))
+  }
+  c.closePath()
+  fill(c,passed?'#ffd869':active?'#ac4327':'#383348')
+  stroke(c,passed?'#fff6ca':active?'#fbb761':'#817384',2)
+}
+function marker(c,x,y,t,active){
+  const r=44+3*sin(t*7)
+  ring(c,x,y,r+8,r+8,'#161128a6',6)
+  ring(c,x,y,r+8,r+8,active?'#76ffcd':'#ffe38a',4)
+  ring(c,x,y,r,r,active?'#227f70af':'#9d3117b8')
+  ring(c,x,y,r,r,'#fff7d8',3)
+}
+function pathGuide(c,task,t){
+  const {route,cursor}=task
+  const [x,y]=route[cursor],[ex,ey]=route.at(-1)
+  const [nx,ny]=route[Math.min(route.length-1,cursor+2)]
+  c.beginPath()
+  for(const [u,v] of route)c.lineTo(u,v)
+  stroke(c,'#1c1627b8',23)
+  stroke(c,'#8a522cbe',16)
+  c.save();c.setLineDash([14,17]);c.lineDashOffset=-t*70
+  stroke(c,'#ffe38a',8);c.restore()
+  c.beginPath()
+  for(let i=0;i<=cursor;i++)c.lineTo(...route[i])
+  stroke(c,'#67ffcc',12)
+  ring(c,ex,ey,32,32,'#28192adf')
+  ring(c,ex,ey,31,31,'#ffdf90',4)
+  badge(c,ex,ey,true,false)
+  marker(c,x,y,t,!!task.prev)
+  pose(c,x,y,Math.atan2(ny-y,nx-x))
+  line(c,-21,0,19,0,'#fff9db',9)
+  line(c,7,-17,24,0,'#fff9db',9)
+  line(c,7,17,24,0,'#fff9db',9)
+  c.restore()
+}
+function gestureGuide(c,task,t,held){
+  if(task.action==='trace')return pathGuide(c,task,t)
+  for(let i=0;i<task.points.length;i++){
+    const [x,y]=task.points[i]
+    if(task.hits[i]){
+      ring(c,x,y,27,27,'#127466df')
+      label(c,'✓',x,y+2,32)
+    } else {
+      marker(c,x,y,t,held>0)
+      if(task.action==='press'){
+        c.beginPath();c.arc(x,y,51,-PI/2,-PI/2+TAU*held)
+        stroke(c,'#6bffcc',12)
+        label(c,'長押し',x,y+2,24)
+      }else{
+        label(c,'タップ',x,y+1,24)
+      }
+    }
+  }
+}
+const reactions={
+  tako:['生地が均一に入った！','くるんと返せた！','マヨがきれいにかかった！'],
+  yaki:['鉄板さばき、おみごと！','香ばしいソースの香り！','青のりで彩りばっちり！'],
+  cotton:['ザラメの量はばっちり！','ふんわり巻けた！'],
+  banana:['チョコがつやつや！','カラフルに飾れた！'],
+  ice:['ふわふわに削れた！','いちご色に染まった！'],
+  drink:['キンキンに冷えてる！','ポンッと開いた！']
+}
+function assistMeter(c,id,tasks,index,t,seconds,count){
+  const current=tasks[index],previous=index?tasks[index-1].until:0
+  const tint=current?.won?'#91ffdc':'#fff4d5'
+  const prompt=!current?(count===tasks.length?'お手伝い大成功！':'できあがり！'):
+    current.won?reactions[id][index]:current.hint
+  box(c,22,10,916,75,'#141229eb',28)
+  stroke(c,'#ffdb90aa',2)
+  for(let j=0;j<tasks.length;j++){
+    badge(c,110+(j-(tasks.length-1)/2)*48,44,tasks[j].won,j===index)
+  }
+  line(c,194,25,194,62,'#ffdb9077',2)
+  label(c,prompt,470,45,Math.min(32,506/prompt.length),tint)
+  box(c,745,22,177,45,'#8c2c21',22)
+  label(c,'短縮 '+(seconds*count).toFixed(1)+'秒',833,45,25,'#fff3be')
+  if(current&&!current.won){
+    const left=1-p(t,previous,current.until)
+    line(c,215,77,720,77,'#675564',6)
+    line(c,215,77,215+505*left,77,left<.24?'#ff965e':'#ffe28d',6)
+  }
+}
+function sparks(c,id,hit,now){
+  const u=clamp((now-hit.time)/.68)
+  if(u>=1)return
+  c.save()
+  c.globalAlpha=1-u*u
+  if(hit.garnish){
+    const colors=id==='banana'?['#ffe828','#fc4e74','#fff','#36decf','#ff9922','#aa80ff']:
+      ['#9bc651','#557f2e','#365828']
+    for(let i=0;i<30;i++){
+      const angle=i*2.4,r=12+46*rnd(i)
+      const fall=ease(u,0,.34+.35*rnd(52+i))
+      pose(c,hit.x+sin(angle)*r,hit.y+cos(angle)*r-112*(1-fall),angle+fall*3)
+      box(c,-6,-1,13,7,'#2c142666',2)
+      box(c,-6,-3,13,6,colors[i%colors.length],2)
+      c.restore()
+    }
+  }
+  for(let i=0;i<13;i++){
+    const a=i*2.4, r=32+130*Math.sqrt(u)*rnd(i+5)
+    shine(c,hit.x+r*sin(a),hit.y+r*cos(a)-u*27,(5+rnd(i+27)*12)*(1-u))
+  }
+  if(hit.seconds){
+    const y=Math.max(118,hit.y-32-u*94)
+    box(c,hit.x-90,y-26,180,52,'#16383eed',26)
+    stroke(c,'#9dffd4',2)
+    label(c,'−'+hit.seconds.toFixed(1)+' 秒',hit.x,y+2,32,'#afffef')
+  }
+  c.restore()
+}
+export function makeAssists(id,sfx){
+  const recipe=foods[id]
+  const tasks=recipe.tasks.map(task=>({...task,hits:[],cursor:0,
+    route:task.action==='trace'?checkpoints(task.points):null}))
+  const seconds=recipe.tenths/10
+  let index=0,won=0,wall=0,boost=0,holdUntil=null
+  let effects=[]
+  function burst(x,y,seconds){
+    const garnish=tasks[index].action==='tap'&&(id==='banana'||id==='yaki')
+    effects.push({x,y,time:wall,seconds,garnish})
+  }
+  function tick(time){
+    // Pay out saved time gradually (at most 1.8x), preserving every animation,
+    // caption and sound. The last gesture leaves enough runway for its reward.
+    const dt=Math.max(0,time-wall)
+    wall+=dt
+    boost=Math.min(won*seconds,boost+.8*dt)
+    while(index<tasks.length && wall+boost>=tasks[index].until){
+      holdUntil=null
+      index++
+    }
+  }
+  function complete(x,y){
+    tasks[index].won=true
+    won++
+    holdUntil=null
+    sfx('bell')
+    burst(x,y,seconds)
+  }
+  function advance(time){
+    if(holdUntil!==null&&time>=holdUntil){
+      tick(holdUntil)
+      if(holdUntil!==null)complete(...tasks[index].points[0])
+    }
+    tick(time)
+    return Math.min(recipe.duration,wall+boost)
+  }
+  function pointer(kind,x,y,time){
+    if(kind==='cancel'){
+      holdUntil=null
+      if(tasks[index])tasks[index].prev=null
+      return
+    }
+    if(!Number.isFinite(x+y+time))return
+    advance(time)
+    const task=tasks[index]
+    if(!task||task.won)return
+    const near=([u,v],r=78)=>Math.hypot(x-u,y-v)<=r
+    if(task.action==='tap'){
+      if(kind!=='down')return
+      const i=task.points.findIndex((point,j)=>!task.hits[j]&&near(point))
+      if(i<0)return
+      task.hits[i]=true
+      const [u,v]=task.points[i]
+      if(task.points.every((_,j)=>task.hits[j]))complete(u,v)
+      else {sfx('pop');burst(u,v,0)}
+    }else if(task.action==='press'){
+      if(kind==='down'&&near(task.points[0])){
+        holdUntil=wall+task.seconds
+        sfx('tap')
+      }else if(kind==='up'||!near(task.points[0],100))holdUntil=null
+    }else{
+      const route=task.route
+      if(kind==='down'){
+        if(near(route[0]))task.cursor=0
+        if(near(route[task.cursor])){task.prev=[x,y];sfx('tap')}
+        return
+      }
+      if(!task.prev)return
+      const [u,v]=task.prev
+      const n=Math.min(80,Math.ceil(Math.hypot(x-u,y-v)/14))
+      for(let j=1;j<=n;j++){
+        const px=mix(u,x,j/n),py=mix(v,y,j/n)
+        while(task.cursor+1<route.length){
+          const [a,b]=route[task.cursor+1]
+          if(Math.hypot(a-px,b-py)>54)break
+          task.cursor++
+        }
+        if(task.cursor===route.length-1){complete(...route.at(-1));break}
+      }
+      task.prev=kind==='up'?null:[x,y]
+    }
+  }
+  function draw(c,t){
+    const current=tasks[index]
+    if(current&&!current.won){
+      const held=holdUntil===null?0:clamp(1-(holdUntil-wall)/current.seconds)
+      gestureGuide(c,current,t,held)
+    }
+    effects=effects.filter(hit=>wall-hit.time<.68)
+    for(const hit of effects)sparks(c,id,hit,wall)
+    assistMeter(c,id,tasks,index,t,seconds,won)
+  }
+  function result(){
+    return 'お手伝い '+won+' / '+tasks.length+'<br>'+(recipe.duration-boost).toFixed(1)+'秒で完食（'+boost.toFixed(1)+'秒短縮）'
+  }
+  return {advance,pointer,draw,result}
+}
 let back
 export function createFood(id,{sfx,finish}){
   const {duration}=foods[id]
   const steps=timeline[id]
+  const assist=makeAssists(id,sfx)
   let current=-1,done=false,lastBite=0
-  return {draw(c,t) {
+  return {pointer(...args){if(!done)assist.pointer(...args)},draw(c,elapsed) {
     if(done)return
-    t=Math.min(duration,Math.max(0,t))
+    const t=assist.advance(elapsed)
     while(current+1<steps.length&&steps[current+1][0]<=t){
       current++
       sfx(steps[current][2])
@@ -964,9 +1211,10 @@ export function createFood(id,{sfx,finish}){
     kitchen[id](c,t)
     if(current===steps.length-1)munch(c,id,t)
     caption(c,id,t,current)
+    assist.draw(c,t)
     c.restore()
     if(t>=duration) {
-      done=true;finish(0,endLine[id])
+      done=true;finish(0,endLine[id]+'　'+assist.result())
     }
   }}
 }

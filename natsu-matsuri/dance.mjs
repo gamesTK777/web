@@ -1,4 +1,6 @@
 import * as T from './vendor/three.module.min.js'
+import {portraits} from './portraits.mjs'
+import {booths} from './festival.mjs'
 import {beat} from './sound.mjs'
 
 const {sin,cos,PI}=Math, tau=2*PI
@@ -65,35 +67,12 @@ function fabric(c,[ground,print,belt,light],i){
   }
   c.restore()
 }
-function face(c,boy){
-  const g=c.createLinearGradient(0,0,0,384)
-  g.addColorStop(0,'#be8665');g.addColorStop(.5,'#ffdaa8');g.addColorStop(1,'#d39174')
-  c.fillStyle=g;c.fillRect(0,0,384,384)
-  for(const s of [-1,1]){
-    const x=192+s*22
-    const shade=c.createRadialGradient(x,224,0,x,224,27)
-    shade.addColorStop(0,'#ea675487');shade.addColorStop(1,'#e76d4700')
-    ellipse(c,x+s*6,224,28,24,shade)
-    ellipse(c,x,184,11,boy?8:11,'#fff0d7',s*-.09)
-    ellipse(c,x,183,6,boy?8:11,'#542c25')
-    ellipse(c,x,182,5,7,'#18101c')
-    ellipse(c,x-2,180,2,2.8,'white')
-    c.beginPath();c.moveTo(x-11,184);c.quadraticCurveTo(x,boy?168:162,x+11,184)
-    c.strokeStyle='#461e1d';c.lineWidth=3.5;c.stroke()
-    c.beginPath();c.moveTo(x-s*12,154);c.quadraticCurveTo(x,142,x+s*13,152)
-    c.lineWidth=boy?6:4;c.stroke()
-  }
-  ellipse(c,192,213,4,3,'#c6846e')
-  ellipse(c,192,257,11,4,boy?'#c77762':'#dd6967')
-  c.beginPath();c.moveTo(180,253);c.quadraticCurveTo(192,263,204,253)
-  c.lineWidth=2;c.strokeStyle='#863635';c.stroke()
-}
 function atlas(){
   return canvas(1536,c=>{
     for(let i=0;i<12;i++){
+      if(i===9||i===10)continue
       c.save();c.translate(i%4*384,Math.floor(i/4)*384)
       if(i<9)fabric(c,palettes[i],i)
-      else if(i<11)face(c,i===10)
       else{
         c.fillStyle='#d03439';c.fillRect(0,0,384,384)
         for(let r=177;r>0;r-=16){
@@ -119,14 +98,9 @@ const DRESS=[
   [.96,.166,.117],[1.04,.167,.12],[1.19,.206,.146],
   [1.30,.223,.116],[1.335,.154,.099],[1.35,.085,.076],[1.35,.043,.042]
 ]
-const HEAD=[
-  [-.134,.021,.044,.041],[-.118,.054,.069,.029],[-.084,.09,.092,.018],
-  [-.036,.104,.103,.013],[.001,.106,.111,.008],[.06,.104,.109,.005],
-  [.107,.08,.093,0],[.133,.028,.032,0]
-]
 // All garments share a single atlas and one dynamic surface batch. The ring
-// profile includes the shoulder slope, chin, cheeks and flared lower hem.
-function surface(scene,mat){
+// profile includes the shoulder slope, flared lower hem.
+function surface(scene,mat,styles,isVendor){
   const positions=[],uv=[],indices=[],people=[]
   function panel(rows,n,tile){
     const start=positions.length/3
@@ -139,9 +113,9 @@ function surface(scene,mat){
     }
     return start*3
   }
-  for(let i=0;i<9;i++)people.push({
-    hem:panel(HEM.length,20,i),torso:panel(DRESS.length,20,i),neck:panel(3,2,12+i%3),head:panel(HEAD.length,20,i%3===1?10:9),
-    sleeves:[panel(9,10,i),panel(9,10,i)],fan:i%3===0?panel(2,24,11):null
+  for(const i of styles)people.push({
+    hem:panel(HEM.length,20,i),torso:panel(DRESS.length,20,i),neck:panel(3,2,12+i%3),
+    sleeves:[panel(10,10,i),panel(10,10,i)],fan:!isVendor&&i%3===0?panel(2,24,11):null
   })
   const geo=new T.BufferGeometry()
   geo.setIndex(indices)
@@ -243,8 +217,8 @@ const guests=[
   [-2.91,-14.83,.59,'talk'],
   [-2.87,-21.07,-2.18,'look']
 ]
-function dancer(surface,index,ball,cube,roll,shade,guest){
-  const person=surface.people[index],xyz=surface.xyz
+function dancer(surface,n,index,ball,cube,roll,shade,guest,shop,portrait){
+  const person=surface.people[n],xyz=surface.xyz
   const [robe,flower,belt,contrast]=palettes[index]
   const boy=index%3===1
   const skin=['#ffc79e','#e6a773','#f4b888'][index%3]
@@ -252,21 +226,21 @@ function dancer(surface,index,ball,cube,roll,shade,guest){
   const root=new T.Object3D(),head=new T.Object3D(),mat=root.matrix,h=new T.Matrix4()
   const shoulder=vec(),elbow=vec(),wrist=vec(),joint=vec(),a=vec(),b=vec(),fore=vec()
   const height=[1.61,1.77,1.56,1.63,1.70,1.60,1.57,1.75,1.65][index]
-  root.scale.setScalar(height/1.68)
+  root.scale.setScalar(shop?1.035+(index%3)*.012:height/1.68)
   const dir=vec(),radial=vec(),drape=vec(),up=vec(0,1,0)
   function sleeve(k,side){
     // Gravity keeps the excess fabric below the moving hand.
     dir.subVectors(wrist,shoulder).normalize()
     radial.crossVectors(up,dir).normalize()
     drape.crossVectors(dir,radial).normalize()
-    for(let j=-2;j<7;j++){
-      const u=Math.max(0,j/6)
+    for(let j=-2;j<8;j++){
+      const u=Math.min(1,Math.max(0,j/6))
       joint.copy(shoulder).lerp(elbow,u)
       b.copy(elbow).lerp(wrist,.923*u)
       joint.lerp(b,u)
       if(j<0)joint.addScaledVector(dir,j*.027)
-      const hang=(boy?.12:.20)*Math.sqrt(u)
-      const width=j===-2?.012:j===-1?.056:.078-.022*u
+      const hang=(j===7?0:(boy||shop) ? .12 : .20)*Math.sqrt(u)
+      const width=j===7?.023:j===-2?.012:j===-1?.056:.078-.022*u
       for(let i=0;i<=10;i++){
         const a=tau*i/10
         const x=width*sin(a)
@@ -294,31 +268,18 @@ function dancer(surface,index,ball,cube,roll,shade,guest){
       k+=3
     }
   }
-  function hairStyle(){
-    // Sculpted cap over the crown. Side locks taper towards the ears.
-    ball.shape(h,hair,0,.065,-.018,.123,.101,.128,-.26)
-    ball.shape(h,hair,0,.002,-.066,.112,.132,.071,-.21)
-    for(const side of [-1,1]){
-      ball.shape(h,skin,side*.104,-.025,-.012,.018,.034,.024)
-      ball.shape(h,hair,side*.094,.041,.029,.021,boy?.064:.088,.064,.42,0,-side*.24)
-      ball.shape(h,hair,side*.058,.083,.060,.066,.048,.061,.41,0,side*.28)
-    }
-    if(!boy){
-      ball.shape(h,hair,0,.115,-.111,.085,.079,.076)
-      ball.shape(h,contrast,0,.099,-.084,.089,.087,.046,.46)
-      for(let j=0;j<5;j++){
-        const angle=tau*j/5
-        ball.shape(h,flower,.102+.022*cos(angle),.083+.021*sin(angle),.035,.018,.018,.017)
-      }
-      ball.shape(h,belt,.107,.084,.044,.012,.012,.012)
-      if(index%2===1)ball.shape(h,hair,0,-.081,-.113,.073,.152,.069,.3)
-    }
-    ball.shape(h,skin,0,-.022,.117,.012,.019,.009,-.31)
-  }
   function arm(side,pose,u,t){
     const n=side>0?0:1
-    let swing=0
-    if(guest){
+    let swing=0,wave=0
+    if(shop){
+      // Behind the counter, keep the wrists high enough to clear the worktop.
+      if(side===shop.side){
+        wave=.5+.5*cos(t*1.36)
+        wrist.set(.276+.058*wave*sin(6*t),1.225+.243*wave,.315-.097*wave)
+      }else{
+        wrist.set(.145+.05*sin(t*1.56),1.206+.028*cos(3*t),.315)
+      }
+    }else if(guest){
       const gesture=.5+.5*sin(t*2.3)
       if(guest[3]==='fan'&&side===1){
         swing=sin(t*6.6)
@@ -346,6 +307,24 @@ function dancer(surface,index,ball,cube,roll,shade,guest){
     sleeve(person.sleeves[n],side)
     roll.link(mat,skin,a.copy(elbow).lerp(wrist,.55),wrist,.028)
     fore.subVectors(wrist,elbow).normalize()
+    if(shop){
+      // In the close view use an open palm and separate, slightly splayed fingers.
+      const curl=1-wave, tilt=wave*.38*sin(t*6.0), hand=joint
+      const tx=(dx,dy,dz,p)=>p.set(wrist.x+dx*cos(tilt)-dy*sin(tilt),wrist.y+dx*sin(tilt)+dy*cos(tilt)*wave+dz*curl,wrist.z+dy*curl+dz*wave)
+      const lightSkin=skin
+      ball.shape(mat,lightSkin,wrist.x,wrist.y,wrist.z,.029,.029,.03)
+      tx(0,.041,0,hand)
+      ball.shape(mat,lightSkin,hand.x,hand.y,hand.z,.042,.056,.022,Math.atan2(curl,wave),0,tilt)
+      for(let j=0;j<4;j++){
+        const len=[.058,.074,.079,.069][j],x=(j-1.5)*.019*side
+        tx(x,.067,0,a)
+        tx(x*1.4,.077+len,-curl*.019,b)
+        ball.link(mat,lightSkin,a,b,.0102)
+      }
+      tx(.022*side,.023,0,a);tx(.069*side,.069,.012,b)
+      ball.link(mat,lightSkin,a,b,.014)
+      return
+    }
     const gripping=side===1&&person.fan!==null
     a.copy(wrist).addScaledVector(fore,-.032)
     b.copy(wrist).addScaledVector(fore,gripping?.094:.14)
@@ -389,8 +368,8 @@ function dancer(surface,index,ball,cube,roll,shade,guest){
     // Each foot plants for half a stride. Its rearward local motion cancels
     // the body's forward travel while planted.
     const part=(period*.5+(side>0?.5:0))%1
-    const lift=!guest&&part>.5?.091*sin((part-.5)*tau):0
-    const z=guest?.037*side:part<.5?.12-part*.48:-.12*cos((part-.5)*tau)
+    const lift=!shop&&!guest&&part>.5?.091*sin((part-.5)*tau):0
+    const z=(guest||shop)?.037*side:part<.5?.12-part*.48:-.12*cos((part-.5)*tau)
     const x=.08*side,base=lift-bob
     roll.link(mat,skin,a.set(x,.253,z*.54),b.set(x,base+.064,z),.037)
     cube.shape(mat,'#49302c',x,base+.024,z+.049,.103,.031,.227,lift*.4)
@@ -405,9 +384,12 @@ function dancer(surface,index,ball,cube,roll,shade,guest){
     const u=.5-.5*cos(fraction*PI),phase=period*PI
     const angle=index*tau/9+time*.096
     const t=time*(1+.035*index)+index*1.72
-    const sway=guest?.15*sin(t):sin(phase),bob=guest?0:.021*(1-cos(phase*2))
+    const sway=(guest||shop)?.15*sin(t):sin(phase),bob=(guest||shop)?0:.021*(1-cos(phase*2))
     const radius=4+.049*sway
-    if(guest){
+    if(shop){
+      root.position.set(shop.x+shop.side*.46,0,shop.z+14+.032*sin(t))
+      root.rotation.set(.03*cos(t*1.3),-shop.side*PI/2+.09*sin(t*.9),.015*cos(t*.83),'YXZ')
+    }else if(guest){
       root.position.set(guest[0],0,guest[1]+14)
       root.rotation.set(0,guest[2]+.028*sin(t),0)
     }else{
@@ -421,9 +403,9 @@ function dancer(surface,index,ball,cube,roll,shade,guest){
     head.position.set(.012*sway,1.488,-.004)
     head.rotation.set(.036*cos(phase*2),.16*sin(phase*.5)+.12,.066*sway)
     if(guest)head.rotation.set((guest[3]==='look'?.23:.03)+.057*sin(t*2.12),.117*sin(t),.041*sin(t*.8))
+    if(shop)head.rotation.set(.025+.075*sin(t*1.4),.155*sin(t*.8),.054*sin(t*.7))
     head.updateMatrix();h.multiplyMatrices(mat,head.matrix)
-    profile(xyz,person.head,h,HEAD)
-    hairStyle()
+    portrait(h,time)
     arm(-1,pose,u,t);arm(1,pose,u,t)
   }
 }
@@ -435,23 +417,25 @@ export function makeDancers(scene) {
   const street=new T.Group()
   street.position.z=-14;street.name='夜店の来場者';scene.add(street)
   street.userData.radius=10.7
-  const cloth=new T.MeshLambertMaterial({map:atlas(),side:T.DoubleSide})
-  const skin=new T.MeshLambertMaterial()
+  const cast=portraits()
+  const map=atlas()
+  const cloth=new T.MeshLambertMaterial({map,emissiveMap:map,emissive:0x898389,side:T.DoubleSide})
+  const skin=new T.MeshLambertMaterial({emissive:0x36190f})
   const floor=new T.MeshBasicMaterial({transparent:true,depthWrite:false,map:canvas(64,c=>{
     const g=c.createRadialGradient(32,32,2,32,32,32)
     g.addColorStop(0,'#1b0d13c9');g.addColorStop(1,'#19051a00')
     c.fillStyle=g;c.fillRect(0,0,64,64)
   })})
   const shoe=new T.BoxGeometry(1,1,1),shadow=new T.PlaneGeometry(2,2)
-  function collection(parent,visitors){
-    const surf=surface(parent,cloth)
+  function collection(parent,visitors,shops,styles=[0,1,2,3,4,5,6,7,8]){
+    const surf=surface(parent,cloth,styles,!!shops)
     const parts=[
       batch(parent,visitors?new T.SphereGeometry(1,8,5):new T.SphereGeometry(1,10,7),skin,240),
       batch(parent,shoe,skin,90),
       batch(parent,new T.CylinderGeometry(1,1,2,visitors?9:12),skin,180),
       batch(parent,shadow,floor,9)
     ]
-    const people=Array.from({length:9},(_,i)=>dancer(surf,i,...parts,visitors?.[i]))
+    const people=styles.map((style,i)=>dancer(surf,i,style,...parts,visitors?.[i],shops?.[i],cast(parent,style,i+1)))
     return t=>{
       for(const b of parts)b.start()
       for(const step of people)step(t)
@@ -460,9 +444,17 @@ export function makeDancers(scene) {
     }
   }
   const dance=collection(parade),visit=collection(street,guests)
-  let lastVisit=-1
+  const staff=[0,1].map((side)=>{
+    const group=new T.Group()
+    group.name=side?'食べ物の店主':'遊びの店主';group.position.z=-14;group.userData.radius=16
+    scene.add(group)
+    const shops=booths.slice(0,14).filter((_,i)=>i%2===side)
+    return collection(group,null,shops,side?[2,3,1,8,6,0,5]:[0,4,5,6,1,7,2])
+  })
+  let lastVisit=-1,lastStaff=-1
   function animate(time){
     dance(time)
+    if(time<lastStaff||time-lastStaff>=1/30){for(const group of staff)group(time);lastStaff=time}
     // Smaller, quieter movements at the counters need fewer pose updates.
     if(time<lastVisit||time-lastVisit>=1/18){visit(time);lastVisit=time}
   }
