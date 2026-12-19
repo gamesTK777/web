@@ -1,3 +1,5 @@
+import {clipIds} from './chants.mjs?v=yuki1';
+
 // Original scores in D major / B minor. Each encoded loop has 400 ms of
 // wrapped audio on both sides so MP3 priming and padding stay outside it.
 const scores = {
@@ -13,6 +15,9 @@ export class Sound {
     this.muted=false;
     this.target='off';
     this.buffers=new Map();
+    this.spoken=true;
+    this.clips=new Map();
+    this.speechId=0;
     this.voices=new Set();
     this.turn=0;
     this.request=0;
@@ -34,11 +39,17 @@ export class Sound {
     }
     out.curve=curve;
     out.connect(this.master);
+    // Keep speech separate from the capped pool of synthesized effects.
+    this.bed=c.createGain();
+    this.bed.connect(out);
+    this.dialogue=c.createGain();
+    this.dialogue.gain.value=.92;
+    this.dialogue.connect(out);
     this.music=c.createGain();
-    this.music.connect(out);
+    this.music.connect(this.bed);
     this.effects=c.createGain();
     this.effects.gain.value=.80;
-    this.effects.connect(out);
+    this.effects.connect(this.bed);
 
     // Reuse one wind buffer and a short, wide shimmer room for all spells.
     this.wind=c.createBuffer(1,c.sampleRate*2,c.sampleRate);
@@ -55,7 +66,10 @@ export class Sound {
     const room=c.createConvolver(), send=c.createGain();
     room.buffer=ir;
     send.gain.value=.30;
-    this.effects.connect(room).connect(send).connect(out);
+    this.effects.connect(room).connect(send).connect(this.bed);
+    const echo=c.createGain();
+    echo.gain.value=.27;
+    this.dialogue.connect(echo).connect(room);
     c.addEventListener('statechange',this.refresh);
   }
 
@@ -82,6 +96,67 @@ export class Sound {
     this.muted=!!value;
     if(!this.muted)this.resume();
     this.sync();
+  }
+
+  setSpoken(enabled){
+    this.spoken=enabled;
+    if(!enabled)this.stopLine();
+    else this.warmLines();
+  }
+
+  loadLine(id){
+    if(!this.clips.has(id)){
+      const url=new URL('./audio/yuki/'+id+'.mp3',import.meta.url).href;
+      const pending=fetch(url).then(response=>{
+        if(!response.ok)throw Error('ユキの声を読み込めませんでした');
+        return response.arrayBuffer();
+      }).then(bytes=>this.ctx.decodeAudioData(bytes)).catch(()=>{
+        // A missed download leaves the balloon and the normal hit effects intact.
+        this.clips.delete(id);
+        return null;
+      });
+      this.clips.set(id,pending);
+    }
+    return this.clips.get(id);
+  }
+
+  warmLines(){
+    if(!this.ctx||!this.spoken||this.muted||document.hidden)return;
+    for(const id of clipIds)this.loadLine(id);
+  }
+
+  stopLine(){
+    this.speechId++;
+    if(!this.line)return;
+    const t=this.ctx.currentTime;
+    this.line.amp.gain.setTargetAtTime(0,t,.005);
+    this.line.src.stop(t+.024);
+    this.line=null;
+    this.bed.gain.setTargetAtTime(1,t,.06);
+  }
+
+  async speak(id){
+    const c=this.ctx;
+    if(!c||!this.spoken||this.muted||document.hidden||this.target==='off')return;
+    const start=performance.now();
+    const serial=++this.speechId;
+    const buffer=await this.loadLine(id);
+    // Never replay stale voices after a slow fetch, an interruption or a pause.
+    if(!buffer||serial!==this.speechId||document.hidden||c.state!=='running'||performance.now()-start>200)return;
+    const delay=this.line ? .025 : 0;
+    this.stopLine();
+    const src=c.createBufferSource(),amp=c.createGain();
+    src.buffer=buffer;
+    src.connect(amp).connect(this.dialogue);
+    const t=c.currentTime;
+    this.bed.gain.setTargetAtTime(.58,t,.015);
+    this.line={src,amp};
+    src.onended=()=>{
+      if(this.line?.src!==src)return;
+      this.line=null;
+      this.bed.gain.setTargetAtTime(1,c.currentTime,.085);
+    };
+    src.start(t+delay);
   }
 
   scene(name) {
@@ -116,6 +191,7 @@ export class Sound {
     const t=c.currentTime;
     const silent=this.muted || document.hidden || this.target==='off' || c.state!=='running';
     if(silent){
+      this.stopLine();
       this.master.gain.setTargetAtTime(0,t,.006);
       this.waiting=null;
       this.request++;
@@ -130,7 +206,9 @@ export class Sound {
     this.fadeTrack(t,.38);
     this.waiting=name;
     const serial=++this.request;
-    this.load(name).then(buffer=>{
+    const loading=this.load(name);
+    this.warmLines();
+    loading.then(buffer=>{
       if(serial!==this.request)return;
       this.waiting=null;
       const {volume,seconds}=scores[name];

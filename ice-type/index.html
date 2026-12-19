@@ -8,9 +8,9 @@
 <meta name="description" content="はじめてのタイピングを氷の魔法で。FとJから指の位置をおぼえ、ユキといっしょに冬の町を守ろう。">
 <link rel="icon" href="art/logo.svg">
 <link rel="preload" as="image" href="art/hero.webp">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=yuki1">
 <script defer src="../shared/site-analytics.js?v=1" data-page="ice-type"></script>
-<script type="module" src="game.mjs"></script>
+<script type="module" src="game.mjs?v=yuki1"></script>
 </head>
 <body data-view="home">
 <svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true"><defs>
@@ -33,7 +33,7 @@
  <canvas id="snow" aria-hidden="true"></canvas>
  <header>
   <a id="series" class="glass" href="../type-series/"><svg><use href="#back"/></svg>タイプシリーズ</a>
-  <div id="readout"><div class="zone"><small id="chapter"></small><b id="place"></b></div>
+  <div id="readout"><div class="zone"><div id="combo" hidden><b></b> れんぞく！</div><small id="chapter"></small><b id="place"></b></div>
     <div class="stats"><div id="hearts" aria-label="町のハート"></div><strong id="score"></strong></div>
   </div>
   <div class="tools">
@@ -54,7 +54,7 @@
    <div id="arena">
     <canvas id="battle" aria-label="ユキとけむり団のまほうバトル"></canvas>
     <div id="route"><i></i></div>
-    <div id="combo" hidden><b></b> れんぞく！</div>
+    <div id="yuki-line" hidden></div>
     <div id="target"></div>
     <div id="warning" hidden>けむり玉が くるよ！</div>
     <div id="callout" role="status"></div>

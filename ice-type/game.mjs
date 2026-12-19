@@ -1,6 +1,7 @@
 import {Battle,chapters,skills,finger,fingers} from './battle.mjs';
-import {Sound} from './sound.mjs';
-import {Stage,titleSnow,ready,loadArt,colors} from './stage.mjs';
+import {Sound} from './sound.mjs?v=yuki1';
+import {Chants} from './chants.mjs?v=yuki1';
+import {Stage,titleSnow,ready,loadArt,colors} from './stage.mjs?v=yuki1';
 
 const $=s=>document.querySelector(s);
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
@@ -14,12 +15,15 @@ const best=chapters.map((_,i)=>({
   score:Math.max(0,Math.floor(Number(memory.records?.[i]?.score)||0))
 }));
 let introduced=memory.intro===true, muted=memory.muted===true;
+let voice=memory.voice!==false;
+const balloon=$('#yuki-line');
+let chants, lineUntil=0;
 let guide=[0,1,2].includes(memory.guide)?memory.guide:0;
 let review=String(memory.review||'').replace(/[^A-Z]/g,'').slice(0,26);
 let charm=Number.isInteger(memory.charm)&&best[memory.charm]?.stars?memory.charm:-1;
 let saved=true;
 function save(){
-  try{localStorage.setItem(storage,JSON.stringify({intro:introduced,muted,guide,records:best,review,charm}));saved=true;}
+  try{localStorage.setItem(storage,JSON.stringify({intro:introduced,muted,voice,guide,records:best,review,charm}));saved=true;}
   catch{saved=false;}
 }
 let screen='home', modal='',game,stage,last=0,request=0,noticeUntil=0;
@@ -33,6 +37,8 @@ const count=()=>best.filter(b=>b.stars).length;
 const stars=n=>'<div class="stars" aria-label="星 '+n+'こ">'+[1,2,3].map(i=>'<span class="'+(i<=n?'lit':'')+'">'+icon('star')+'</span>').join('')+'</div>';
 
 function activeView(view){
+  balloon.hidden=true;
+  sound.stopLine();
   screen=view;
   document.body.dataset.view=view;
   field.hidden=view==='home';
@@ -51,7 +57,7 @@ function soundUI(){
   $('#sound').setAttribute('aria-label',muted?'音を出す':'音を消す');
   $('#sound').dataset.muted=String(muted);
 }
-function menuMusic(){sound.resume();sound.scene('menu');}
+function menuMusic(){sound.stopLine();sound.resume();sound.scene('menu');}
 function close(){
   modal='';
   if(panel.open)panel.close();
@@ -93,13 +99,24 @@ function help(){
     '<h3>① ゆびの おきかた</h3><p>人さしゆびは 左が <b>F</b>、右が <b>J</b>。左手は A S D F、右手は J K L と L の右にあるキーが おうち。打ったら もどしてね。なれたら 手もとを見ずに 画面を見よう。</p>'+
     '<h3>② 文字を 1つ おそう</h3><p>光る文字と おなじキーをポン！ 大文字も Shift はいらないよ。ボスは左から じゅんばんに。まちがえても 何度でも OK。画面のキーも おせるよ。<br>ガイドは「オン」「自動」「オフ」の順に切りかわるよ。「自動」は4れんぞくで ヒントが消えるよ。</p>'+
     '<h3>③ まほうを えらぼう</h3><p><b>1</b>　30で こおりのかべ。けむり玉を2回ふせぐ。<br><b>2</b>　60で ふぶき。2人を こおらせる。<br><b>3</b>　100で アイスボム。見える全員を こおらせる。<br>ボスには ふぶきで5秒、ボムで10秒 こうげきを止めるよ。ボタンでも、スペースキーで今いちばん強いわざを出しても OK！</p>'+
-    '<h3>④ 星を あつめよう</h3><p>クリアで★1つ。正しく打てた文字が75％で★2つ、90％で4れんぞくもできたら★3つ。時間は気にしなくていいよ。ハートがなくなっても 助けがくるよ。</p></div>'+
+    '<h3>④ 星を あつめよう</h3><p>クリアで★1つ。正しく打てた文字が75％で★2つ、90％で4れんぞくもできたら★3つ。時間は気にしなくていいよ。ハートがなくなっても 助けがくるよ。</p>'+
+    '<h3>⑤ ユキと いっしょに となえよう！</h3><p>5れんぞくで こおりのあらし！ ボスの さいごの文字には とくべつな じゅもんが あるよ。声だけ けしたいときは「ひとやすみ」で「ユキの声」を オフにしてね。</p><small>ユキの声　VOICEVOX:四国めたん</small></div>'+
     (screen==='home'?button('指のおきかた から','intro','primary'):button('もどる','pause','primary')));
 }
 function pause(){
   if(!game||game.finished||screen==='home')return;
   sound.scene('off');
-  popup('pause','ひとやすみ',button('つづける','resume','primary')+button('あそびかた','help')+button('もういちど','retry')+button('タイトルへ','home'));
+  balloon.hidden=true;
+  chants.freeAt=0;
+  popup('pause','ひとやすみ',button('つづける','resume','primary')+
+    '<button class="glass" id="voice-toggle" data-action="voice"></button>'+
+    button('あそびかた','help')+button('もういちど','retry')+button('タイトルへ','home'));
+  voiceUI();
+}
+function voiceUI(){
+  const toggle=$('#voice-toggle');
+  toggle.setAttribute('aria-pressed',String(voice));
+  toggle.innerHTML=icon(voice?'audio':'mute')+'ユキの声　'+(voice?'オン':'オフ');
 }
 function resume(){
   close();sound.resume();sound.scene(screen==='lesson'?'menu':mode());
@@ -113,6 +130,8 @@ function dismiss(){
 function result(){
   const g=game,i=g.stage.index;
   sound.scene('menu');sound.play('star');
+  balloon.hidden=true;
+  sound.speak('win');
   const retry=button('もういちど','retry');
   const proceed=i<0||i===chapters.length-1?button('ステージへ','levels','primary'):button('つぎの町へ','level-'+(i+1),'primary');
   const line='<p class="prize">'+icon('burst')+(i<0?'にがてな文字に チャレンジできたね！':g.stage.gem+(g.unlocked?' を てにいれた！':' の町を まもった！'))+'</p>';
@@ -128,6 +147,11 @@ function practice(){
   start({...chapters[0],index:-1,name:'おさらい',count:Math.max(8,letters.length),keys:letters,boss:(letters+letters).slice(0,3)},false);
 }
 function action(name){
+  if(name==='voice'){
+    voice=!voice;
+    sound.setSpoken(voice);
+    voiceUI();save();return;
+  }
   if(name.startsWith('level-')){const i=Number(name.slice(6));start(chapters[i],i===0&&!introduced);return;}
   const actions={home,help,levels,review:practice,intro:()=>start(chapters[0],true),retry:()=>start(game.stage,screen==='lesson'),resume,pause};
   actions[name]?.();
@@ -136,8 +160,19 @@ function message(text,seconds=1.24){
   $('#callout').textContent=text;
   noticeUntil=game.time+seconds;
 }
+function say(type,data){
+  const line=chants.pick(type,data,game);
+  if(!line)return;
+  balloon.dataset.kind=line.kind;
+  balloon.dataset.clip=line.id;
+  balloon.innerHTML='<span>'+line.text.split(' ').map(part=>'<b>'+part+'</b>').join(' ')+'</span>';
+  balloon.hidden=false;
+  lineUntil=line.until;
+  sound.speak(line.id);
+}
 function event(type,data){
   stage.event(type,data);
+  if(['cast','wall','blizzard','bomb','rescue'].includes(type))say(type,data);
   if(type==='cast'){
     sound.play('hit');sound.play(data.spell);
     if(data.combo&&data.combo%5===0)message(data.combo+' れんぞく！　こおりのあらし');
@@ -184,6 +219,7 @@ async function start(s,intro=false){
   }
   if(id!==request)return;
   game=new Battle(s,event);
+  chants=new Chants();
   stage=new Stage($('#battle'),$('#target'),game,charm);
   $('#loading').hidden=true;
   trial=errors=0;
@@ -354,6 +390,7 @@ function frame(ms){
     if(screen==='play'){
       const hp=game.hearts,shield=game.shield;
       game.tick(dt);
+      if(!balloon.hidden&&game.time>=lineUntil)balloon.hidden=true;
       if(game.hearts!==hp||game.shield!==shield)update();
       stage.render(dt);
       $('#warning').hidden=game.finished||(!game.shot&&game.threat<.79);
@@ -363,6 +400,7 @@ function frame(ms){
   }
   requestAnimationFrame(frame);
 }
+sound.setSpoken(voice);
 sound.setMuted(muted);
 soundUI();
 activeView('home');

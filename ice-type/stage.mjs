@@ -6,6 +6,7 @@ const ease=v=>1-(1-clamp(v))**3;
 const seed=n=>{const a=Math.sin(n*2.217+8)*2544.23;return a-Math.floor(a);};
 export const colors=['#79ffe0','#ffad73','#84c6ff','#bba3ff','#ff98d6','#ffe071'];
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const compactScreen=matchMedia('(max-aspect-ratio:6/5)');
 const sources={};
 export function loadArt(key){
   if(!sources[key]) {
@@ -125,6 +126,31 @@ function swirl(c,x,y,r,age,power,hue){
   c.restore();
 }
 
+// Aurora Burst. Unfurl the three ribbons over the rooftops on the last letter.
+function aurora(c,w,h,age){
+  const fade=clamp(Math.min(age*3.6,(1.73-age)*2.5));
+  c.save();
+  c.globalCompositeOperation='screen';
+  for(const [i,color] of ['#40ffda','#5fcaff','#e38bff'].entries()){
+    const ribbon=c.createLinearGradient(0,0,0,h*.52);
+    ribbon.addColorStop(0,color+'00');ribbon.addColorStop(1,color);
+    const drift=calm?0:Math.sin(age*3+i)*h*.045;
+    c.save();c.translate(0,i*h*.056+drift);
+    c.beginPath();c.moveTo(0,h*.27);
+    c.bezierCurveTo(w*.32,h*.04,w*.53,h*.83,w,h*.21);
+    c.lineTo(w,0);c.lineTo(0,0);c.closePath();
+    c.globalAlpha=fade*(calm?.17:.46);c.fillStyle=ribbon;c.fill();
+    c.globalAlpha*=.82;c.strokeStyle=color;c.lineWidth=h*.004;c.stroke();
+    c.restore();
+  }
+  if(!calm)for(let i=0;i<32;i++){
+    const size=h*(.008+seed(i+26)*.032);
+    c.globalAlpha=fade*(.52+.48*Math.sin(age*8+i));
+    glint(c,seed(i+44)*w,h*(.09+seed(i+62)*.54+age*.06),size,age+i);
+  }
+  c.restore();
+}
+
 // Bounds and pelvis anchors of the six hand-drawn poses. The raised glove
 // in frame 4 and bent knees in frame 1 deliberately change character height.
 const heroine=[[14,0,403,494,302,488],[536,32,951,492,810,482],[1026,35,1525,486,1265,479],
@@ -184,6 +210,7 @@ export class Stage {
     const now=this.spell,age=now?t-now.at:99;
     const ultimate=this.special?t-this.special.at:99;
     const won=this.won===null?-1:t-this.won;
+    if(won>=0)aurora(c,w,h,won);
     let pose=0;
     if(ultimate<.79)pose=4;
     else if(age<.06)pose=1;
@@ -308,6 +335,15 @@ export class Stage {
       }
       const spell=a.spell||a.type;
       const x=(a.unit?.x??.71)*w;
+      if(spell==='storm'&&d<1&&!calm){
+        // A chain of five sparkling stars arcs from Yuki to the frozen target.
+        for(let i=0;i<5;i++){
+          const u=clamp((d-.055*i)*1.6);
+          const lift=Math.sin(u*pi);
+          glint(c,handX+(x-handX)*u,handY+size*(.22*u-.32*lift),
+            size*.103*lift,u*pi,i%2?hue:'#ffef84');
+        }
+      }
       if((spell==='blizzard'||spell==='storm')&&d<.72) {
         const rad=a.removed||spell==='storm'?Math.min(w*.28,size*1.36):size*.63;
         const value=clamp(Math.sin(d/.72*pi)*1.4);
@@ -327,11 +363,12 @@ export class Stage {
         fragments(c,x,h*.59,w*.47,d/1.1,calm?12:92,'#e7ffff');
       }
     }
-    if(ultimate<.89&&!calm) {
+    if(ultimate<1.3&&!calm&&won<0) {
       // Diagonal anime cut-in on the caster's side, clear of the next prompt.
-      const f=clamp(Math.min(ultimate*9,(.89-ultimate)*6));
+      const f=clamp(Math.min(ultimate*9,(1.3-ultimate)*6));
       const aw=w*.43,ah=Math.min(h*.32,w*.19);
-      c.save();c.translate((f-1)*aw,top+9);c.globalAlpha=f;
+      const underLine=compactScreen.matches&&ground-size-top<ah+Math.max(68,w*.15);
+      c.save();c.translate((f-1)*aw,underLine?ground-size:top+9);c.globalAlpha=f;
       poly(c,[0,ah*.13,aw,0,aw*.81,ah*.79,0,ah],hue);
       c.clip();c.drawImage(sources.hero,898,95,637,306,0,-ah*.2,aw,ah*1.25);
       c.restore();
