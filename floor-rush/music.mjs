@@ -1,8 +1,8 @@
-import { harmony } from './harmony.mjs?v=duo1';
-import { buildKit } from './instruments.mjs?v=duo1';
+import { harmony } from './harmony.mjs?v=sync1';
+import { buildKit } from './instruments.mjs?v=sync1';
 
-// Only the selected song occupies a decoded audio buffer. Effects have a
-// separate gain path and never interrupt or attenuate the vocal recording.
+import { splitMix, PlayClock } from './performance.mjs?v=sync1';
+
 function musicUrl(id) {
   return new URL('./audio/'+id+'.mp3',import.meta.url).href;
 }
@@ -11,10 +11,7 @@ export class Sound {
   constructor(options) {
     this.options = options;
     this.active = new Set();
-    this.nextFill = 0;
     this.takes=[0,0,0,0];
-    this.nextAnswer=0;
-    this.lastTap=-1;
     this.held = [null,null,null,null];
   }
 
@@ -84,19 +81,26 @@ export class Sound {
     return this.ctx.decodeAudioData(await response.arrayBuffer());
   }
 
-  async prepare(id) {
+  async prepare(track) {
     await this.enable();
+    const {id}=track;
     if(this.id===id) return this.loading;
     this.request?.abort();
     this.id=id;
+    this.mix=null;
     this.request=new AbortController();
-    // The sample bank survives a quick switch between song previews.
+    const {signal}=this.request;
     this.rack ??= this.decode('rack').catch(error=>{this.rack=null;throw error;});
-    const task=this.loading=Promise.all([this.decode(id,this.request.signal),this.rack])
-      .then(([song,rack])=>{
-        if(this.loading===task) this.kit=buildKit(rack,id);
-        return song;
-      });
+    const task=this.loading=Promise.all([
+      this.decode(id,signal),this.rack,
+      this.decode('keys/'+id,signal),
+      import('./audio/keys/'+id+'.mjs?v=sync1')
+    ]).then(([master,rack,bank,{default:layout}])=>{
+      if(this.loading!==task) throw new DOMException('選曲を変更しました','AbortError');
+      this.kit=buildKit(rack,id);
+      this.mix=splitMix(this.ctx,master,bank,track,layout);
+      return this.mix.master;
+    });
     try {
       return await task;
     } catch(error) {
@@ -105,7 +109,11 @@ export class Sound {
     }
   }
 
-  start(buffer, offset, wait, previewEnd) {
+  preview() {
+    return this.start(this.mix.preview,0,0,0);
+  }
+
+  start(buffer, offset, wait, countIn) {
     this.stop();
     const ctx = this.ctx;
     const src = ctx.createBufferSource();
@@ -115,25 +123,28 @@ export class Sound {
     fade.connect(this.music);
     const begin = ctx.currentTime + wait;
     this.origin = begin-offset;
+    this.clock = new PlayClock(ctx,this.origin);
     fade.gain.setValueAtTime(0,begin);
-    fade.gain.linearRampToValueAtTime(1,begin+(previewEnd ? .25 : .015));
-    if (previewEnd) {
-      const end = begin+previewEnd-offset;
+    fade.gain.linearRampToValueAtTime(1,begin+(countIn ? .015 : .25));
+    if (!countIn) {
+      const end = begin+buffer.duration;
       fade.gain.setValueAtTime(1,end-.7);
       fade.gain.linearRampToValueAtTime(0,end);
-      src.start(begin,offset,previewEnd-offset);
+      src.start(begin,0,buffer.duration);
     } else {
       src.start(begin,offset);
+      // Schedule the entire count-in once. Frame delays, output latency and
+      // manual judgement compensation should never cause a second click.
+      if(this.options.sfx) for(let i=0;i<countIn;i++)
+        this.play(this.kit.drum(4,0,.82),.22,0,begin-wait+i*wait/countIn);
     }
     this.src = src;
     this.fade = fade;
     return src;
   }
 
-  time() {
-    const ctx = this.ctx;
-    const playbackDelay = Math.min(.35,ctx.outputLatency || 0);
-    return ctx.currentTime - this.origin - playbackDelay;
+  time(timestamp) {
+    return this.clock.read(timestamp);
   }
 
   stop() {
@@ -142,10 +153,7 @@ export class Sound {
       for(const voice of this.active) this.cut(voice,t);
       this.active.clear();
       this.held.fill(null);
-      this.nextFill=0;
       this.takes.fill(0);
-      this.nextAnswer=0;
-      this.lastTap=-1;
     }
     if(!this.src) return;
     const t=this.ctx.currentTime;
@@ -162,7 +170,7 @@ export class Sound {
     this.active.delete(voice);
   }
 
-  // Every hit starts immediately. Only the stereo replies use the beat clock.
+  // Short, quiet articulation used when the sampled sound has a soft onset.
   play(sample,level,pan,time,length=sample.span) {
     const {ctx}=this;
     if(this.active.size>=40) this.cut(this.active.values().next().value,ctx.currentTime);
@@ -193,117 +201,67 @@ export class Sound {
     return map[Math.max(0,Math.min(map.length-1,Math.floor(beat+.06)))];
   }
 
-  count() {
-    if(this.options.sfx) this.play(this.kit.drum(4,0,.82),.22,0,this.ctx.currentTime);
+  ghost(lane) {
+    if(this.options.sfx) this.play(this.kit.drum(4),.037,(lane-1.5)*.18,this.ctx.currentTime,.046);
   }
 
-  ghost(lane,beat=0) {
-    if(!this.options.sfx) return;
-    const t=this.ctx.currentTime, pan=(lane-1.5)*.18;
-    // An unscored touch still plays the lane, without the success accent.
-    this.play(this.kit.drum(this.kit.drums[lane]),.075,pan,t,.101);
-    this.play(this.kit.tone(this.kit.sounds[lane],this.chord(beat)[lane]-(lane===0?12:0)),.06,pan,t,.116);
+  strike(note,when,skip,force) {
+    const {ctx,mix}=this;
+    const clip=mix.keys[note.index];
+    if(skip>=clip.span) return;
+    const src=ctx.createBufferSource(),gate=ctx.createGain();
+    src.buffer=mix.bank;
+    src.connect(gate).connect(this.fx);
+    gate.gain.setValueAtTime(0,when);
+    gate.gain.linearRampToValueAtTime(force,when+(skip>.025?.008:.001));
+    const voice={src,gate};
+    this.active.add(voice);
+    src.onended=()=>this.active.delete(voice);
+    src.start(when,clip.offset+skip,clip.span-skip);
+    if(note.length) this.held[note.lane]=voice;
   }
 
-  tap(lane,long,{beat,grade,combo,rush,bpm,duration,accent,energy=.6}) {
+  tap(note,grade,beat) {
     if(!this.options.sfx) return;
-    const t=this.ctx.currentTime, step=60/bpm;
-    const kit=this.kit;
-    const pan=[0,-.27,.22,.35][lane];
-    const chord=this.chord(beat);
-    const onBeat=Math.abs(beat-Math.round(beat))<.11;
+    const {part,index,lane,length,accent}=note;
+    const {ctx,kit}=this;
+    const now=ctx.currentTime;
+    const target=this.origin+note.time-.008;
+    // There is no second kick on top of the record. Trigger the missing
+    // attack directly. Keep tonal tails phase-locked to the backing.
+    const when=Math.max(now,Math.min(now+.012,target));
+    const slip=Math.max(0,when-target);
+    const skip=length || (part>=2 && slip<.115) ? slip : 0;
+    const weight=[1,.92,.83][grade];
+    this.strike(note,when,skip,1.49*weight);
+    const force=weight*(.64+.43*accent),pan=(lane-1.5)*.14;
     const take=this.takes[lane]++%2;
-    const power=accent ?? (onBeat ? .88 : .59);
-    const pair=t-this.lastTap<.046;
-    this.lastTap=t;
-    const force=[1,.82,.64][grade]*(.73+.37*power)*(.85+.21*energy)*(pair ? .82 : 1);
-    const level=force*[.455,.28,.285,.25][lane];
-    const midi=chord[lane]-(lane===0 ? 12 : 0);
-    const sound=kit.sounds[lane];
-    const wide=this.id==='bloom'||this.id==='sunrise';
-    const dry=step*kit.length[lane]*(.87+.19*power);
-    const drum=kit.drums[lane];
-    // Low impact, backbeat, syncopated top, and a wide reply. Variations
-    // share pitch with the recording, while percussion can move a little.
-    this.play(kit.drum(drum,take,1+take*.027),force*[.48,.51,.42,.42][lane],pan*.55,t);
-    this.play(kit.tone(sound,midi),level,pan,t,dry);
-    if(lane===1 || lane===3) {
-      const partner=lane===1?chord[2]:chord[1];
-      // Layer a contrasting chord colour, leaving the backbeat exposed.
-      const layer=sound==='brass' ? 'ivory' : sound;
-      this.play(kit.tone(layer,partner),level*.77,-pan,t+.004,dry);
-      if(lane===3 || power>.84) this.play(kit.tone(layer,chord[0]),level*.59,0,t,dry);
-      if(lane===3) this.play(kit.tone('sky',partner+12),level*.43,-.46,t+.006,dry*1.32);
-    }
-    if(grade===0) {
-      // Tight tick on the impact, open stereo wash on a strong attack.
-      if(lane!==2) this.play(kit.drum(4,take,1.16),force*.19,-pan,t,.085);
-      if(pair || (power>.76 && drum!==5)) {
-        this.play(kit.drum(5,take,pair ? .91 : 1.19),force*(pair ? .28 : .19),-pan,t,pair ? .49 : .30);
-      }
-      if(lane===2) this.play(kit.tone('pluck',midi+12),level*.58,-pan,t+.006,dry*1.35);
-    }
-    if(long) {
-      const voice=this.play(kit.tone('pad',chord[lane]),.193*force,pan,t,duration+.06);
-      this.held[lane]={voice,midi:chord[lane],pan};
-    }
-    // A short answer grows out of a streak. Reserve the space between
-    // kicks for a chopped pickup, and avoid triggering twice on a chord.
-    if(!pair && grade===0 && (rush || combo>=10) && t>=this.nextAnswer) {
-      const bright=wide || this.id==='orbit';
-      const delay=step*(bright ? .75 : .5);
-      const when=t+delay;
-      this.nextAnswer=t+step*(rush ? .9 : 1.86);
-      const next=this.chord(beat+delay/step);
-      if(bright || lane>0) {
-        this.play(kit.tone(bright?'pluck':'ivory',next[(lane+1)%3+1]),force*kit.tail,-pan*1.65,when,step*.41);
-      } else {
-        this.play(kit.tone('bass',next[0]-12),force*.18,0,when,step*.31);
-      }
-      if(rush || combo>=25)
-        this.play(kit.drum(4,take,1.05),force*.115,-.32,t+step*.25,.08);
-      if(rush && bright)
-        this.play(kit.tone('sky',this.chord(beat+1)[2]+12),.08*force,.45,t+step,step*.48);
+    if(part<=1) {
+      this.play(kit.drum(part===0?0:1,take),force*(part===0?.14:.18),pan,when,.11);
+    } else {
+      const pitch=this.mix.keys[index].pitch;
+      const tone=part===2?'bass':part===4?'pluck':kit.sounds[lane||1];
+      const midi=part===2?this.chord(beat)[0]-12 : pitch||this.chord(beat)[lane];
+      this.play(kit.tone(tone,midi),force*(part===4?.29:.19),pan,when,part===4?.21:.145);
+      this.play(kit.drum(4,take),force*.104,pan,when,.065);
     }
   }
 
-  release(lane,success,beat) {
-    const held=this.held[lane];
+  restoreHolds(notes,offset) {
+    if(!this.options.sfx) return;
+    for(const n of notes) if(n && n.end>offset) {
+      const start=Math.max(offset,n.time-.008);
+      this.strike(n,this.origin+start,start-n.time+.008,1.49);
+    }
+  }
+
+  release(lane,success) {
+    const voice=this.held[lane];
     this.held[lane]=null;
-    const t=this.ctx.currentTime;
-    if(held && this.active.has(held.voice)) this.cut(held.voice,t);
-    if(success && this.options.sfx) {
-      const midi=this.chord(beat)[lane];
-      this.play(this.kit.tone('pluck',midi+ (midi<70?12:0)),.21,-(held?.pan||0),t,.26);
-      this.play(this.kit.drum(5,1,1.22),.17,held?.pan||0,t,.32);
-    }
+    if(!success && this.active.has(voice)) this.cut(voice,this.ctx.currentTime);
   }
 
-  flourish({beat,bpm},big) {
-    const t=this.ctx.currentTime;
-    if(!this.options.sfx || t<this.nextFill) return;
-    const step=60/bpm;
-    this.nextFill=t+step*1.45;
-    const smooth=this.id==='bloom'||this.id==='orbit'||this.id==='sunrise';
-    // Chopped echoes fan out across the stereo image, then land on the
-    // next downbeat with a reversed cymbal. The vocal bus stays untouched.
-    const span=step*(Math.floor(beat+.32)+1-beat);
-    const end=t+span;
-    this.play(this.kit.drum(5,0,big ? .91 : 1.18),big ? .25 : .18,0,t);
-    if(big) this.play(this.kit.drum(6,0,.4/span),.155,0,t);
-    for(const [i,key] of (smooth?[1,3,2]:[2,2,1]).entries()) {
-      const chord=this.chord(beat+i*.25);
-      this.play(this.kit.tone(smooth?'pluck':'brass',chord[key]+(smooth&&key===1?12:0)),(.18-.032*i)*(big?1:.77),-.54+i*.54,t+step*i*.25,step*.255);
-    }
-    if(big) {
-      this.play(this.kit.drum(7,0,.83),.095,.07,end,.22);
-      this.play(this.kit.drum(5,1,.8),.236,0,end);
-    }
-  }
-
-  milestone(info) { this.flourish(info,info.combo%50===0); }
-
-  cheer(info) {
-    this.flourish(info,true);
+  cheer() {
+    if(this.options.sfx) this.play(this.kit.drum(5,1,.91),.21,0,this.ctx.currentTime);
   }
 }

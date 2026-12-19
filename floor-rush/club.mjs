@@ -1,6 +1,6 @@
-import { SparkShow } from './spark.mjs';
+import { SparkShow } from './spark.mjs?v=sync1';
 import { drawCrowd } from './crowd.mjs';
-import { grades, gradeColors } from './rhythm.mjs?v=duo1';
+import { grades, gradeColors } from './rhythm.mjs?v=sync1';
 
 const pi=Math.PI;
 const tau=pi*2;
@@ -12,6 +12,7 @@ const palettes={
   bloom:['#ff458a','#ff9464','#c078ff','#67ddff']
 };
 const lime='#daff20';
+const travelSeconds=1.48;
 
 function picture(file) {
   const image=new Image();
@@ -126,7 +127,7 @@ function beam(c,x,y,width,height,color,long) {
   c.translate(x,y);
   const r=Math.min(height*.45,8);
   c.fillStyle=color;
-  c.shadowBlur=12;
+  c.shadowBlur=9;
   c.shadowColor=color;
   c.beginPath();
   c.roundRect(-width/2,-height/2,width,height,r);
@@ -135,13 +136,13 @@ function beam(c,x,y,width,height,color,long) {
   c.fillStyle='white';
   c.globalAlpha=.85;
   c.beginPath();
-  c.roundRect(-width*.47,-height*.32,width*.94,height*.3,r);
+  c.roundRect(-width*.47,-height*.15,width*.94,height*.30,r);
   c.fill();
   if(long) {
     c.globalAlpha=1;
     c.fillStyle='#170f29';
     c.beginPath();
-    c.roundRect(-width*.15,-height*.17,width*.30,height*.42,height*.2);
+    c.roundRect(-width*.15,-height*.21,width*.30,height*.42,height*.2);
     c.fill();
   }
   c.restore();
@@ -170,6 +171,8 @@ export class Club {
     this.padY=h-Math.max(48,Math.min(h*.128,94));
     this.line=this.padY-Math.min(39,h*.056);
     this.horizon=h*(w<h?.305:.346);
+    this.pixelsPerSecond=(this.line-this.horizon)*this.options.speed/travelSeconds;
+    this.barHeight=Math.max(6,Math.min(21,(this.line-this.horizon)*.044));
     this.pads.style.width=this.trackWidth+'px';
     this.cache=null;
   }
@@ -264,21 +267,14 @@ export class Club {
     this.show.peak={combo,start:time};
   }
 
-  // Stable projection: camera motion affects the floor and audience, never the targets.
-  width(p) { return this.trackWidth*(.245+.755*p); }
-  x(lane,p) { return this.w*.5 + (lane-1.5)*this.width(p)/4; }
-  y(p) { return this.horizon+(this.line-this.horizon)*p; }
+  // All four lane centers match the touch strips for the entire trip. Time
+  // zero is the center of the white line. Never clamp late notes to that line.
+  x(lane) { return this.w*.5 + (lane-1.5)*this.trackWidth/4; }
+  y(secondsLeft) { return this.line - secondsLeft*this.pixelsPerSecond; }
 
   background(c,beat,energy,rush,pulse,calm) {
     const {w,h}=this;
-    const angle=calm ? 0 : .014*Math.sin(beat*pi/2)+.012*this.charge*(this.lane-1.5);
-    const bob=calm ? 0 : .009*h*Math.sin(beat*tau)+pulse*.006*h;
     c.save();
-    c.translate(w*.5,h*.5+bob);
-    c.rotate(angle);
-    const zoom=1.056+(calm ? 0 : .019*pulse+.016*this.charge);
-    c.scale(zoom,zoom);
-    c.translate(-w/2,-h/2);
     if(venue.naturalWidth) {
       if(!this.cache) {
         const image=this.cache=document.createElement('canvas');
@@ -340,26 +336,27 @@ export class Club {
     c.restore();
   }
 
-  road(c,time,approach,pulse) {
-    const {horizon,line,w,h,round,lanes}=this;
-    const bottom=1+(h-line)/(line-horizon);
-    const span=this.width(bottom)/2;
-    const top=this.width(0)/2;
+  road(c,time) {
+    const {horizon,line,h,round,lanes,trackWidth}=this;
+    const left=this.x(-.5),right=this.x(3.5);
     const dark=c.createLinearGradient(0,horizon,0,h);
-    dark.addColorStop(0,'#10071ad4');
-    dark.addColorStop(.73,'#0a041bec');
-    dark.addColorStop(1,'#080414e0');
-    poly(c,[w/2-top,horizon,w/2+top,horizon,w/2+span,h,w/2-span,h],dark);
+    dark.addColorStop(0,'#10071a94');
+    dark.addColorStop(.63,'#0a041bd9');
+    dark.addColorStop(1,'#080414f5');
+    c.fillStyle=dark;
+    c.fillRect(left,horizon,trackWidth,h-horizon);
     for(let i=0;i<=4;i++){
       const edge=i===0||i===4;
-      segment(c,this.x(i-.5,0),horizon,this.x(i-.5,bottom),h,
+      const x=this.x(i-.5);
+      segment(c,x,horizon,x,h,
         edge ? (i===0?lanes[0]:lanes[3]) : '#af99eb77',edge ? 2.5:1.2);
+      if(i<4) segment(c,x+2,horizon,this.x(i+.5)-2,horizon,lanes[i]+'b8',2);
     }
     const from=Math.max(0,Math.floor(round.beat));
     for(let i=from;i<round.chart.beats.length;i++){
-      const p=1-(round.chart.beats[i]-time)/approach;
-      if(p<0) break;
-      segment(c,this.x(-.5,p),this.y(p),this.x(3.5,p),this.y(p),i%4?'#ddbdff25':'#f8d9ff59',1.5);
+      const y=this.y(round.chart.beats[i]-time);
+      if(y<horizon) break;
+      if(y<=line) segment(c,left,y,right,y,i%4?'#ddbdff25':'#f8d9ff59',1.5);
     }
     for (let i=0;i<4;i++){
       const glowLevel=Math.max(this.pulses[i],round.held[i] ? .76 : 0,this.down[i] ? .28 : 0);
@@ -369,22 +366,23 @@ export class Club {
         shaft.addColorStop(1,lanes[i]+'00');
         c.save();
         c.globalAlpha=glowLevel*(this.options.calm?.24:.61);
-        poly(c,[this.x(i-.5,0),horizon,this.x(i+.5,0),horizon,this.x(i+.5,1),line,this.x(i-.5,1),line],shaft);
+        c.fillStyle=shaft;
+        c.fillRect(this.x(i-.5),horizon,trackWidth/4,line-horizon);
         c.restore();
       }
     }
     c.save();
     c.shadowColor='#ffdcba';c.shadowBlur=11;
-    segment(c,this.x(-.5,1),line,this.x(3.5,1),line,'#fff',3+pulse*1.8);
+    segment(c,left,line,right,line,'#fff',3);
     c.restore();
     if(!this.options.calm) this.show.draw(c,this,time,lanes);
     for(let i=0;i<4;i++){
       const keyWidth=this.trackWidth/4;
-      const x=this.x(i,1);
+      const x=this.x(i);
       const pressed=this.down[i] || round.held[i];
       const r=Math.max(8,Math.min(26,h*.036));
       const thick=clamp(this.pulses[i]+(pressed?.4:0));
-      const padY=this.padY+thick*3;
+      const padY=this.padY;
       const padH=Math.min(r*1.78,keyWidth*.68);
       c.save();
       c.translate(x,padY);
@@ -399,26 +397,26 @@ export class Club {
     }
   }
 
-  notes(c,time,approach) {
-    const {round,lanes}=this;
+  notes(c,time) {
+    const {round,lanes,horizon,line,barHeight}=this;
+    const width=this.trackWidth*.21;
     for(let i=round.first;i<round.notes.length;i++){
       const note=round.notes[i];
       const {lane,state}=note;
-      if(note.time-time>approach) break;
       if(state==='done'||state==='miss') continue;
-      const p=state==='holding'?1:1-(note.time-time)/approach;
+      const y=state==='holding'?line:this.y(note.time-time);
+      if(y<horizon) break;
+      const x=this.x(lane);
       const fill=lanes[lane];
-      const width=this.width(p)*.215;
       if(note.length) {
-        const tail=clamp(1-(note.end-time)/approach);
-        const size=this.width(tail)*.073;
-        const x=this.x(lane,tail);
-        const end=this.x(lane,p);
-        poly(c,[x-size,this.y(tail),x+size,this.y(tail),end+width*.36,this.y(p),end-width*.36,this.y(p)],fill+'9a');
-        segment(c,x,this.y(tail),end,this.y(p),'#ffffffbd',3);
-        segment(c,x-size,this.y(tail),x+size,this.y(tail),'#fff',4);
+        const tail=this.y(note.end-time),top=Math.max(horizon,tail);
+        const size=width*.32;
+        c.fillStyle=fill+'9a';
+        c.fillRect(x-size,top,size*2,y-top);
+        segment(c,x,top,x,y,'#ffffffbd',3);
+        if(tail>=horizon) segment(c,x-size,tail,x+size,tail,'#fff',4);
       }
-      beam(c,this.x(lane,p),this.y(p),width,Math.min(30,Math.max(8,this.h*.025*(.6+p*.72))),fill,note.length);
+      beam(c,x,y,width,barHeight,fill,note.length);
     }
   }
 
@@ -451,7 +449,6 @@ export class Club {
     this.background(c,beat,energy,rush,pulse,calm);
     if(!calm) this.show.stage(c,w,h,time);
     this.shower(c,time);
-    const approach=({easy:1.95,normal:1.48,hard:1.24})[this.song.level]/options.speed;
     for(let side=0;side<2;side++){
       const arm=this.arms[side];
       const hold=round.held[side*2] || round.held[side*2+1];
@@ -463,8 +460,8 @@ export class Club {
       arm.lift=clamp(arm.lift+arm.velocity*dt);
       player(c,w,h,side,arm,beat,calm);
     }
-    this.road(c,time,approach,pulse);
-    this.notes(c,time,approach);
+    this.road(c,time);
+    this.notes(c,time);
     this.effects(c,time);
   }
 }

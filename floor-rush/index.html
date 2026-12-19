@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0b051c">
   <title>FLOOR RUSH｜TK777 ARCADE</title>
-  <meta name="description" content="英語ボーカルのクラブチューン全5曲。キーボードとタッチでフロアを沸かせよう！ 新曲 Switch It と Laser Bloom は NORMAL 専用。">
+  <meta name="description" content="英語ボーカルのクラブチューン全5曲。曲ごとに仕上げた譜面を、キーボードやタッチで演奏しよう！">
   <link rel="preload" as="image" href="art/hero.webp">
-  <link rel="stylesheet" href="club.css?v=duo1">
+  <link rel="stylesheet" href="club.css?v=sync1">
   <script defer src="../shared/site-analytics.js?v=1" data-page="floor-rush"></script>
-  <script type="module" src="game.mjs?v=duo1"></script>
+  <script type="module" src="game.mjs?v=sync1"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
@@ -41,20 +41,19 @@
             <button id="listen" aria-pressed="false"><svg><use href="#headset"/></svg><span>試聴</span></button>
           </div>
           <div id="songs" role="group" aria-label="楽曲"></div>
-          <div id="levels" role="group" aria-label="難易度">
-            <button value="easy">EASY</button>
-            <button value="normal">NORMAL<span class="only">専用</span></button>
-            <button value="hard">HARD</button>
+          <div class="track-stats" aria-live="polite" aria-atomic="true">
+            <span><b class="note-count"></b> NOTES</span>
+            <div id="density" aria-hidden="true"></div>
+            <span>BEST SCORE <b id="best"></b></span>
           </div>
           <button id="go" class="action"><svg><use href="#start"/></svg>PLAY<i></i></button>
-          <div class="best"><span>BEST SCORE</span><b id="best"></b></div>
         </div>
       </div>
     </section>
     <section id="floor" hidden aria-label="ダンスフロア">
       <canvas id="view" aria-hidden="true"></canvas>
       <div id="timeline"><i></i></div>
-      <div id="leftHUD"><div class="cover"></div><div><strong class="song-name"></strong><div class="sub"><b class="level"></b><span id="timer"></span></div></div></div>
+      <div id="leftHUD"><div class="cover"></div><div><strong class="song-name"></strong><div class="sub"><b id="tempo"></b><span id="timer"></span></div></div></div>
       <div id="rightHUD"><div><small>SCORE</small><b id="points"></b></div><button id="pause" aria-label="一時停止"><svg><use href="#stop"/></svg></button></div>
       <div id="streak" hidden><b></b><span>COMBO</span></div>
       <div id="meter"><span>RUSH</span><div><i></i></div></div>
@@ -78,7 +77,7 @@
     </section>
     <section class="shade" id="result" hidden>
       <div class="panel">
-        <div class="result-title"><div class="cover"></div><div><b class="level"></b><h2 class="song-name"></h2></div></div>
+        <div class="result-title"><div class="cover"></div><div><b class="result-notes"><span class="note-count"></span> NOTES</b><h2 class="song-name"></h2></div></div>
         <div id="final"><div><span id="record">SCORE</span><b id="total"></b></div><strong id="rank"></strong></div>
         <div id="performance"><span>MAX COMBO <b id="max"></b></span><span>ACCURACY <b id="accuracy"></b></span></div>
         <dl id="grades"></dl>
@@ -90,17 +89,17 @@
       <button class="close" aria-label="閉じる"><svg><use href="#cross"/></svg></button>
       <h2>遊び方</h2>
       <div id="diagram"><kbd>D</kbd><kbd>F</kbd><kbd>J</kbd><kbd>K</kbd></div>
-      <p>ジャケットをタップして選曲。キーボードでは ← → で曲、↑ ↓ で難易度を選び、Enter でスタートできます。</p>
-      <p>新曲「Switch It」と「Laser Bloom」は NORMAL 専用です。曲を選ぶと自動で切り替わります。</p>
+      <p>ジャケットを選んで PLAY！ キーボードなら ← → で選曲し、Enter で始めます。「試聴」で曲を聴けます。</p>
+      <p>NOTES は曲全体のバーの数です。グラフの山が高いところほど、たくさんのバーが流れます。</p>
       <h3>光るラインに合わせて打つ</h3>
       <p>左から D・F・J・K。バーが手前のラインに重なった瞬間に押します。スマホでは、同じ列の画面下側をタップ。</p>
       <h3>長いバーは押し続ける</h3>
-      <p>終点まで手を上げ続けると成功。横に並んだ2本は両手で同時に押しましょう。</p>
+      <p>終点まで押し続けると成功。横に並んだ2本は両手で同時に押しましょう。</p>
       <h3>鍵盤で曲に参加する</h3>
-      <p>4つの鍵盤の音色は曲ごとに変わります。拍にぴったり合わせるとアクセントがつき、長押しすると音が伸びます。コンボをつなぐと新しいリズムが重なります。</p>
+      <p>歌に合わせてドラムやベース、メロディーを鳴らしましょう。押しそびれても歌は続きます。譜面は曲ごとに1つです。</p>
       <h3>フロアを沸かせる</h3>
       <p>リズムに乗るとゲージがたまり、満タンで16拍の RUSH に突入。ミスしても最後まで踊れます。</p>
-      <p>Esc で一時停止。設定でタイミングや演出の強さを調整できます。</p>
+      <p>バーは判定ラインまで一定の速さで流れます。Esc で一時停止し、設定でバーの速さや判定のタイミングを調整できます。曲のテンポは変わりません。</p>
       <button class="action close-action">OK</button>
     </dialog>
     <dialog id="settings">

@@ -196,7 +196,7 @@ export class SparkShow {
     c.globalCompositeOperation='lighter';
     for(let lane=0;lane<4;lane++) {
       if(!round.held[lane])continue;
-      const x=club.x(lane,1);
+      const x=club.x(lane);
       const glow=(1+Math.cos(round.beat*tau*2))*.5;
       flare(c,x,line,size*.64,size*.54,lanes[lane],.54+.34*glow);
       for(let j=0;j<16;j++) {
@@ -212,7 +212,7 @@ export class SparkShow {
       const age=time-hit.time;
       if(age<0 || age>.56) continue;
       const {lane,tier,power,release}=hit;
-      const x=club.x(lane,1);
+      const x=club.x(lane);
       const color=lanes[lane],accent=accents[tier];
       const r=size*power*(release?1.16:1);
       const flash=clamp(1-age/.215)**1.65;
