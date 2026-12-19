@@ -196,14 +196,48 @@ h1 img { width:1.45em; height:1.45em; margin-right:.03em; transform:rotate(-7deg
 .hint-toggle { color:#754408; box-shadow:0 3px #f3bc48; background:#fff1bc; padding:8px 14px; border-radius:25px }
 .hint { text-align:left; padding:10px 15px; font-size:1.1rem; background:#fffae4; border-radius:14px; margin-top:12px; line-height:1.5; color:#66471c }
 .success { margin-bottom:17px }
-.success h3 { font-size:clamp(1.6rem,3vw,2rem); color:#087966; display:flex; align-items:center; gap:9px; justify-content:center }
+.reward {
+  display:flex; align-items:center; justify-content:center; gap:10px;
+  padding:8px 5px; margin-bottom:6px; border-radius:22px;
+  background:linear-gradient(115deg,#fff6cf,#fffbe8 52%,#fff2bb);
+}
+.reward .medal { width:clamp(58px,7vw,88px); height:auto; flex:none }
+.reward h3 { font-size:1.16rem; color:#087954; display:flex; align-items:center; gap:5px; justify-content:center }
+.reward h3 .icon { color:white; background:#0baf7b; border-radius:50%; width:1.12em; height:1.12em; padding:2px; stroke-width:4 }
+.praise { color:#a74306; font-size:clamp(1.18rem,2.2vw,1.75rem); line-height:1.34; margin-top:2px; text-shadow:0 2px #fff; text-wrap:balance }
+.celebrating .medal,.celebrating .result-stars .star { animation:prize .64s ease-out both }
+.celebrating .praise { animation:cheer .44s .16s ease-out both }
+.celebrating .stage .friend,.celebrating .result .friend { animation:hop .78s ease-out }
+.celebrating .progress .star { animation:prize .53s .27s ease-out }
+.celebrating .result-stars .star:nth-child(2) { animation-delay:.09s }
+.celebrating .result-stars .star:nth-child(3) { animation-delay:.18s }
+.celebrating .result-stars .star:nth-child(4) { animation-delay:.27s }
+.celebrating .result-stars .star:nth-child(5) { animation-delay:.36s }
+@keyframes prize {
+  0% { transform:scale(.25) rotate(-32deg) }
+  36% { transform:scale(1.17) rotate(10deg) }
+  64% { transform:scale(.94) rotate(-6deg) }
+  100% { transform:scale(1) rotate(0) }
+}
+@keyframes cheer { 0% { transform:scale(.72); opacity:0 } 65% { transform:scale(1.07) } 100% { transform:scale(1); opacity:1 } }
+@keyframes hop { 25% { transform:translateY(-17%) rotate(-8deg) } 50% { transform:none } 72% { transform:translateY(-10%) rotate(6deg) } }
 .success strong { font-size:clamp(1.8rem,3.7vw,2.55rem); color:#1358a0 }
 .success p { text-align:left; line-height:1.5; margin:8px 0; font-size:clamp(1rem,1.6vw,1.2rem) }
 .primary { min-height:52px; padding:12px 28px; font-size:1.22rem; border-radius:32px }
 .alternate { background:#097e70; box-shadow:0 4px #096357 }
 #burst { position:fixed; inset:0; pointer-events:none; overflow:hidden }
-#burst i { width:9px; height:14px; position:absolute; top:-18px; animation:fall 1.05s ease-in both }
-@keyframes fall { to { transform:translateY(105vh) rotate(520deg) } }
+#burst i { width:8px; height:13px; border-radius:2px; position:absolute; animation:pop-confetti .95s both }
+#burst i:nth-child(3n) {
+  width:18px; height:18px;
+  clip-path:polygon(50% 0,65% 34%,100% 38%,73% 63%,81% 98%,50% 80%,19% 98%,26% 63%,0 38%,35% 34%)
+}
+#burst i:nth-child(4n) { width:9px; height:9px; border-radius:50% }
+@keyframes pop-confetti {
+  0% { transform:translate(0,0) scale(0); opacity:0; animation-timing-function:cubic-bezier(.16,.6,.4,1) }
+  8% { opacity:1 }
+  45% { transform:translate(calc(var(--x)*.7),var(--y)) rotate(calc(var(--spin)*.55)); opacity:1; animation-timing-function:ease-in }
+  100% { transform:translate(var(--x),32px) rotate(var(--spin)) scale(.6); opacity:0 }
+}
 .result,.lab { text-align:center; width:min(100%,780px) }
 .result { padding:36px 20px }
 .result .friend { width:clamp(100px,24vh,210px); margin:0 auto 10px }
@@ -302,7 +336,9 @@ dialog::backdrop { background:#13385e80 }
   .progress { font-size:1rem; padding:5px 8px; gap:5px }
   .hint { font-size:1rem; margin-top:6px }
   .success { margin:4px auto 10px }
-  .success h3 { font-size:1.46rem }
+  .reward { border-radius:17px; padding:5px; gap:6px }
+  .reward h3 { font-size:1rem }
+  .praise { font-size:clamp(1.06rem,5.4vw,1.45rem) }
   .success strong { font-size:1.66rem }
   .lab .clock { max-width:min(75vw,31svh) }
   .lab p { font-size:1rem }
@@ -408,6 +444,12 @@ dialog::backdrop { background:#13385e80 }
   .progress { padding:3px 8px; font-size:.95rem }
   .question p { font-size:1rem; line-height:1.45 }
   .answers { padding:0 }
+  .reward { padding:3px; gap:6px; margin-bottom:2px }
+  .reward .medal { width:49px }
+  .praise { font-size:1.1rem }
+  .success strong { font-size:1.44rem }
+  .success p { margin-block:3px }
+  .success { margin-bottom:8px }
   .answers h3 { font-size:1rem }
   .options button { font-size:1.08rem; min-height:41px }
   .hint-toggle { padding-block:6px; min-height:40px }

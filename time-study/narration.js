@@ -74,11 +74,12 @@ function makeReader(getContext, refresh, onFailure) {
     return pending;
   }
 
-  async function schedule(token, context, files) {
+  async function schedule(token, context, files, voiceAt) {
     try {
       const buffers = await Promise.all(files.map(url => loadClip(context,url)));
       if (token !== generation) return;
       let when = context.currentTime + .025;
+      if (voiceAt !== undefined) when = Math.max(voiceAt,when);
       for (const buffer of buffers) {
         const source = context.createBufferSource();
         source.buffer = buffer;
@@ -93,6 +94,17 @@ function makeReader(getContext, refresh, onFailure) {
         when += buffer.duration;
       }
     } catch { failed(token); }
+  }
+
+  // Use the same cancellation token as the question/clock so a late clip
+  // can never play over a new question or a manually requested reading.
+  function praise(id, language) {
+    stop();
+    const token = generation;
+    const path = 'audio/praise/' + language + id + '.mp3';
+    const context = location.protocol === 'file:' ? null : getContext();
+    if (context) schedule(token,context,[path],context.currentTime + .575);
+    else queued = setTimeout(() => media(token,[path],1),575);
   }
 
   function clock(time, language, auto = false) {
@@ -114,5 +126,5 @@ function makeReader(getContext, refresh, onFailure) {
     else play();
   }
 
-  return {stop, question, clock, get active(){return active;}};
+  return {stop, question, clock, praise, get active(){return active;}};
 }

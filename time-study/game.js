@@ -72,10 +72,10 @@
     $('#notice').textContent = text;
     noticeTimer = setTimeout(() => { $('#notice').textContent = ''; }, 3800);
   }
-  let ctx;
+  let ctx, praise;
   function audioContext() {
     try {
-      ctx ||= new AudioContext();
+      ctx ||= new (window.AudioContext || window.webkitAudioContext)();
       if (ctx.state !== 'running') ctx.resume().catch(() => {});
       return ctx;
     } catch { return null; }
@@ -96,7 +96,11 @@
 
   const reader = makeReader(audioContext, syncSpeaker, () =>
     notice(t('音声を ひらけません。もう一度 ためしてね。','Audio isn’t available. Please try again.')));
-  const stopReading = reader.stop;
+  const feedback = makeFeedback(audioContext, shuffle);
+  function stopReading() {
+    reader.stop();
+    feedback.stop();
+  }
   function syncSpeaker() {
     for (const action of ['listen','slow','sayTime']) {
       const btn = $(`[data-act="${action}"]`);
@@ -150,6 +154,8 @@
   }
   function present(content, focus=false) {
     header();
+    $('#burst').replaceChildren();
+    main.classList.remove('celebrating');
     main.innerHTML = content;
     document.documentElement.lang = lang;
     document.title = t('タイムスタディ','Time Study') + ' | TK777 ARCADE';
@@ -249,7 +255,12 @@
         ${visualize(q)}
         <div class="answers">
           ${solved ? `<div class="success" role="status">
-            <h3>${icon('star')}${t('せいかい！','Great job!')}</h3>
+            <div class="reward">
+              <img class="medal" width="88" height="76" src="art/smile-star.svg" alt="">
+              <div><h3>${icon('check')}${t('せいかい！','Correct!')}</h3>
+                <div class="praise">${t(...praise.text)}</div>
+              </div>
+            </div>
             <strong>${format(q.answer,q.mode==='elapsed')}</strong>
             <p>${readable(item.explain)}</p></div>
             ${label('next',index+1===round.length ? t('けっかを 見る','See results') : t('つぎの もんだい','Next question'),'primary')}` :
@@ -266,12 +277,24 @@
   }
   function celebrate() {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    main.classList.add('celebrating');
     const burst = $('#burst');
-    for (let i=0; i<22; i++) {
+    // Fan out from the prize instead of covering the clock and explanation.
+    const anchor = $('.medal') || $('.result-stars');
+    const rect = anchor.getBoundingClientRect();
+    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+    const span = Math.min(320, innerWidth * .46);
+    const colors = ['#ffad0a','#ff6684','#00c4ac','#ffce21','#9082ff','#34b2fc'];
+    for (let i=0; i<32; i++) {
       const bit = document.createElement('i');
-      bit.style.cssText = `left:${5+Math.random()*90}%;background:${['#faaf24','#f96463','#4bd7ac','#ffdf55','#987ef4'][i%5]};animation-delay:${Math.random()*.24}s`;
+      const side = i%2 ? 1 : -1;
+      const dx = side * span * (.33+Math.random()*.75);
+      const rise = Math.min(210,innerHeight*.23) * (.48+Math.random()*.58);
+      bit.style.cssText = `left:${x}px;top:${y}px;background:${colors[i%6]};
+        --x:${dx}px;--y:-${rise}px;--spin:${side*(320+Math.random()*350)}deg;
+        animation-delay:${Math.random()*.14}s`;
       burst.append(bit);
-      setTimeout(()=>bit.remove(),1350);
+      bit.addEventListener('animationend',()=>bit.remove(),{once:true});
     }
   }
   function answer(value) {
@@ -283,7 +306,7 @@
       mistakes.add(q.id);
       save();
       showHint = true;
-      chime([370,294]);
+      if (sound) feedback.cue(false);
       render();
       const hint = $('.hint');
       if (hint.getBoundingClientRect().bottom>innerHeight) hint.scrollIntoView({block:'nearest'});
@@ -292,15 +315,19 @@
     solved = true;
     if (!tried.size) mistakes.delete(q.id);
     earned.add(q.id); save();
-    chime([523,659,784,1047]);
+    praise = feedback.choose();
+    if (sound) {
+      feedback.cue(true);
+      reader.praise(praise.id,lang);
+    }
     render();
-    celebrate();
     if (q.mode !== 'read') {
       const delta = q.delta ?? (dial.wrap(q.end-q.start+360)-360);
       dial.sweep($('.dials .face:last-child .clock'), q.start, delta);
     }
     $('[data-act="next"]').focus({preventScroll:true});
     $('.answers').scrollIntoView({block:'nearest'});
+    celebrate();
   }
   function advance() {
     if (!solved) return;
@@ -388,6 +415,7 @@
       <p>${t('青い 短い はりは「時」、赤い 長い はりは「分」。こまったら ヒントを 見よう！','The short blue hand shows hours. The long red hand shows minutes. Tap Hint for help.')}</p>
       <p>${t('「うごかす時計」では はりを とめると、時こくが きけるよ。「自動で きく」で 入り切り できるよ。','In My clock, stop moving the hand to hear the time. Tap Auto-read to turn this on or off.')}</p>
       <p>${t('「ほしのきろく」から すきな もんだいに もう一度 チャレンジできるよ。きろくは このブラウザに のこるよ。','Choose any question from My stars to try it again. Stars are saved in this browser.')}</p>
+      <p>${t('「こうか音」で、こたえの音と ほめる声を オン・オフできるよ。','Sound effects turns the answer sounds and cheers on or off.')}</p>
       ${label('sound','')}
       <small>${t('日本語音声','Japanese voice')}　VOICEVOX:ずんだもん<br>${t('英語音声　Kokoro','English voice　Kokoro')}</small>
     </div>`;
@@ -423,7 +451,8 @@
       $('[data-act="autoRead"]').setAttribute('aria-checked',String(autoRead));
       readAfterMove();
     },
-    listen:()=>reader.question('listen',current().id,lang), slow:()=>reader.question('slow',current().id,lang),
+    listen:()=>{feedback.stop();reader.question('listen',current().id,lang);},
+    slow:()=>{feedback.stop();reader.question('slow',current().id,lang);},
     next:advance, replay:()=>begin(round), continue:()=>begin(remaining),
     hint:()=>{
       showHint=!showHint;

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 100">
+  <defs>
+    <linearGradient id="lemon" x2=".2" y2=".95">
+      <stop stop-color="#fffca7"/>
+      <stop offset=".48" stop-color="#ffe43f"/>
+      <stop offset="1" stop-color="#ffb81f"/>
+    </linearGradient>
+    <path id="spark" d="M0-9Q1-1 7 0Q1 1 0 9Q-1 1-7 0Q-1-1 0-9"/>
+  </defs>
+  <g transform="rotate(-9 58 50)">
+    <path d="M50 14Q58-1 66 14L77 33 98 37Q110 40 99 52L84 65 87 86Q88 99 75 93L57 84 37 93Q24 99 27 83L30 64 15 49Q5 39 19 36L40 33Z" fill="#f39018"/>
+    <path d="M50 10Q58-5 66 10L77 29 98 33Q111 36 99 48L84 61 87 82Q88 95 75 89L57 80 37 89Q24 95 27 79L30 60 15 45Q5 35 19 32L40 29Z" fill="url(#lemon)" stroke="#ffac15" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M48 29L55 15Q57 11 60 14M22 39L30 38" stroke="#fff" fill="none" stroke-width="5" stroke-linecap="round"/>
+    <g fill="#ff8472"><ellipse cx="37" cy="56" rx="6" ry="4"/><ellipse cx="78" cy="56" rx="6" ry="4"/></g>
+    <g stroke="#823a1b" stroke-width="4.5" fill="none" stroke-linecap="round">
+      <path d="M38 48Q42 38 47 48M68 48Q72 38 77 48"/>
+      <path d="M49 55Q58 58 66 55Q65 68 57 68Q50 68 49 55" stroke-width="3" fill="#ab4131"/>
+    </g>
+    <path d="M52 63Q57 59 63 63Q57 71 52 63" fill="#ff8274"/>
+  </g>
+  <use href="#spark" fill="#ffac24" x="16" y="20"/>
+  <use href="#spark" fill="#22c5b3" x="104" y="67"/>
+  <use href="#spark" fill="#ff8c7b" x="12" y="78"/>
+</svg>
