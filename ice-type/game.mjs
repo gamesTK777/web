@@ -1,6 +1,6 @@
 import {Battle,chapters,skills,finger,fingers} from './battle.mjs';
-import {Sound} from './sound.mjs?v=yuki1';
-import {Chants} from './chants.mjs?v=yuki1';
+import {Sound} from './sound.mjs?v=yuki2';
+import {Chants} from './chants.mjs?v=yuki2';
 import {Stage,titleSnow,ready,loadArt,colors} from './stage.mjs?v=yuki1';
 
 const $=s=>document.querySelector(s);
@@ -16,8 +16,10 @@ const best=chapters.map((_,i)=>({
 }));
 let introduced=memory.intro===true, muted=memory.muted===true;
 let voice=memory.voice!==false;
-const balloon=$('#yuki-line');
-let chants, lineUntil=0;
+const balloon=$('#yuki-line'),lessonHeading=$('#lesson h2');
+const lessonTitle=lessonHeading.textContent;
+const chants=new Chants();
+let lineUntil=0;
 let guide=[0,1,2].includes(memory.guide)?memory.guide:0;
 let review=String(memory.review||'').replace(/[^A-Z]/g,'').slice(0,26);
 let charm=Number.isInteger(memory.charm)&&best[memory.charm]?.stars?memory.charm:-1;
@@ -37,7 +39,8 @@ const count=()=>best.filter(b=>b.stars).length;
 const stars=n=>'<div class="stars" aria-label="星 '+n+'こ">'+[1,2,3].map(i=>'<span class="'+(i<=n?'lit':'')+'">'+icon('star')+'</span>').join('')+'</div>';
 
 function activeView(view){
-  balloon.hidden=true;
+  clearLine();
+  chants.reset(true);
   sound.stopLine();
   screen=view;
   document.body.dataset.view=view;
@@ -100,14 +103,14 @@ function help(){
     '<h3>② 文字を 1つ おそう</h3><p>光る文字と おなじキーをポン！ 大文字も Shift はいらないよ。ボスは左から じゅんばんに。まちがえても 何度でも OK。画面のキーも おせるよ。<br>ガイドは「オン」「自動」「オフ」の順に切りかわるよ。「自動」は4れんぞくで ヒントが消えるよ。</p>'+
     '<h3>③ まほうを えらぼう</h3><p><b>1</b>　30で こおりのかべ。けむり玉を2回ふせぐ。<br><b>2</b>　60で ふぶき。2人を こおらせる。<br><b>3</b>　100で アイスボム。見える全員を こおらせる。<br>ボスには ふぶきで5秒、ボムで10秒 こうげきを止めるよ。ボタンでも、スペースキーで今いちばん強いわざを出しても OK！</p>'+
     '<h3>④ 星を あつめよう</h3><p>クリアで★1つ。正しく打てた文字が75％で★2つ、90％で4れんぞくもできたら★3つ。時間は気にしなくていいよ。ハートがなくなっても 助けがくるよ。</p>'+
-    '<h3>⑤ ユキと いっしょに となえよう！</h3><p>5れんぞくで こおりのあらし！ ボスの さいごの文字には とくべつな じゅもんが あるよ。声だけ けしたいときは「ひとやすみ」で「ユキの声」を オフにしてね。</p><small>ユキの声　VOICEVOX:四国めたん</small></div>'+
+    '<h3>⑤ ユキと いっしょに となえよう！</h3><p>3れんぞくから ユキが ほめてくれるよ。まちがえたら、光っているキーを もういちど おそう。5れんぞくで こおりのあらし！ ボスの さいごの文字には とくべつな じゅもんが あるよ。声だけ けしたいときは「ひとやすみ」で「ユキの声」を オフにしてね。</p><small>ユキの声　VOICEVOX:四国めたん</small></div>'+
     (screen==='home'?button('指のおきかた から','intro','primary'):button('もどる','pause','primary')));
 }
 function pause(){
   if(!game||game.finished||screen==='home')return;
   sound.scene('off');
-  balloon.hidden=true;
-  chants.freeAt=0;
+  clearLine();
+  chants.reset();
   popup('pause','ひとやすみ',button('つづける','resume','primary')+
     '<button class="glass" id="voice-toggle" data-action="voice"></button>'+
     button('あそびかた','help')+button('もういちど','retry')+button('タイトルへ','home'));
@@ -160,25 +163,39 @@ function message(text,seconds=1.24){
   $('#callout').textContent=text;
   noticeUntil=game.time+seconds;
 }
+function clearLine(){
+  lineUntil=0;
+  balloon.hidden=true;
+  lessonHeading.textContent=lessonTitle;
+  sound.cancelPendingLine();
+}
 function say(type,data){
-  const line=chants.pick(type,data,game);
+  const lesson=screen==='lesson';
+  const line=chants.pick(type,data,lesson?{time:performance.now()/1000}:game);
   if(!line)return;
-  balloon.dataset.kind=line.kind;
-  balloon.dataset.clip=line.id;
-  balloon.innerHTML='<span>'+line.text.split(' ').map(part=>'<b>'+part+'</b>').join(' ')+'</span>';
-  balloon.hidden=false;
+  if(lesson)lessonHeading.textContent=line.text;
+  else{
+    balloon.dataset.kind=line.kind;
+    balloon.dataset.clip=line.id;
+    balloon.innerHTML='<span>'+line.text.split(' ').map(part=>'<b>'+part+'</b>').join(' ')+'</span>';
+    balloon.hidden=false;
+  }
   lineUntil=line.until;
   sound.speak(line.id);
 }
 function event(type,data){
   stage.event(type,data);
-  if(['cast','wall','blizzard','bomb','rescue'].includes(type))say(type,data);
+  if(type==='cast'&&errors){
+    if(balloon.dataset.kind==='encourage')clearLine();
+    $('#callout').textContent='';
+  }
+  if(['cast','miss','wall','blizzard','bomb','rescue'].includes(type))say(type,data);
   if(type==='cast'){
     sound.play('hit');sound.play(data.spell);
     if(data.combo&&data.combo%5===0)message(data.combo+' れんぞく！　こおりのあらし');
   } else if(type==='miss'){
     sound.play('miss');errors++;
-    message('だいじょうぶ！　'+game.letter+' を おしてみよう');
+    message(game.letter+' を おしてみよう');
   } else if(type==='charge'){
     sound.play('charge');
     if(!game.boss)message(skills[data].name+' が つかえるよ！');
@@ -219,7 +236,6 @@ async function start(s,intro=false){
   }
   if(id!==request)return;
   game=new Battle(s,event);
-  chants=new Chants();
   stage=new Stage($('#battle'),$('#target'),game,charm);
   $('#loading').hidden=true;
   trial=errors=0;
@@ -313,7 +329,8 @@ function input(k){
   if(ok)errors=0;
   if(intro) {
     sound.play(ok?'hit':'miss');
-    if(ok)trial++;else errors++;
+    if(ok){trial++;clearLine();}
+    else {errors++;say('miss');}
     if(trial===test.length){beginFight();return;}
   }
   update();
@@ -387,10 +404,12 @@ function frame(ms){
   const dt=Math.max(0,Math.min(.06,(ms-last)/1000));last=ms;
   if(!modal&&$('#loading').hidden&&!document.hidden) {
     if(screen==='home')titleSnow($('#snow'),ms/1000);
+    if(screen==='lesson'&&lineUntil&&ms/1000>=lineUntil)clearLine();
     if(screen==='play'){
       const hp=game.hearts,shield=game.shield;
       game.tick(dt);
-      if(!balloon.hidden&&game.time>=lineUntil)balloon.hidden=true;
+      if(chants.waiting&&game.time>=chants.freeAt)say('miss');
+      if(!balloon.hidden&&game.time>=lineUntil)clearLine();
       if(game.hearts!==hp||game.shield!==shield)update();
       stage.render(dt);
       $('#warning').hidden=game.finished||(!game.shot&&game.threat<.79);

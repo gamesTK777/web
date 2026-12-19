@@ -1,4 +1,4 @@
-import {clipIds} from './chants.mjs?v=yuki1';
+import {clipIds} from './chants.mjs?v=yuki2';
 
 // Original scores in D major / B minor. Each encoded loop has 400 ms of
 // wrapped audio on both sides so MP3 priming and padding stay outside it.
@@ -106,7 +106,7 @@ export class Sound {
 
   loadLine(id){
     if(!this.clips.has(id)){
-      const url=new URL('./audio/yuki/'+id+'.mp3',import.meta.url).href;
+      const url=new URL('./audio/yuki/'+id+'.mp3?v=yuki2',import.meta.url).href;
       const pending=fetch(url).then(response=>{
         if(!response.ok)throw Error('ユキの声を読み込めませんでした');
         return response.arrayBuffer();
@@ -125,12 +125,14 @@ export class Sound {
     for(const id of clipIds)this.loadLine(id);
   }
 
+  cancelPendingLine(){this.speechId++;}
+
   stopLine(){
-    this.speechId++;
+    this.cancelPendingLine();
     if(!this.line)return;
     const t=this.ctx.currentTime;
-    this.line.amp.gain.setTargetAtTime(0,t,.005);
-    this.line.src.stop(t+.024);
+    this.line.amp.gain.setTargetAtTime(0,t,.01);
+    this.line.src.stop(t+.045);
     this.line=null;
     this.bed.gain.setTargetAtTime(1,t,.06);
   }
@@ -141,16 +143,24 @@ export class Sound {
     const start=performance.now();
     const serial=++this.speechId;
     const buffer=await this.loadLine(id);
+    // Leave the last syllable intact if the preceding line is almost over.
+    // The controls and captions never wait, and a newer cue cancels this one.
+    const coaching=/^(praise|try)/.test(id);
+    const remaining=this.line?.end-c.currentTime;
+    if(coaching&&remaining>0&&remaining<.22&&serial===this.speechId){
+      await new Promise(done=>setTimeout(done,remaining*1000+18));
+    }
     // Never replay stale voices after a slow fetch, an interruption or a pause.
-    if(!buffer||serial!==this.speechId||document.hidden||c.state!=='running'||performance.now()-start>200)return;
-    const delay=this.line ? .025 : 0;
+    const limit=coaching?500:230;
+    if(!buffer||serial!==this.speechId||document.hidden||c.state!=='running'||performance.now()-start>limit)return;
+    const delay=this.line ? .046 : 0;
     this.stopLine();
     const src=c.createBufferSource(),amp=c.createGain();
     src.buffer=buffer;
     src.connect(amp).connect(this.dialogue);
     const t=c.currentTime;
     this.bed.gain.setTargetAtTime(.58,t,.015);
-    this.line={src,amp};
+    this.line={src,amp,end:t+delay+buffer.duration};
     src.onended=()=>{
       if(this.line?.src!==src)return;
       this.line=null;

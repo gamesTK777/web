@@ -4,7 +4,11 @@
 
 BGM はオリジナルの3曲を合成し、[メニュー](audio/menu.mp3)、[町](audio/play.mp3)、[ボス戦](audio/boss.mp3) ごとにループ再生します。効果音は [sound.mjs](sound.mjs) の Web Audio 処理で再生します。
 
-ユキの声は VOICEVOX:四国めたん（ノーマル）を使用。掛け声の長さ・音の高さ・呪文の間を個別に調整し、[18本の音声](audio/yuki/) を MP3 として収録しました。ゲーム中の外部音声サービスへの接続は不要です。
+ユキの声は VOICEVOX:四国めたん（ノーマル）を使用。攻撃や魔法・救援・クリアの18本、ほめ言葉12本、励まし10本を [40本のMP3](audio/yuki/) として収録しました。ゲーム中の録音や外部音声サービスへの接続はありません。
+
+日本語の発話32件から、声の高さと強弱の相対的な変化、息継ぎの間を分析しました。語尾の傾向別に求めた曲線と、読み上げの文脈から推定した日本語のアクセントを組み合わせています。音声合成モデル本体の再訓練は行っていません。原音はゲームに含みません。
+
+解析した日本語音声は Akjava が配布する Common Voice の [ja006](https://huggingface.co/datasets/Akjava/ja006_speech_common-voice_22khz)、[ja007](https://huggingface.co/datasets/Akjava/ja007_speech_common-voice_22khz)、[ja008](https://huggingface.co/datasets/Akjava/ja008_speech_common-voice_22khz)、[ja009](https://huggingface.co/datasets/Akjava/ja009_speech_common-voice_22khz) から各8件です。
 
 ## 組み込んだ画像と生成時の指示
 

@@ -88,6 +88,18 @@ body:not([data-view=home]) .round{width:clamp(37px,5.6dvh,50px)}
   color:#fffad7;text-shadow:0 2px 3px #001554;background:linear-gradient(120deg,#1b3f91,#0868a0 64%,#134a99)
 }
 #yuki-line:not([data-kind=short]) span:after{background:#fff4b8}
+#yuki-line[data-kind=praise] span{
+  color:#672f25;text-shadow:0 1px #fff9cd;background:linear-gradient(#ffffed,#ffec86);
+  border-color:#fffbe7;box-shadow:inset 0 -.14em .12em #ffbd45,0 0 0 2px #dc7127,0 0 1em #ffe780bf
+}
+#yuki-line[data-kind=praise] span:after{background:#ffdd69}
+#yuki-line[data-kind=praise] span:before{content:"★";transform:rotate(16deg);color:#ffb321}
+#yuki-line[data-kind=encourage] span{
+  color:#0a465f;text-shadow:0 1px #fff;background:linear-gradient(#f7ffff,#98ffdf);
+  border-color:#fff;box-shadow:inset 0 -.1em .1em #44dbd3,0 0 0 2px #188696,0 0 .8em #60eee894
+}
+#yuki-line[data-kind=encourage] span:before{content:"♥";color:#ff7299;text-shadow:0 1px 3px #a92457}
+#yuki-line[data-kind=encourage] span:after{background:#94ffdf}
 #yuki-line[data-kind=special]{
   left:19%;top:calc(var(--bar) + env(safe-area-inset-top) + 10px + min(27%,16vw));
   max-width:34vw;transform:translateX(-50%);font-size:clamp(13px,min(2.15vw,3.7dvh),39px)
@@ -110,6 +122,7 @@ body:not([data-view=home]) .round{width:clamp(37px,5.6dvh,50px)}
   #yuki-line span{padding:.28em .38em .32em;border-radius:.9em}
   #yuki-line[data-clip=finish]{left:58%;top:50%;max-width:42vw}
   #yuki-line[data-clip=rescue] b:last-child{white-space:normal;text-wrap:balance}
+  #yuki-line[data-clip=try01]{font-size:clamp(12px,3.5vw,22px);max-width:35vw}
   #yuki-line span:after,#yuki-line[data-kind=special] span:after{top:98%;left:45%;bottom:auto;transform:none}
 }
 #lesson{display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(90deg,#07225ffa,#062865ee 45%,#05174277);gap:clamp(8px,2vh,22px);padding-top:var(--bar);text-align:center}
