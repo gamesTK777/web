@@ -381,3 +381,64 @@ Finish all three distinct characters, FIVE key poses each, isolated. Start the w
 ```text
 Transparent background extraction. Edit ONLY the background. Replace the entire cloudy, tinted background, faint clouds, faint glows and grey shadows with perfectly clean, completely empty transparent alpha 0, true 100 percent TRANSPARENT background. Remove ALL haze including between all characters. 15 completely isolated independent cutout sprites, opaque except for fully transparent background. NO textures or shadows surrounding them. Keep the original art silhouettes crisp and opaque EXACTLY as supplied. Retain all FIFTEEN full-body poses of the sprite sheet (five columns × three rows), positions, generous spacing, scale, and character details unchanged. No additions. Entirely transparent image outside figures.
 ```
+
+## ユキの新しい魔法とまほうの本
+
+既存のユキの作画を参考に、6種類の魔法にそれぞれ準備と発射のポーズを用意しました。切り出し範囲、手と足元の位置は `sorcery.mjs` に記録。透明な背景の WebP を Canvas に描き、技に合わせて羽根、光の輪、時計の針、流れ星、花、竜の軌跡を重ねます。
+
+ボイスは VOICEVOX:四国めたん（ノーマル）。各魔法に技名と短い掛け声を1つずつ、全12本を作成し、語尾の長さや声の高さ、音量を調整して MP3 で収録しました。台詞と再生の間隔は `chants.mjs` で設定しています。
+
+### `art/spell-gems.webp`
+
+```text
+Use case: stylized-concept
+Asset type: A SINGLE transparent landscape 3:2 sprite atlas for a Japanese anime ice sorceress game. The sheet contains exactly SIX separate colorful jewel-like magic spells in a strict regular 3-column by 2-row grid, each one floating in a square region.
+Composition: Equal cell sizes. Centers at 1/6, 1/2, 5/6 of the width and 1/4, 3/4 of the height. Fit each spell within the middle 85% of its own square at equal visual weight. Leave a clear fully transparent gutter between all spells and breathing room on every outer edge. Every subject and its sparkles must be fully inside its own cell. No overlap.
+TOP ROW from left to right:
+1. A beautiful mint-green crystal ice bird dashing to the RIGHT in profile, pointed beak and bright eye, a pair of dramatically raised and fanned feather wings like faceted mint and emerald ice prisms, white breast, elegant flowing tail trailing behind to the left, light wind streaks. Unmistakably a bird.
+2. A bright orange and molten gold circular ring of faceted amber sun jewels, almost front view, flames sweeping around the perimeter. Large, completely transparent empty hole right through its center, like a fiery halo.
+3. A large sapphire blue to violet crescent moon opening to the upper right, cradling an ornate bright gold pocket watch with a little crown and round hanging loop on top. Pearly light dial, two bold dark blue clock hands, simple hour markers, NO numerals. Make both the crescent and watch clearly visible.
+BOTTOM ROW from left to right:
+4. A tightly grouped shooting star shower streaking diagonally toward the LOWER RIGHT. One large golden yellow five-pointed crystal star leading two smaller amethyst purple five-pointed stars, with vivid parallel gold and violet comet tails streaming to the upper left.
+5. One full pink rose bloom carved out of translucent ice with a distinct spiral heart of petals, angular sculpted overlapping rose quartz petals, white frosty edges, deep raspberry pink inner shadows. Two small pale glacier blue crystal leaves tucked underneath, no stem.
+6. A powerful prismatic CYAN ICE DRAGON charging and roaring towards the RIGHT in profile. Big expressive dragon face, wide OPEN mouth with visible fangs, sweeping golden horns, icy scales, a pair of majestic rainbow-iridescent crystalline wings stretched back and upward. Dynamic compact silhouette, strong turquoise blues with lively spectral highlights.
+Style: Premium hand-painted Japanese fantasy RPG skill artwork, cute, exquisite, kinetic and luminous like precious gemstones lit from within. Crisp, strong, easy-to-read silhouettes and bold colors at small HUD size. Fine dark indigo colored outlines, rich saturated cel-shaded shadows, bright white specular highlights, restrained fine gold accents and a few four-point diamond sparkles hugging the forms. Each object is the actual attack projectile, not mounted on a badge. True transparent alpha around and between all objects, no painted backdrop, no squares or tiles, no frames or borders, no buttons, no medallion backing, no ambient fog, no cast shadows, no white sticker rim, no text, numbers, letters, labels, characters, interface or watermark.
+```
+
+### `art/yuki-spells-1.webp`
+
+```text
+Use case: identity-preserve.
+Create a production PNG animation sprite atlas with a truly transparent RGBA background, landscape 3:2 canvas. Exactly SIX new separate full-body drawings of the same original heroine Yuki. These are new animation cels extending the referenced game's existing art. Input references 1 and 2 show Yuki's exact appearance and ink/painterly coloring style in motion, 3 shows closer facial and costume details and this sheet's 3-column by 2-row layout only. Ignore its backdrop. All six figures face screen RIGHT at the same 3/4 side angle as the reference, looking right toward an offscreen target, heads turned right. Preserve precisely Yuki's proportions as drawn in the references (about 4.3 heads tall when standing), short windblown indigo-violet bob with lilac highlights, golden star hair clasp with gold beads, two trailing red tassels at the nape, large bright teal eyes, same navy double-breasted winter tunic with white chest motif, gold edging, brown belt, purple opaque leggings, white gloves with gold cuffs, purple boots with gold accents and white fur cuffs, white fluffy fur collar and flowing turquoise to sky-blue cape with gold piping and patterned white snowflakes. Keep her on model across all six cels. Match the detailed Japanese anime game illustrations, graceful contours, fine clean dark ink lines, beautiful sparkling eyes, vivid colors and dimensional crisp cel shading in the reference images. Her hair and cape stream to the left. No weapons or props, both gloved hands empty. No magic effects or particles, these will be added in the game.
+
+LAYOUT: 3 columns and 2 rows = SIX equally-sized square cells total. One full-body illustration centered in each invisible square. Column pairs go VERTICALLY: top row is three wind-ups, bottom row is their three bold release poses. Keep each entire silhouette including cape, fingers, hair and both boots visible inside its own cell with ample transparent margin and a clear gutter between every sprite. Same scale, clear dynamic silhouettes and anatomically accurate distinct hands with five gloved fingers each. No cropping, no overlap, no scenery, no labels, no text, no separators, no borders, no ground shadows, no white sticker outlines.
+
+COLUMN 1 (left) — leap and spread:
+TOP LEFT: gathering to leap, low crouch with chin lifted, arms both swept down and slightly behind her hips, hands open, knees deeply bent and ready to spring.
+BOTTOM LEFT: joyously taking flight with a confident open mouth, chest raised, both arms spread wide to either side like wings at shoulder level, palms open, head turned towards screen right, one knee lifted and the other boot pointing down. Her cape curls out in the wind. No actual wings.
+COLUMN 2 (middle) — sidearm throw:
+TOP CENTER: low wide stance, winding up her torso to throw. One arm reaches back toward screen left around waist height, hand cupped as though grasping an invisible discus, opposite arm tucked in front, eyes locked on target to right.
+BOTTOM CENTER: long rightward lunge finishing a sweeping sidearm throw, outstretched throwing hand flicking open towards the right, turned palm-up at waist height, other arm balancing far behind her, calling out with a grin. No object.
+COLUMN 3 (right) — stop:
+TOP RIGHT: standing tall, serene concentration with closed eyes and both hands folded in front of chest as if praying. Feet planted.
+BOTTOM RIGHT: standing tall, eyes wide and determined, one arm stiffly stretched straight ahead toward screen right at shoulder level with its empty palm vertical and fingers pointing straight up in an unmistakable STOP gesture, the other hand held at her heart.
+```
+
+### `art/yuki-spells-2.webp`
+
+```text
+Use case: identity-preserve.
+Create a production PNG animation sprite atlas with a truly transparent RGBA background, landscape 3:2 canvas. Exactly SIX new separate full-body drawings of the same original heroine Yuki. These are new animation cels extending the referenced game's existing art. Input references 1 and 2 show Yuki's exact appearance and ink/painterly coloring style in motion, 3 shows closer facial and costume details and this sheet's 3-column by 2-row layout only. Ignore its backdrop. All six figures face screen RIGHT at the same 3/4 side angle as the reference, looking right toward an offscreen target, heads turned right. Preserve precisely Yuki's proportions as drawn in the references (about 4.3 heads tall when standing), short windblown indigo-violet bob with lilac highlights, golden star hair clasp with gold beads, two trailing red tassels at the nape, large bright teal eyes, same navy double-breasted winter tunic with white chest motif, gold edging, brown belt, purple opaque leggings, white gloves with gold cuffs, purple boots with gold accents and white fur cuffs, white fluffy fur collar and flowing turquoise to sky-blue cape with gold piping and patterned white snowflakes. Keep her on model across all six cels. Match the detailed Japanese anime game illustrations, graceful contours, fine clean dark ink lines, beautiful sparkling eyes, vivid colors and dimensional crisp cel shading in the reference images. Her hair and cape stream to the left. No weapons or props, both gloved hands empty. No magic effects or particles, these will be added in the game.
+
+LAYOUT: 3 columns and 2 rows = SIX equally-sized square cells total. One full-body illustration centered in each invisible square. Column pairs go VERTICALLY: top row is three wind-ups, bottom row is their three bold release poses. Keep each entire silhouette including cape, fingers, hair and both boots visible inside its own cell with ample transparent margin and a clear gutter between every sprite. Same scale, clear dynamic silhouettes and anatomically accurate distinct hands with five gloved fingers each. No cropping, no overlap, no scenery, no labels, no text, no separators, no borders, no ground shadows, no white sticker outlines.
+
+COLUMN 1 (left) — sky:
+TOP LEFT: she tilts her head and looks upward with eager anticipation, knees slightly bent, one index finger up beside her cheek, other gloved hand curled close to her heart.
+BOTTOM LEFT: she rises onto tiptoes with a joyful shout, eyes looking up, one arm extended fully toward the sky, her index finger clearly pointing high above her head slightly toward screen right, other arm extended down and behind.
+COLUMN 2 (middle) — ground:
+TOP CENTER: standing in a wide stance, head bowed, concentrated eyes looking down, elbows bent, hands open with palms cupped as though holding an invisible flower in front of her waist.
+BOTTOM CENTER: dramatically drops to one knee in a low crouch, torso tilted forward, both open hands clearly pressing down toward the ground immediately ahead of her, fingertips just touching the ground, eyes determined, her cape and hair billow up. No ground drawn.
+COLUMN 3 (right) — ultimate:
+TOP RIGHT: she jumps with both knees tucked up and bent, twists her torso and pulls both hands back close together beside her waist as if gathering power between her cupped palms, gritted teeth, gaze fierce to the right, cape flying up.
+BOTTOM RIGHT: powerful airborne flying lunge almost horizontal, both arms and both hands thrust straight forward toward screen right at full extension, fingers outstretched, palms forward and close to each other but distinct, mouth open in a battle cry, both legs thrown back, hair and cape streaming dramatically behind. No object.
+```

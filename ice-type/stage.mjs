@@ -1,6 +1,7 @@
 import {Foes} from './foes.mjs?v=band1';
 import {Vfx} from './magic.mjs?v=motion1';
-import {Motion} from './motion.mjs?v=motion1';
+import {Motion} from './motion.mjs?v=magic1';
+import {Sorcery} from './sorcery.mjs?v=magic1';
 import {Boss} from './boss.mjs?v=boss1';
 import {Shatter} from './break.mjs?v=motion1';
 const {glow,glint,arc,fragments,seal}=Vfx;
@@ -20,7 +21,7 @@ export function loadArt(key){
   return sources[key];
 }
 export async function ready(stage) {
-  await Promise.all(['hero','yuki','cutins','yuki-cast','yuki-sky',stage.band[0].art,stage.bg,stage.rival.art].map(key=>loadArt(key).decode().catch(error=>{
+  await Promise.all(['hero','yuki','cutins','yuki-cast','yuki-sky','spell-gems','yuki-spells-1','yuki-spells-2',stage.band[0].art,stage.bg,stage.rival.art].map(key=>loadArt(key).decode().catch(error=>{
     delete sources[key];
     throw error;
   })));
@@ -232,7 +233,8 @@ export class Stage {
     else if(type==='win')this.won=t;
   }
   render(dt){
-    const {c,game:g,hue,spell:now}=this,[w,h]=resize(c);
+    const {c,game:g,spell:now}=this,[w,h]=resize(c);
+    const hue=now?.magic&&g.time-now.at<now.impact+.28?now.magic.color:this.hue;
     if(w<2||h<2)return;
     const t=g.time,top=this.header.offsetHeight;
     const ground=h*.88,avail=Math.max(1,ground-top);
@@ -404,9 +406,11 @@ export class Stage {
               Shatter.draw(c,end.x,end.y,end.size,broken,u.member.hue,a.power,u.id);
           }
         }
+        if(a.magic)Sorcery.cast(c,sources['spell-gems'],a,d-stagger,
+          heroX+a.source[0]*size,ground+a.source[1]*size,x,y-r*.49,Math.min(size,r*1.46),ground,top,calm);
         if(!calm){
-          if(v>=0&&v<.25)Motion.strike(c,x,y,r,v,a.power,hue);
-          if(!a.wall&&d>=a.release&&v<.13){
+          if(v>=0&&v<.25)Motion.strike(c,x,y,r,v,a.power,a.magic?.color||hue);
+          if(!a.wall&&!a.magic&&d>=a.release&&v<.13){
             Motion.lance(c,heroX+a.source[0]*size,ground+a.source[1]*size,x,y-r*.49,r,
               a,d-stagger,hue);
           }
@@ -420,7 +424,7 @@ export class Stage {
                 size*.057*lift,t*2,'#ffec87');
         }
       }
-      if(a.power!==2&&(a.kind==='blizzard'||storm)&&!calm&&d>a.release&&d<a.release+.81){
+      if(!a.magic&&a.power!==2&&(a.kind==='blizzard'||storm)&&!calm&&d>a.release&&d<a.release+.81){
         const rad=a.power||storm?Math.min(w*.232,fullSize*1.07):size*.58;
         Vfx.spiral(c,center,ground-fullSize*.41,rad,d-a.release,hue,storm);
       }

@@ -1,5 +1,6 @@
 // A single pausable clock drives the cels, projectile, recoil and sound.
 // Never queue keystrokes behind animations. Every hit keeps its own anchors.
+import {Sorcery} from './sorcery.mjs?v=magic1';
 import {Vfx} from './magic.mjs?v=motion1';
 const clamp=x=>Math.min(1,Math.max(0,x));
 const smooth=x=>clamp(x)**2*(3-2*clamp(x));
@@ -9,21 +10,22 @@ function action(type,data,t,previous,calm){
   const kind=data?.spell||type;
   const finisher=data?.unit?.kind===3&&data.defeat;
   const power=finisher?2:type==='cast'?0:1;
-  const air=type==='blizzard'||kind==='storm'||kind==='bomb';
+  const magic=type==='cast'&&!finisher?data.magic:null;
+  const air=magic?['wing','shower','dragon'].includes(magic.id):type==='blizzard'||kind==='storm'||kind==='bomb';
   const wall=type==='wall';
   const rapid=!power&&!!previous&&t-previous.at<.4;
-  const release=calm?.07:wall?.185:air?(rapid?.18:.32):rapid?.085:.166;
-  const impact=release+(wall?.058:calm?.085:air?.194:rapid?.101:.144);
+  const release=calm?.07:magic?(rapid?.107:.223):wall?.185:air?(rapid?.18:.32):rapid?.085:.166;
+  const impact=release+(wall?.058:calm?.085:magic?(rapid?.152:air?.336:.283):air?.194:rapid?.101:.144);
   const split=impact+(calm?.19:finisher?.56:rapid?.29:.413);
   const breaks=!!(data?.defeat||data?.removed?.length);
   const cues=[[release,'release'],[impact,'impact']];
   if(breaks)cues.push([split+.048,'break']);
-  return {at:t,kind,power,air,wall,rapid,release,impact,split,breaks,cues,played:0};
+  return {at:t,kind,power,air,wall,magic,rapid,release,impact,split,breaks,cues,played:0};
 }
 function audio(a,d,notify){
   while(a.played<a.cues.length&&d>=a.cues[a.played][0]){
     const [at,name]=a.cues[a.played++];
-    if(d-at<.11)notify(name,a.kind,a.power);
+    if(d-at<.11)notify(name,a.kind,a.power,a.magic);
   }
 }
 // Coordinates in the two 1448 × 1086 hand-registered sheets. Each record
@@ -54,7 +56,18 @@ function pose(a,t,calm,won){
     tilt=.009*Math.sin(t*2.9);
     if((t+1.2)%3.93<.085)i=11;
   }
-  if(a&&d<1){
+  if(a?.magic&&d>=0){
+    // Bracket the spell-specific cels with anticipation and landing frames
+    // from the same grounded or airborne movement as Yuki's base cast.
+    const lead=calm||a.rapid?0:.076,land=a.impact+.089;
+    if(d>=lead&&d<land)return Sorcery.pose(a,d,calm);
+    if(!calm&&(d<lead||d<land+.143)){
+      const phase=d<lead?Math.floor(d/.038):Math.min(2,Math.floor((d-land)/.047));
+      if(a.air){
+        key='yuki-sky';i=d<lead?[1,2][phase]:[9,10,11][phase];
+      }else i=d<lead?[1,2][phase]:[9,10,0][phase];
+    }
+  }else if(a&&d<1){
     if(calm){
       i=d<.08?3:d<.32?6:0;
     }else if(a.air){

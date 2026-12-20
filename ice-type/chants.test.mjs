@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {statSync} from 'node:fs';
 import {Chants,clipIds} from './chants.mjs';
+import {magicList} from './spellbook.mjs';
 import {Battle,chapters} from './battle.mjs';
 
 test('every attack variant has a clip and shuffle rounds never echo',()=>{
@@ -20,6 +21,7 @@ test('every attack variant has a clip and shuffle rounds never echo',()=>{
       assert.equal(round.size,count);
     }
   }
+  for(const {id} of magicList){all.add(id);all.add(id+'2');}
   assert.deepEqual(new Set(clipIds),all);
   for(const id of all)assert.ok(statSync(new URL('./audio/yuki/'+id+'.mp3',import.meta.url)).size>0);
 });

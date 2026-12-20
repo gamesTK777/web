@@ -1,0 +1,157 @@
+/* The spellbook is a picker for normal casts. The numbered gauge spells
+   keep their own cost and placement on the keyboard desk. */
+#my-book {
+  justify-self:center;
+  color:#ffe5a0;
+  border-color:#ffebadc4;
+  min-height:42px;
+  padding:.5em 1.3em;
+  border-radius:40px;
+  background:linear-gradient(125deg,#1d2754f2,#205090ee);
+}
+#my-book small {color:white;font-size:.96em}
+#my-book:not([hidden])+.hintkeys {display:none}
+#equipped {
+  margin-left:auto;
+  padding:.16em .78em .16em .4em;
+  min-height:40px;
+  border:1px solid #a7edff99;
+  box-shadow:inset 0 0 15px #53dbff25,0 3px 10px #020f3d45;
+  font-size:clamp(13px,1.24vw,18px);
+  white-space:nowrap;
+}
+#equipped .spell-art {width:2.04em;height:2.04em}
+#equipped svg:last-child {width:1em;height:1em;color:#99ebff}
+#equipped:disabled {opacity:.7}
+#panel[data-panel=levels] .practice-links {flex-wrap:wrap}
+#panel .reward {
+  width:100%;display:flex;justify-content:space-evenly;gap:.4em;padding:4px 12px;
+  background:radial-gradient(ellipse at 15% 55%,color-mix(in srgb,var(--glow) 29%,transparent),transparent 58%),linear-gradient(120deg,#122b69,#243783 60%,#132054);
+  box-shadow:inset 0 0 0 3px #070c3c55,0 0 11px #41a5ff4f;
+  border:1px solid #ffda87;border-radius:16px;color:white;
+}
+.reward .spell-art {width:clamp(52px,9.5dvh,82px);height:auto;filter:drop-shadow(0 0 6px var(--glow));animation:learn .64s ease-out}
+.reward span {display:grid;gap:.13em;text-align:left}
+.reward small {font-size:clamp(12px,1.09vw,15px);color:#ffe2a8}
+.reward strong {font-size:clamp(18px,1.91vw,24px);text-shadow:0 2px 4px #050b3a}
+.reward svg {color:#ffebae}
+@keyframes learn{from{opacity:.2;transform:rotate(-24deg) scale(.4)}60%{transform:rotate(6deg) scale(1.18)}to{opacity:1;transform:none}}
+#panel[data-panel=book]{width:min(94vw,915px)}
+#panel[data-panel=book] .paper {
+  background:radial-gradient(ellipse at top,#34609b77 0%,transparent 55%),linear-gradient(150deg,#152c69f9,#080f3df9);
+  padding:clamp(14px,2.9dvh,32px) clamp(15px,2.5vw,32px);
+  box-shadow:inset 0 0 0 4px #22336b,inset 0 0 0 5px #c1e5ff70,0 14px 40px #061333;
+}
+#panel[data-panel=book] #heading{margin:0 42px .08em;line-height:1.28}
+#panel[data-panel=book] #heading::before,#panel[data-panel=book] #heading::after{
+  display:inline-block;content:"";margin:0 .65em;width:.32em;aspect-ratio:1;
+  background:#ffe593;transform:translateY(-.17em) rotate(45deg);
+  box-shadow:0 0 11px #ffd259;
+}
+#panel[data-panel=book] #content {gap:clamp(7px,1.48dvh,16px)}
+.book-note,.book-tip{color:#d4edff;font-size:clamp(14px,1.34vw,18px);font-weight:700;line-height:1.4}
+.book-note b{color:#ffe295;font-family:Arial,sans-serif}
+.pages{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:clamp(9px,1.55vw,16px);
+}
+.page{
+  --light:color-mix(in srgb,var(--glow),white 28%);
+  position:relative;display:flex;flex-direction:column;gap:2px;
+  padding:10px 5px 13px;
+  isolation:isolate;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 54%,color-mix(in srgb,var(--glow) 30%,transparent),transparent 68%),linear-gradient(170deg,#1d3776,#101e4b 75%);
+  color:white;border-radius:17px;border:1px solid color-mix(in srgb,var(--glow),transparent 36%);
+  box-shadow:inset 0 1px 9px #acccff25,0 5px 12px #000a2987;
+}
+.page::before{
+  content:"";position:absolute;top:45%;left:50%;width:clamp(66px,13.3dvh,129px);aspect-ratio:1;
+  transform:translate(-50%,-50%) rotate(45deg);
+  border:1px solid color-mix(in srgb,var(--glow),transparent 64%);border-radius:18%;
+  z-index:-1;opacity:.69;
+}
+.page small {font-size:clamp(12px,1.12vw,15px);color:var(--light);text-shadow:0 2px 5px #041541}
+.page strong {font-size:clamp(17px,1.76vw,23px);text-shadow:0 2px 5px #060e39}
+.page span {color:#c6e5ff;font-size:clamp(12px,1.17vw,15px)}
+.page .spell-art {
+  width:clamp(71px,14dvh,142px);max-width:86%;height:auto;
+  filter:drop-shadow(0 2px 6px #102344);
+  transition:transform .23s ease-out;
+}
+@media(hover:hover){.page:hover:enabled .spell-art{transform:scale(1.08) rotate(3deg)}}
+.page:disabled{background:linear-gradient(145deg,#0a1b47,#16254a);border-color:#7898ca70;color:#aec2e0}
+.page:disabled::before{opacity:.19}
+.page:disabled .spell-art {opacity:.48;filter:grayscale(.85)}
+.page:disabled :is(small,span){color:#9cbadf}
+.page[aria-pressed=true],.options button[aria-pressed=true]{
+  border-color:#ffecb3;box-shadow:inset 0 0 0 1px #ffd460,0 0 0 2px #ffcf62,0 2px 20px #ffdd643d;
+}
+.page[aria-pressed=true]::after{
+  content:"✓";position:absolute;right:8px;top:8px;border-radius:50%;display:grid;
+  width:1.45em;aspect-ratio:1;place-items:center;color:#412300;
+  font:900 17px Arial;background:linear-gradient(140deg,#fff9c9,#ffc144);
+}
+.options {display:flex;justify-content:center;gap:13px}
+.options .glass {padding:.54em 1.2em;border-radius:28px;min-height:42px}
+.options button[aria-pressed=true]{color:#ffe791}
+.options button:disabled {opacity:.5}
+#panel[data-panel=book] #content>.primary{width:min(100%,375px);justify-self:center;padding:.57em 1em;margin:0}
+@media(max-width:850px){
+  #equipped {position:absolute;top:calc(var(--bar) + 12px + env(safe-area-inset-top));right:2vw;font-size:12px;min-height:37px}
+}
+@media(max-width:650px){
+  #panel[data-panel=book] {width:98vw;padding:6px}
+  .pages{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .page{padding:6px 1px 8px;gap:1px;border-radius:12px}
+  .page .spell-art{width:clamp(51px,8.9dvh,96px)}
+  .page::before {width:clamp(52px,8dvh,96px)}
+  .page strong {font-size:clamp(14px,4.05vw,18px)}
+  .page small,.page span{font-size:clamp(10px,2.89vw,13px)}
+  .page[aria-pressed=true]::after{font-size:13px;top:23px;right:6px}
+  .book-tip,.book-note{font-size:13px}
+  .options .glass {padding:.43em .85em;font-size:14px}
+  .reward small{font-size:12px}
+  #panel[data-panel=book] #close{top:14px;right:14px}
+}
+@media(max-height:560px) and (orientation:landscape){
+  #equipped {min-height:32px}
+  #equipped span,#equipped svg:last-child{display:none}
+  #my-book{min-height:30px;padding:.3em 1.1em;font-size:12px}
+  #panel[data-panel=book] .paper{padding:10px 14px}
+  #panel[data-panel=book] #content {gap:5px}
+  #panel[data-panel=book] #heading{font-size:19px}
+  #panel[data-panel=book] #close{top:13px;right:13px;width:30px}
+  .page {min-height:72px;padding:6px 6px 6px 33%;gap:0}
+  .page .spell-art {position:absolute;left:2%;width:30%;height:auto}
+  .page::before {display:none}
+  .page[aria-pressed=true]::after{font-size:12px;top:3px;right:4px}
+  .page strong{font-size:15px}
+  .page small,.page span{font-size:11px}
+  .pages{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .book-tip,.book-note,.options .glass{font-size:12px}
+  .options .glass{min-height:32px;padding:.41em 1em}
+  #panel[data-panel=book] #content>.primary{min-height:34px;padding:.35em 1em;font-size:15px}
+  .reward .spell-art{width:42px}
+  #panel .reward{padding:1px 6px}
+  #panel[data-panel=levels] .practice-links .glass{padding:6px;font-size:12px}
+}
+@media(max-width:650px) and (max-height:655px) and (orientation:portrait){
+  #panel[data-panel=book] .paper{padding:10px 12px}
+  #panel[data-panel=book] #content{gap:5px}
+  #panel[data-panel=book] #heading{font-size:19px}
+  .page{padding:4px 1px;gap:0}
+  .page .spell-art{width:clamp(38px,7.8dvh,50px)}
+  .book-tip,.book-note{font-size:12px}
+  .options .glass{min-height:38px}
+  #panel[data-panel=book] #content>.primary{min-height:41px;padding:.34em 1em}
+}
+@media(min-aspect-ratio:11/10){
+  #arena:not(.casting) #yuki-line:is([data-clip=shower],[data-clip=shower2]){
+    left:14%;
+  }
+  #arena #yuki-line:is([data-clip=shower],[data-clip=shower2]) span:after{left:70%}
+}
+@media(prefers-reduced-motion:reduce){
+  .reward .spell-art{animation:none}
+  .page .spell-art{transition:none}
+}

@@ -1,9 +1,11 @@
 import {Battle,chapters,skills,finger,fingers} from './battle.mjs?v=band1';
+import {Spellbook,magicList} from './spellbook.mjs?v=magic1';
+import {Sorcery} from './sorcery.mjs?v=magic1';
 import {Boss} from './boss.mjs?v=boss1';
 import {decorateDesk} from './desk.mjs?v=crystal1';
-import {Sound} from './sound.mjs?v=band1';
-import {Chants} from './chants.mjs?v=yuki2';
-import {Stage,titleSnow,ready,loadArt,colors} from './stage.mjs?v=band1';
+import {Sound} from './sound.mjs?v=magic1';
+import {Chants} from './chants.mjs?v=magic1';
+import {Stage,titleSnow,ready,loadArt,colors} from './stage.mjs?v=magic1';
 
 const $=s=>document.querySelector(s);
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
@@ -25,9 +27,10 @@ let lineUntil=0;
 let guide=[0,1,2].includes(memory.guide)?memory.guide:0;
 let review=String(memory.review||'').replace(/[^A-Z]/g,'').slice(0,26);
 let charm=Number.isInteger(memory.charm)&&best[memory.charm]?.stars?memory.charm:-1;
+const book=new Spellbook(best,memory.magic);
 let saved=true;
 function save(){
-  try{localStorage.setItem(storage,JSON.stringify({intro:introduced,muted,voice,guide,records:best,review,charm}));saved=true;}
+  try{localStorage.setItem(storage,JSON.stringify({intro:introduced,muted,voice,guide,records:best,review,charm,magic:book.choice}));saved=true;}
   catch{saved=false;}
 }
 let screen='home', modal='',game,stage,last=0,request=0,noticeUntil=0;
@@ -45,6 +48,7 @@ function activeView(view){
   chants.reset(true);
   sound.stopLine();
   screen=view;
+  bookUI();
   document.body.dataset.view=view;
   field.hidden=view==='home';
   $('#arena').classList.remove('boss');
@@ -83,14 +87,89 @@ function popup(name,title,html){
   panel.dataset.panel=name;
   $('#heading').textContent=title;
   $('#content').innerHTML=html;
-  panel.classList.toggle('wide',name==='levels');
+  panel.classList.toggle('wide',name==='levels'||name==='book');
   if(!panel.open)panel.showModal();
   panel.scrollTop=0;
   ($('#content .primary')||$('#content .mark')||$('#close')).focus({preventScroll:true});
 }
 const button=(label,action,cls='glass')=>'<button class="'+cls+'" data-action="'+action+'">'+label+'</button>';
+// All entrances share a single picker. Opening it during play freezes
+// the exact same battle and chant clocks as the pause menu.
+let bookFrom='';
+function sigil(spell){
+  return spell?'<canvas class="spell-art" width="240" height="240" data-art="'+spell.id+'" aria-hidden="true"></canvas>':
+    icon(book.choice==='cycle'?'star':'burst');
+}
+function paintGems(parent){
+  const canvases=parent.querySelectorAll('.spell-art');
+  if(!canvases.length)return;
+  const img=loadArt('spell-gems');
+  img.decode().then(()=>{
+    for(const canvas of canvases)if(canvas.isConnected)Sorcery.icon(canvas,img,canvas.dataset.art);
+  }).catch(()=>{for(const canvas of canvases)canvas.hidden=true;});
+}
+function bookUI(){
+  const spell=book.active,homeButton=$('#my-book'),battleButton=$('#equipped');
+  homeButton.hidden=!count();
+  homeButton.innerHTML=icon('book')+'まほうの本 <small>'+count()+' / 6</small>';
+  const label=spell?.name||(book.choice==='cycle'?'おまかせ':'いつもの氷');
+  battleButton.hidden=!count()||screen!=='play';
+  battleButton.setAttribute('aria-label','まほうをえらぶ　'+label);
+  battleButton.innerHTML=sigil(spell)+'<span>'+label+'</span>'+icon('book');
+  paintGems(battleButton);
+}
+function openBook(){
+  if(!$('#loading').hidden||(!modal&&game?.finished))return;
+  bookFrom=modal||screen;
+  if(bookFrom==='play'){
+    clearLine();chants.reset();
+    sound.scene('off');
+  }
+  menuMusic();
+  const cards=magicList.map(spell=>{
+    const town=chapters[spell.town],open=!!best[spell.town].stars;
+    return '<button class="page" style="--glow:'+spell.color+'" data-magic="'+spell.id+'" '+
+      'aria-pressed="'+(book.choice===spell.id)+'" '+(open?'':'disabled')+'>'+
+      '<small>0'+(spell.town+1)+'　'+town.name+'</small>'+
+      sigil(spell)+'<strong>'+spell.name+'</strong><span>'+(open?spell.hint:'クリアで おぼえる')+'</span></button>';
+  }).join('');
+  const option=(id,symbol,label,disabled=false)=>'<button data-magic="'+id+'" aria-pressed="'+
+    (book.choice===id)+'" class="glass" '+(disabled?'disabled':'')+'>'+icon(symbol)+label+'</button>';
+  popup('book','まほうの本','<p class="book-note">おぼえた まほう　<b>'+count()+' / 6</b></p>'+
+    '<div class="pages">'+cards+'</div>'+
+    '<div class="options">'+option('ice','burst','いつもの氷')+option('cycle','star','おまかせ',!count())+'</div>'+
+    '<p class="book-tip" role="status"></p>'+
+    button(bookFrom==='play'?'つづける':'もどる','return-book','primary'));
+  paintGems(panel);bookHint();
+}
+function bookHint(){
+  const note=$('.book-tip');
+  note.textContent=!saved?'この端末に 記録をのこせませんでした。':
+    !count()?'町をクリアして 新しいまほうを おぼえよう！':
+    book.choice==='cycle'?'正解するたびに おぼえたまほうが 順番に出るよ。':
+    (book.active?.name||'いつもの氷')+' は 正解すると出るよ！';
+}
+function leaveBook(){
+  sound.stopLine();
+  const previous=bookFrom;
+  bookFrom='';
+  if(previous==='play')resume();
+  else if(previous==='result')result(true);
+  else if(previous==='levels')levels();
+  else if(previous==='pause')pause();
+  else close();
+}
+function chooseMagic(id){
+  if(modal!=='book'||!book.choose(id))return;
+  save();bookUI();bookHint();
+  for(const el of panel.querySelectorAll('[data-magic]'))
+    el.setAttribute('aria-pressed',String(el.dataset.magic===id));
+  sound.stopLine();sound.play('star');
+  if(book.active)sound.speak(id);
+}
 function crystals(){
   if(!count())return '';
+  // Keep the original crystal tint separate from the equipped magic.
   return '<div class="charms">'+chapters.map((s,i)=>
     '<button style="--shine:'+colors[i]+'" aria-label="'+s.gem+'" title="'+s.gem+'" data-gem="'+i+'" aria-pressed="'+(i===charm)+'" '+(best[i].stars?'':'disabled')+'>'+icon('burst')+'</button>'
   ).join('')+'</div><small id="jewel">'+(charm>=0?chapters[charm].gem+' で まほうを出そう！':'結晶をえらぶと まほうの色が変わるよ')+'</small>';
@@ -105,7 +184,7 @@ function levels(){
   const progress='<div class="journey">'+icon('burst')+'雪の結晶 <b>'+count()+' / 6</b>'+icon('star')+
     '<b>'+best.reduce((v,b)=>v+b.stars,0)+' / 18</b></div>';
   popup('levels','ステージを えらぼう','<div class="cards">'+cards+'</div>'+progress+crystals()+
-    '<div class="practice-links">'+(review?button('にがてな文字を れんしゅう','review'):'')+
+    '<div class="practice-links">'+button(icon('book')+'まほうの本','book')+(review?button('にがてな文字を れんしゅう','review'):'')+
     button(icon('book')+'指のおきかた から','intro')+'</div>');
   panel.querySelectorAll('.card .rival').forEach((el,i)=>{
     const {rival}=chapters[i],img=loadArt(rival.art);
@@ -120,7 +199,7 @@ function help(){
     '<h3>② 文字を 1つ おそう</h3><p>光る文字と おなじキーをポン！ 大文字も Shift はいらないよ。ボスは左から じゅんばんに。まちがえても 何度でも OK。画面のキーも おせるよ。<br>ガイドは「オン」「自動」「オフ」の順に切りかわるよ。「自動」は4れんぞくで ヒントが消えるよ。</p>'+
     '<h3>③ まほうを えらぼう</h3><p><b>1</b>　30で こおりのかべ。こうげきを2回ふせぐ。<br><b>2</b>　60で ふぶき。2人を こおらせる。<br><b>3</b>　100で アイスボム。見える全員を こおらせる。<br>ボスのはじめのわざは ユキがまもるよ。ボスには ふぶきで5秒、ボムで10秒 こうげきを止めるよ。ボタンでも、スペースキーで今いちばん強いわざを出しても OK！</p>'+
     '<h3>④ 星を あつめよう</h3><p>クリアで★1つ。正しく打てた文字が75％で★2つ、90％で4れんぞくもできたら★3つ。時間は気にしなくていいよ。ハートがなくなっても 助けがくるよ。</p>'+
-    '<h3>⑤ ユキと いっしょに となえよう！</h3><p>3れんぞくから ユキが ほめてくれるよ。まちがえたら、光っているキーを もういちど おそう。5れんぞくで こおりのあらし！ ボスの さいごの文字には とくべつな じゅもんが あるよ。声だけ けしたいときは「ひとやすみ」で「ユキの声」を オフにしてね。</p><small>ユキの声　VOICEVOX:四国めたん</small></div>'+
+    '<h3>⑤ ユキと いっしょに となえよう！</h3><p>3れんぞくから ユキが ほめてくれるよ。まちがえたら、光っているキーを もういちど おそう。5れんぞくで まほうが パワーアップ！ ボスの さいごの文字には とくべつな じゅもんが あるよ。声だけ けしたいときは「ひとやすみ」で「ユキの声」を オフにしてね。</p><h3>⑥ まほうを おぼえよう</h3><p>町をはじめてクリアすると、新しいまほうを1つ おぼえるよ。つぎの町でも、前の町でも、正解すると出るよ。「まほうの本」で すきなまほうをえらんでね。「おまかせ」は 町の番号の順で まほうがかわるよ。数字キーの大技と、ボスのさいごのまほうも そのままつかえるよ。</p><small>ユキの声　VOICEVOX:四国めたん</small></div>'+
     (screen==='home'?button('指のおきかた から','intro','primary'):button('もどる','pause','primary')));
 }
 function pause(){
@@ -129,6 +208,7 @@ function pause(){
   clearLine();
   chants.reset();
   popup('pause','ひとやすみ',button('つづける','resume','primary')+
+    (screen==='play'?button(icon('book')+'まほうの本','book'):'')+
     '<button class="glass" id="voice-toggle" data-action="voice"></button>'+
     button('あそびかた','help')+button('もういちど','retry')+button('タイトルへ','home'));
   voiceUI();
@@ -142,19 +222,22 @@ function resume(){
   close();sound.resume();sound.scene(screen==='lesson'?'menu':mode());
 }
 function dismiss(){
-  if(modal==='pause')resume();
+  if(modal==='book')leaveBook();
+  else if(modal==='pause')resume();
   else if(modal==='help'&&screen!=='home')pause();
   else if(modal==='result'||modal==='error')home();
   else close();
 }
-function result(){
+function result(returning=false){
   const g=game,i=g.stage.index;
-  sound.scene('menu');sound.play('star');
+  sound.scene('menu');if(!returning)sound.play('star');
   balloon.hidden=true;
-  sound.speak('win');
+  if(!returning)sound.speak('win');
   const retry=button('もういちど','retry');
   const proceed=i<0||i===chapters.length-1?button('ステージへ','levels','primary'):button('つぎの町へ','level-'+(i+1),'primary');
-  const line='<p class="prize">'+icon('burst')+(i<0?'にがてな文字に チャレンジできたね！':g.stage.gem+(g.unlocked?' を てにいれた！':' の町を まもった！'))+'</p>';
+  const reward=g.learned;
+  const line=reward?'<button class="reward" data-action="book" style="--glow:'+reward.color+'">'+
+    sigil(reward)+'<span><small>新しいまほうを おぼえた！</small><strong>'+reward.name+'</strong></span>'+icon('book')+'</button>':'<p class="prize">'+icon('burst')+(i<0?'にがてな文字に チャレンジできたね！':g.stage.gem+(g.unlocked?' を てにいれた！':' の町を まもった！'))+'</p>';
   const msg=g.stars===3?'すごい！ 星が 3つ そろったよ。':g.accuracy<75?'ゆっくりで OK！ つぎは 75％を めざそう。':'90％と 4れんぞくで 星が 3つになるよ。';
   const portrait='<div class="laurels" aria-hidden="true"><div class="portrait"><img alt="" src="'+loadArt('victory').src+'"></div></div>';
   popup('result',i===5?'お城を まもったよ！':'やったね！ クリア！',portrait+'<div id="result-stars">'+stars(g.stars)+'</div>'+line+
@@ -162,6 +245,7 @@ function result(){
     '<p class="note">'+msg+(i<0?'':'<br>ベスト '+best[i].score+'　／　結晶 '+count()+'こ')+'</p>'+
     (g.wrong.size?button('おさらい　'+[...g.wrong].slice(0,6).join(' ')+(g.wrong.size>6?' …':''),'review'):'')+
     proceed+'<div class="pair">'+retry+button('タイトルへ','home')+'</div>'+(!saved?'<p>このブラウザには記録を残せませんでした。</p>':''));
+  if(reward)paintGems(panel);
 }
 function practice(){
   const letters=review||'FJ';
@@ -174,7 +258,7 @@ function action(name){
     voiceUI();save();return;
   }
   if(name.startsWith('level-')){const i=Number(name.slice(6));start(chapters[i],i===0&&!introduced);return;}
-  const actions={home,help,levels,review:practice,intro:()=>start(chapters[0],true),retry:()=>start(game.stage,screen==='lesson'),resume,pause};
+  const actions={home,help,levels,book:openBook,'return-book':leaveBook,review:practice,intro:()=>start(chapters[0],true),retry:()=>start(game.stage,screen==='lesson'),resume,pause};
   actions[name]?.();
 }
 function message(text,seconds=1.24){
@@ -202,6 +286,7 @@ function say(type,data){
   sound.speak(line.id);
 }
 function event(type,data){
+  if(type==='cast'&&!(game.boss&&data.defeat))data.magic=book.next();
   stage.event(type,data);
   if(type==='cast'&&errors){
     if(balloon.dataset.kind==='encourage')clearLine();
@@ -210,7 +295,7 @@ function event(type,data){
   if(['cast','miss','wall','blizzard','bomb','rescue'].includes(type))say(type,data);
   if(type==='cast'){
     sound.play('hit');
-    if(data.combo&&data.combo%5===0)message(data.combo+' れんぞく！　こおりのあらし');
+    if(data.combo&&data.combo%5===0)message(data.combo+' れんぞく！　'+(data.magic?.name||'こおりのあらし'));
   } else if(type==='miss'){
     sound.play('miss');errors++;
     message(game.letter+' を おしてみよう');
@@ -240,6 +325,7 @@ function event(type,data){
       game.unlocked=!record.stars;
       record.stars=Math.max(record.stars,game.stars);
       record.score=Math.max(record.score,game.score);
+      if(game.unlocked)game.learned=book.unlock(game.stage.index);
     }
     if(game.stage.index<0||game.wrong.size)review=[...game.wrong].join('');
     save();
@@ -266,8 +352,9 @@ async function start(s,intro=false){
   if(id!==request)return;
   loadArt('victory');
   game=new Battle(s,event);
-  stage=new Stage($('#battle'),$('#target'),game,charm,(phase,kind,power)=>{
-    if(phase==='counter')sound.signature(s.rival.pattern);
+  stage=new Stage($('#battle'),$('#target'),game,charm,(phase,kind,power,magic)=>{
+    if(phase==='release'&&magic)sound.spellTone(magic.id,kind==='storm');
+    else if(phase==='counter')sound.signature(s.rival.pattern);
     else if(phase==='break'&&power===2)sound.signature(s.rival.pattern,true);
     else sound.motion(phase,kind,power);
   });
@@ -371,6 +458,8 @@ function spell(i){
   if(game.use(i))errors=0;
   update();
 }
+$('#equipped').onclick=openBook;
+$('#my-book').onclick=openBook;
 $('#rest').onclick=pause;
 $('#skip').onclick=beginFight;
 $('#guide').onclick=()=>{
@@ -382,6 +471,8 @@ $('#levels').onclick=levels;
 $('#how').onclick=help;
 $('#close').onclick=dismiss;
 $('#content').onclick=e=>{
+  const pick=e.target.closest('[data-magic]');
+  if(pick){chooseMagic(pick.dataset.magic);return;}
   const gem=e.target.closest('[data-gem]');
   if(gem&&!gem.disabled){
     const idx=Number(gem.dataset.gem);
@@ -459,5 +550,5 @@ sound.setSpoken(voice);
 sound.setMuted(muted);
 soundUI();
 activeView('home');
-loadArt(chapters[next()].band[0].art);loadArt('yuki');loadArt(chapters[next()].bg);
+loadArt('spell-gems');loadArt(chapters[next()].band[0].art);loadArt('yuki');loadArt(chapters[next()].bg);
 requestAnimationFrame(frame);

@@ -1,5 +1,17 @@
 // Seconds include a breath after each recording. Use the same cadence in silent play.
 const lines={
+  wing:['かぜのつばさ！',0.99],
+  wing2:['はばたけ！',0.76],
+  ring:['ゆうひのリング！',1.07],
+  ring2:['まわれ！',0.62],
+  clock:['つきのとけい！',0.95],
+  clock2:['とまれ！',0.55],
+  shower:['ほしのシャワー！',0.99],
+  shower2:['ふりそそげ！',0.89],
+  rose:['ゆきのバラ！',0.83],
+  rose2:['さきほこれ！',0.80],
+  dragon:['ひかりのドラゴン！',1.07],
+  dragon2:['とべ、ドラゴン！',0.97],
   ei:['えいっ！',.58], ya:['やあっ！',.7], to:['とうっ！',.7], sore:['それっ！',.64],
   go:['いけー！',.78], ready:['いくよ！',.74], ice:['つらら！',.68], arrow:['こおりの矢！',.92],
   snow:['雪よ、まえ！',1.08], freeze:['こおれっ！',.7],
@@ -30,6 +42,7 @@ const groups={
 
 export class Chants {
   constructor(){
+    this.replies=new Set();
     this.bags={};
     this.last={};
     this.reset();
@@ -40,6 +53,7 @@ export class Chants {
       delete this.bags[spell];
       delete this.last[spell];
     }
+    if(newTown)this.replies=new Set();
     this.kind='';
     this.freeAt=0;
     this.praiseAt=0;
@@ -88,6 +102,15 @@ export class Chants {
       // A new streak has resolved the previous mistake.
       this.encourageAt=0;
       return this.line(this.draw('praise'),'praise',t);
+    }
+    if(data.magic){
+      // Alternate only after a spoken cue. Fast input should never queue
+      // a late chant or cut off the preceding incantation.
+      if(busy)return;
+      const id=data.magic.id;
+      const short=this.replies.has(id);
+      if(short)this.replies.delete(id);else this.replies.add(id);
+      return this.line(id+(short?'2':''),'short',t);
     }
     const storm=data.spell==='storm';
     if(busy&&!(storm&&this.kind==='short'))return;

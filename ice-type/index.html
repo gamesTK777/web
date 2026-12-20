@@ -13,7 +13,8 @@
 <link rel="stylesheet" href="gallery.css?v=boss1">
 <link rel="stylesheet" href="polish.css?v=crystal1">
 <script defer src="../shared/site-analytics.js?v=1" data-page="ice-type"></script>
-<script type="module" src="game.mjs?v=band1"></script>
+<link rel="stylesheet" href="spellbook.css?v=magic1">
+<script type="module" src="game.mjs?v=magic1"></script>
 </head>
 <body data-view="home">
 <svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true"><defs>
@@ -37,6 +38,7 @@
  <header>
   <a id="series" class="glass" href="../type-series/"><svg><use href="#back"/></svg>タイプシリーズ</a>
   <div id="readout"><div class="zone"><div id="combo" hidden><b></b> れんぞく！</div><small id="chapter"></small><b id="place"></b></div>
+    <button id="equipped" class="glass" type="button" hidden></button>
     <div class="stats"><div id="hearts" aria-label="町のハート"></div><strong id="score"></strong></div>
   </div>
   <div class="tools">
@@ -50,6 +52,7 @@
    <div class="actions">
      <button class="primary" id="start"><svg><use href="#play"/></svg><span>はじめる</span></button>
      <div class="pair"><button class="glass" id="levels"><svg><use href="#map"/></svg>ステージ</button><button class="glass" id="how"><svg><use href="#book"/></svg>あそびかた</button></div>
+     <button id="my-book" class="glass" type="button" hidden></button>
      <div class="hintkeys"><kbd>Enter</kbd> でスタート</div>
    </div>
  </section>

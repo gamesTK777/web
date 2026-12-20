@@ -1,4 +1,4 @@
-import {clipIds} from './chants.mjs?v=yuki2';
+import {clipIds} from './chants.mjs?v=magic1';
 
 // Original scores in D major / B minor. Each encoded loop has 400 ms of
 // wrapped audio on both sides so MP3 priming and padding stay outside it.
@@ -381,6 +381,34 @@ export class Sound {
       case 'meteor': sweep(73,-28,.58);zip(2140,420,.62);break;
     }
     function sparkle(){bell(93,.06,.069,.13,.56);}
+  }
+
+  spellTone(id,boost){
+    if(!this.audible()||this.target==='menu')return;
+    const {tone,bell,wind,sparks}=this.instruments();
+    const level=(boost?1.16:1)*(this.voices.size>28?.46:1);
+    const notes=(list,dt)=>sparks(list,dt,.071*level);
+    switch(id){
+      case 'wing':
+        wind(460,5300,.26*level,.46,0,-.24,.106);
+        wind(1700,4900,.14*level,.26,.095,.24,.086);
+        tone(74,.054*level,.32,0,0,12);break;
+      case 'ring':
+        tone(55,.125*level,.52,0,-.18,19,'triangle');
+        bell(86,.071*level,.09,.21,.54);break;
+      case 'clock':
+        for(const i of [0,1]){
+          wind(5200,1180,.19*level,.067,i*.114,i?.24:-.24,.002);
+          bell(i?81:76,.089*level,i*.114,i?.21:-.21,.26);
+        }
+        break;
+      case 'shower':notes([98,93,90,86,81],.04);break;
+      case 'rose':notes([74,78,81,86],.059);break;
+      case 'dragon':
+        tone(43,.182*level,.61,0,-.18,16,'triangle',.049);
+        wind(330,3050,.32*level,.52,0,.14,.16);
+        bell(90,.059*level,.158,.31,.49);break;
+    }
   }
 
   // Phrases begin at the visual cue. They share the mute, pause and
