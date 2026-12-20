@@ -1,9 +1,9 @@
-import {Battle,chapters,skills,finger,fingers} from './battle.mjs?v=boss1';
+import {Battle,chapters,skills,finger,fingers} from './battle.mjs?v=band1';
 import {Boss} from './boss.mjs?v=boss1';
 import {decorateDesk} from './desk.mjs?v=crystal1';
-import {Sound} from './sound.mjs?v=boss1';
+import {Sound} from './sound.mjs?v=band1';
 import {Chants} from './chants.mjs?v=yuki2';
-import {Stage,titleSnow,ready,loadArt,colors} from './stage.mjs?v=boss1';
+import {Stage,titleSnow,ready,loadArt,colors} from './stage.mjs?v=band1';
 
 const $=s=>document.querySelector(s);
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
@@ -55,7 +55,7 @@ function activeView(view){
   $('#combo').hidden=true;
   $('#callout').textContent='';
   $('#warning').hidden=true;
-  $('#warning').textContent='けむり玉が くるよ！';
+  $('#warning').textContent='';
   $('#start span').textContent=count()&&count()<chapters.length?'つづきから':'はじめる';
   document.activeElement?.blur();
 }
@@ -115,7 +115,7 @@ function levels(){
 }
 function help(){
   if(screen==='home')menuMusic();
-  popup('help','あそびかた','<div class="manual"><p>けむり玉でお店をおそう「けむり団」が やってきた！　まほうつかいのユキと 町をまもろう。</p>'+
+  popup('help','あそびかた','<div class="manual"><p>町ごとに ちがうわざをつかう「けむり団」が やってきた！　まほうつかいのユキと 町をまもろう。</p>'+
     '<h3>① ゆびの おきかた</h3><p>人さしゆびは 左が <b>F</b>、右が <b>J</b>。左手は A S D F、右手は J K L と L の右にあるキーが おうち。打ったら もどしてね。なれたら 手もとを見ずに 画面を見よう。</p>'+
     '<h3>② 文字を 1つ おそう</h3><p>光る文字と おなじキーをポン！ 大文字も Shift はいらないよ。ボスは左から じゅんばんに。まちがえても 何度でも OK。画面のキーも おせるよ。<br>ガイドは「オン」「自動」「オフ」の順に切りかわるよ。「自動」は4れんぞくで ヒントが消えるよ。</p>'+
     '<h3>③ まほうを えらぼう</h3><p><b>1</b>　30で こおりのかべ。こうげきを2回ふせぐ。<br><b>2</b>　60で ふぶき。2人を こおらせる。<br><b>3</b>　100で アイスボム。見える全員を こおらせる。<br>ボスのはじめのわざは ユキがまもるよ。ボスには ふぶきで5秒、ボムで10秒 こうげきを止めるよ。ボタンでも、スペースキーで今いちばん強いわざを出しても OK！</p>'+
@@ -225,8 +225,9 @@ function event(type,data){
     $('#place').textContent=rival.name;
     $('#warning').textContent=rival.move+'！';
     message('ボスだ！ 左から じゅんばんに！',1.5);
-  } else if(type==='throw'&&data.rival){
-    sound.signature(data.rival.pattern);
+  } else if(type==='throw'){
+    if(data.rival)sound.signature(data.rival.pattern);
+    else sound.trick(data.member.pattern);
   } else if(type==='parried'){
     sound.play('blocked');
     message('ユキが まもったよ！',1.1);
@@ -245,7 +246,7 @@ function event(type,data){
     message('ナイス！',1);
   } else {
     if(!['wall','blizzard','bomb'].includes(type))sound.play(type);
-    const notices={wall:'かべで 2回 まもるよ！',blizzard:data?.boss?'5秒 こうげきを ストップ！':'ふぶき！',bomb:data?.boss?'10秒 こうげきを ストップ！':'アイスボム！',blocked:'かべで まもった！',hurt:game.boss?'だいじょうぶ！ つづけよう':'けむり玉！ あわてず つづけよう',rescue:'雪の力で かいふく！'};
+    const notices={wall:'かべで 2回 まもるよ！',blizzard:data?.boss?'5秒 こうげきを ストップ！':'ふぶき！',bomb:data?.boss?'10秒 こうげきを ストップ！':'アイスボム！',blocked:'かべで まもった！',hurt:'だいじょうぶ！ つづけよう',rescue:'雪の力で かいふく！'};
     if(notices[type])message(notices[type]);
   }
 }
@@ -441,7 +442,13 @@ function frame(ms){
       if(!balloon.hidden&&game.time>=lineUntil)clearLine();
       if(game.hearts!==hp||game.shield!==shield)update();
       stage.render(dt);
-      $('#warning').hidden=game.finished||(!game.shot&&game.threat<.79);
+      const warning=$('#warning');
+      warning.hidden=game.finished||(!game.shot&&game.threat<.79);
+      if(!game.boss&&!warning.hidden){
+        const {name,move}=(game.shot?.unit||game.target).member;
+        const notice=name+'の '+move+'！';
+        if(warning.textContent!==notice)warning.textContent=notice;
+      }
       if(game.time>=noticeUntil&&$('#callout').textContent)$('#callout').textContent='';
       if(game.finished && game.time-game.winAt>2.42)result();
     }
@@ -452,5 +459,5 @@ sound.setSpoken(voice);
 sound.setMuted(muted);
 soundUI();
 activeView('home');
-loadArt('foes');loadArt('yuki');loadArt(chapters[next()].bg);
+loadArt(chapters[next()].band[0].art);loadArt('yuki');loadArt(chapters[next()].bg);
 requestAnimationFrame(frame);

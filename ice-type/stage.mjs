@@ -1,4 +1,4 @@
-import {drawFoe} from './foes.mjs?v=motion1';
+import {Foes} from './foes.mjs?v=band1';
 import {Vfx} from './magic.mjs?v=motion1';
 import {Motion} from './motion.mjs?v=motion1';
 import {Boss} from './boss.mjs?v=boss1';
@@ -20,7 +20,7 @@ export function loadArt(key){
   return sources[key];
 }
 export async function ready(stage) {
-  await Promise.all(['hero','foes','yuki','cutins','yuki-cast','yuki-sky','foe-run','foe-hit',stage.bg,stage.rival.art].map(key=>loadArt(key).decode().catch(error=>{
+  await Promise.all(['hero','yuki','cutins','yuki-cast','yuki-sky',stage.band[0].art,stage.bg,stage.rival.art].map(key=>loadArt(key).decode().catch(error=>{
     delete sources[key];
     throw error;
   })));
@@ -177,12 +177,12 @@ function aurora(c,w,h,age){
 // Keep a screen-independent snapshot: combat dequeues the defeated unit on
 // the keypress, but its drawings live on through recoil and crystallisation.
 function subject(u,i,boss){
-  return {id:u.id,kind:u.kind,rival:u.rival,born:u.born,x:u.x??(boss?.73:.565+i*.16),y:u.y??.88,
+  return {id:u.id,kind:u.kind,member:u.member,rival:u.rival,born:u.born,x:u.x??(boss?.73:.565+i*.16),y:u.y??.88,
     h:u.h??(boss?.44:.32),pose:u.pose||'walk'};
 }
-const actor=(c,u,pose,t,x,y,h,age=0,down=false)=>
+const actor=(c,u,pose,t,x,y,h)=>
   u.rival?Boss.actor(c,sources[u.rival.art],u,pose,t,x,y,h,calm):
-  drawFoe(c,sources.foes,u.kind,pose,t,x,y,h,{art:sources,age,down,calm});
+  Foes.actor(c,sources[u.member.art],u,pose,t,x,y,h,calm);
 
 export class Stage {
   constructor(canvas,target,game,charm,notify=()=>{}){
@@ -209,6 +209,7 @@ export class Stage {
       const a=Motion.action(type,data,t,this.spell,calm);
       const targets=data?.unit?[data.unit]:data?.boss?[g.target]:data?.removed||[];
       a.victims=targets.map((u,i)=>subject(u,i,g.boss));
+      if(data?.unit?.member)a.reply=!g.shot&&!calm&&t>=g.safeUntil;
       // Fast typists can complete a word before the opening move lands.
       // Let their final spell intercept it visually without delaying input
       // or leaving an active damage window after the winning key.
@@ -223,6 +224,10 @@ export class Stage {
       if(this.casts.length>9)this.casts.shift();
       if(type!=='cast')this.special=a;
       if(data?.boss)this.response=a;
+    }else if(type==='throw'&&data.member){
+      // An airborne spell keeps the cast position even if its owner is
+      // knocked out before it reaches the player.
+      this.launcher=subject(data,0,false);
     }else if(['blocked','parried','hurt','rescue'].includes(type))this.pulse={type,at:t};
     else if(type==='win')this.won=t;
   }
@@ -284,28 +289,31 @@ export class Stage {
     const freezeBoss=g.boss&&!g.finished&&g.safeUntil>t&&this.response&&t-this.response.at>=this.response.impact;
     for(let i=units.length-1;i>=0;i--){
       const u=units[i];
-      const goal=g.boss?.724-g.threat*.039:i===0?(tall?.59:.565)-g.threat*(tall?.088:.14):(i===1?.751:.9)-g.threat*.08;
+      const goal=g.boss?.724-g.threat*.039:i===0?(tall?.59:.565)-g.threat*(tall?.026:.059):(i===1?.751:.9)-g.threat*.08;
       const single=now?.breaks&&now.power===0&&!g.boss&&!now.rapid;
       const arrive=single&&u.born===now.at&&i===2;
       const prior=this.live.get(u)??(arrive?1.09:i===0?goal:Math.min(.964,goal+.12));
       // Let the outgoing runner clear the lane before the next footfall.
       // When typing quickly the letter stays actionable throughout.
-      const hold=!calm&&single&&age<now.split-.066;
+      const hold=!calm&&single&&now.focus<.66&&age<now.impact+.466;
       const delta=Math.max(-.15,Math.min(.198,prior-goal));
-      const position=calm?goal:hold?prior:goal+delta*Math.exp(-dt*7.8);
+      // Chains, springs and ribbons must stay attached to the release cel.
+      const firing=!g.boss&&g.shot?.unit===u;
+      const stride=firing?prior:calm?goal:hold?prior:goal+delta*Math.exp(-dt*7.8);
+      const position=i===0?Math.min(.768,stride):stride;
       this.live.set(u,position);
       const x=w*position;
       const y=ground-(i===1?fullSize*(tall?.17:.082):i===2?fullSize*.018:0);
       const ratio=tall?(g.boss?.322:i?.17:.23):(g.boss?.283:i?.145:.17);
       const fh=Math.min(w*ratio,avail*(g.boss?.622:i?.45:.55));
-      const shooting=g.shot?.unit===u&&(g.boss||t-g.shot.start<.32);
-      const charging=g.opening?t-u.born>.565:g.threat>.79;
+      const shooting=g.shot?.unit===u;
+      const charging=g.opening?t-u.born>.565:g.threat>.79&&!g.shot;
       const chase=(!hold&&prior-goal>.01)||(t-u.born+i*.18)%2<1.12;
       const v=now&&!now.breaks&&now.victims[0]?.id===u.id?age-now.impact:-1;
       const frozen=freezeBoss;
       const reacting=v>=0&&v<.235;
       const step=reacting?'hit':frozen?'frozen':
-        g.boss?(shooting?'attack':charging?'charge':'idle'):shooting||g.threat>.78?'attack':chase?'walk':'idle';
+        g.boss?(shooting?'attack':charging?'charge':'idle'):shooting?'attack':i===0&&charging?'charge':chase?'walk':'idle';
       const recoil=reacting&&!calm?Math.sin(pi*v/.235)*fh*.086:0;
       const fx=x+recoil,fy=y-recoil*.48;
       u.x=position;u.y=y/h;u.h=fh/h;u.pose=step;
@@ -316,17 +324,17 @@ export class Stage {
         glow(c,fx,fy-fh*.48,fh*1.16,frozen?hue:u.rival.hue,.44);
         seal(c,fx,fy-fh*.49,fh*.718,-clock*.25,frozen?hue:u.rival.hue,.52);
       }
-      reflect(c,y,()=>actor(c,u,step,clock,fx,fy,fh,v));
+      reflect(c,y,()=>actor(c,u,step,clock,fx,fy,fh));
       shadow(c,x,y,fh*.52);
       if(i===0){
-        glow(c,x,y-fh*.44,fh*.84,'#ffd275',.31);
+        glow(c,x,y-fh*.44,fh*.84,u.member?.hue||'#ffd275',.31);
         Vfx.floor(c,x,y,fh*.57,-clock,g.boss?u.rival.hue:'#ffd473',.9);
         const badge=this.target;
         const left=Math.max(badge.offsetWidth/2+6,Math.min(w-badge.offsetWidth/2-6,x*cam.z+cam.x));
         const labelY=Math.max(top+badge.offsetHeight+12,(y-fh)*cam.z+cam.y-18);
         badge.style.left=left+'px';badge.style.top=labelY+'px';
       }
-      actor(c,u,step,clock,fx,fy,fh,v);
+      actor(c,u,step,clock,fx,fy,fh);
       if(frozen)Vfx.freeze(c,fx,fy,fh,Math.min(.22,t-this.response.at-this.response.impact),hue);
       c.restore();
     }
@@ -343,14 +351,8 @@ export class Stage {
     if(g.shot&&g.boss){
       Boss.attack(c,g.shot,t,w,h,ground,size,g.shield||auto?wallX:heroX,calm);
     }else if(g.shot){
-      const f=clamp((t-g.shot.start)/g.shot.duration),unit=g.shot.unit;
-      const x0=(unit.x??.52)*w-(unit.h??.3)*h*.39;
-      const y0=(unit.y??.85)*h-(unit.h??.3)*h*.62;
-      const x=x0+((g.shield?wallX:heroX)-x0)*f;
-      const y=y0+(ground-size*.55-y0)*f-size*.29*Math.sin(f*pi);
-      glow(c,x,y,size*.28,'#ff6033');
-      for(let i=0;i<8;i++)glow(c,x+i*size*.026,y+Math.sin(i+t*12)*size*.035,size*.09,'#71134e',1-i*.09);
-      glow(c,x,y,size*.11,'#ffb938');glint(c,x,y,size*.107,t*6,'#fff3a7');
+      const f=clamp((t-g.shot.start)/g.shot.duration);
+      Foes.shot(c,this.launcher,w,h,ground,g.shield?wallX:heroX,ground-size*.53,f,calm);
     }
     if(elapsed<.72)fragments(c,deflected?wallX:heroX,ground-size*.55,size*.85,elapsed/.72,calm?5:23,pulse.type==='hurt'?'#ff9c5b':hue);
     this.casts=this.casts.filter(a=>t-a.at<(a.power===2?2.43:a.split+.89));
@@ -377,8 +379,6 @@ export class Stage {
         const v=d-a.impact-stagger;
         const split=a.split-a.impact;
         const broken=v-split;
-        const {dx,dy}=Motion.recoil(Math.min(split,v),r,w-x-.56*r,a.power,calm);
-        const px=x+dx,py=y+dy;
         if(a.power===2){
           if(v<0)shadow(c,x,y,r*.5);
           if(a.counter&&v<0){
@@ -393,21 +393,19 @@ export class Stage {
               c.restore();
             }
           }else Boss.defeat(c,sources[u.rival.art],u,x,y,r,v,clock,calm);
-        }else if(a.breaks&&broken<.044){
-          c.save();
-          if(broken>0)c.globalAlpha*=clamp(1-broken/.044);
-          if(v<0)shadow(c,x,y,r*.5);
-          const which=v<0?u.pose:v<.23?'hit':'frozen';
-          actor(c,u,which,clock,px,py,r,Math.max(0,v),v>=0);
-          // Grow ice from the boots after the upward impulse, then show
-          // the cracks on the same shell the shatter renderer will split.
-          const start=split*(calm?0:.48);
-          if(v>start&&broken<0)Vfx.freeze(c,px,py,r,.38*clamp((v-start)/(split-start)),hue);
-          c.restore();
+        }else if(a.breaks&&u.member){
+          const img=sources[u.member.art];
+          if(v<0){
+            shadow(c,x,y,r*.5);
+            Foes.counter(c,img,u,clock,x,y,r,heroX+a.source[0]*size,a,d,calm);
+          }else{
+            const end=Foes.defeat(c,img,u,x,y,r,v,w-x,a,calm);
+            if(a.power&&!calm&&broken>=0&&broken<.8)
+              Shatter.draw(c,end.x,end.y,end.size,broken,u.member.hue,a.power,u.id);
+          }
         }
         if(!calm){
           if(v>=0&&v<.25)Motion.strike(c,x,y,r,v,a.power,hue);
-          if(a.power!==2&&a.breaks&&broken>=0&&broken<.8)Shatter.draw(c,px,py,r,broken,hue,a.power,u.id);
           if(!a.wall&&d>=a.release&&v<.13){
             Motion.lance(c,heroX+a.source[0]*size,ground+a.source[1]*size,x,y-r*.49,r,
               a,d-stagger,hue);

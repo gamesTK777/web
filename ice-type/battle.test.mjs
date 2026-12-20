@@ -314,3 +314,90 @@ test('all chapters clear once; a finished battle ignores attacks, typing and ski
     assert.equal(of('win').length,1);
   }
 });
+
+test('all 18 runners keep their town, atlas row and attack timing when the line advances',()=>{
+  const moves=[
+    [['leaf',1.12],['pollen',1.23],['acorn',1.29]],
+    [['bubble',1.31],['anchor',1.16],['hoop',1.11]],
+    [['needle',1.25],['spring',1.14],['chime',1.22]],
+    [['moon',1.28],['candy',1.26],['card',1.15]],
+    [['snowball',1.36],['rose',1.19],['shield',1.18]],
+    [['bolt',1.09],['ribbon',1.28],['meteor',1.34]]
+  ];
+  assert.equal(chapters.length,moves.length);
+  for(const [i,stage] of chapters.entries()) {
+    assert.equal(stage.band.length,3);
+    for(const [row,[pattern,flight]] of moves[i].entries()) {
+      const {game:g,of}=play(stage);
+      correct(g,3+row); // Test the refilled line, with enough charge for a wall.
+      const actor=g.target;
+      assert.equal(actor.member,stage.band[row]);
+      assert.deepEqual([actor.kind,actor.member.row,actor.member.art,actor.member.pattern,actor.member.flight],
+        [row,row,'band-'+(i+1),pattern,flight]);
+
+      launch(g);
+      assert.equal(g.shot.duration,flight);
+      assert.equal(g.shot.opening,false);
+      land(g);
+      assert.equal(g.hearts,2);
+      assert.equal(of('hurt').length,1);
+
+      launch(g);
+      const shot=g.shot;
+      assert.equal(g.use(1),true);
+      correct(g);
+      assert.equal(of('cast').at(-1).unit,actor);
+      assert.equal(of('throw').at(-1),actor);
+      assert.equal(g.target.member,stage.band[(row+1)%3]);
+      assert.equal(g.shot,shot);
+      assert.equal(shot.unit,actor);
+      const score=g.score;
+      land(g);
+      assert.deepEqual([g.hearts,g.shield,g.score],[2,1,score+75]);
+      assert.equal(of('blocked').length,1);
+    }
+  }
+});
+
+test('a bomb removes one of each local runner and refills with fresh actors from the same band',()=>{
+  for(const stage of chapters) {
+    const {game:g,of}=play(stage);
+    correct(g,6);
+    launch(g);
+    const shooter=g.shot.unit;
+    assert.equal(g.use(3),true);
+    const {removed}=of('bomb')[0];
+    assert.equal(removed[0],shooter);
+    assert.deepEqual(removed.map(u=>u.member),stage.band);
+    assert.equal(g.shot,null);
+    assert.deepEqual(g.units.map(u=>u.member),stage.band.slice(0,stage.count-9));
+    assert.ok(g.units.every(u=>!removed.includes(u)));
+    // Wait through the bomb's ten-second grace period before the normal attack timer.
+    for(let i=0;i<200;i++)g.tick(.05);
+    assert.equal(g.shot,null);
+    launch(g);
+    assert.notEqual(g.shot.unit,shooter);
+    assert.equal(of('hurt').length,0);
+  }
+});
+
+test('typing the final letter clears an earlier runner shot without spending a wall at the boss',()=>{
+  for(const stage of chapters) {
+    const {game:g,of}=play(stage);
+    correct(g,stage.count-2);
+    assert.equal(g.use(1),true);
+    launch(g);
+    const shot=g.shot;
+    correct(g);
+    assert.equal(g.shot,shot);
+    correct(g);
+    assert.equal(g.shot,null);
+    assert.equal(g.target.rival,stage.rival);
+    const score=g.score;
+    launch(g);
+    assert.equal(g.shot.opening,true);
+    land(g);
+    assert.deepEqual([g.score,g.hearts,g.shield],[score,3,2]);
+    assert.deepEqual([of('hurt').length,of('blocked').length,of('parried').length],[0,0,1]);
+  }
+});

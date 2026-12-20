@@ -269,3 +269,115 @@ BOTTOM ROW left to right:
 6. Defeated but adorable. Dazed and exhausted, lying collapsed belly flat and chin on paws, eyes closed, wings folded down behind, tip of tail curled. No stars or marks outside the body.
 Ensure the six poses are separated, each figure entirely within its square cell with space between. Blank transparent canvas except for six full bodies.
 ```
+
+## 町ごとの通常敵
+
+既存の `art/foes.webp` や `art/foe-run.webp` の画風を参考に新規作画。各町に3人、左から走り2ポーズ、技を放つ、驚く、吹き飛ぶの5コマです。透過 WebP として配信し、各コマの範囲と発射位置は `foes.mjs` にまとめました。技の絵柄、飛び方、撃破シーンは `foe-magic.mjs` で描画し、発射音は Web Audio で作成しています。
+
+### 風車の広場　`art/band-1.webp`
+
+```text
+Make a single wide landscape transparent sprite sheet for a Japanese anime children's RPG, precisely FIFTEEN full-body separate character cels arranged in THREE horizontal rows and FIVE columns (5 across by 3 down). Reference image is STYLE REFERENCE ONLY, ignore its grid/layout, do not copy its characters. Match its cute slightly chibi anime proportions, fine dark outlines, saturated colors, bright eyes, appealing shiny fur, crisp hand-drawn detailed cel shading, playful daring villain expressions. Create three NEW distinct original animal bandits. One distinct character per row, same exact clothing, proportions, head size and color across all 5 poses in its row. Camera always fixed at same distance and angle. All enemies are running and attacking TOWARD THE LEFT side of the image (three-quarter front-facing toward LEFT, lead hand on LEFT, tail on RIGHT). All poses should read clearly at game sprite size, bold shapes, strong contrast.
+The Windmill Square gang. Rows TOP TO BOTTOM:
+TOP ROW (5 cels) = A tiny energetic copper-orange SQUIRREL NINJA with fluffy curled tail, cheerful rounded ears, white muzzle, dark green ninja eye mask, leaf-green Japanese ninja clothes and scarf, bright green leafy sprout crest on his forehead band, gold leaf-shaped belt buckle. Casts leaf-shuriken from bare paw.
+MIDDLE ROW (5 cels) = A small round mischievous fluffy golden yellow and black striped BUMBLEBEE THIEF, black antennae, blue goggle headband, tiny pale mint wings, bright yellow striped abdomen, short boots, dark gloves, purple bandanna, small yellow daisy pin. Casts pollen from his glove.
+BOTTOM ROW (5 cels) = A strong stocky warm chestnut BOAR BANDIT, wide rounded pink pig snout, two tiny ivory tusks, thick eyebrows, dark brown bristly mohawk, red-orange headband, heavy russet and gold brigand armor, black trousers and a bronze acorn emblem belt. Casts acorns from bare hoof.
+Columns of ALL THREE ROWS are the following 5 animated poses, in this exact order, from left to right:
+1st column. Run pose A. Confident sly grin looking left, sprinting LEFT with a wide stride, near leg way forward, opposite arm forward, far leg stretched far back.
+2nd column. Run pose B. Body leans further toward LEFT, knees bent under body, arms and legs switched, now far leg leads with near arm forward, tail and clothing bouncing up. Show a real change of stride.
+3rd column. Powerful attack, shouting and eyes narrowed, lunging LEFT, forward arm FULLY EXTENDED horizontally to the left with palm open, casting an invisible spell. No projectile, no glow, no magic effects! Clearly visible single outstretched waving hand in each row.
+4th column. Hit and stagger, wide shocked eyes, mouth gasping, body leaning back to the right, both hands raised near face, feet still at bottom.
+5th column. Hilarious knockout. Flipped backward in midair, almost upside down, feet flailing high up into the AIR on LEFT, head toward lower RIGHT, comical spiral dizzy eyes. Keep compact, no floating objects.
+Strictly 3 rows of 5. Every cell contains a single entire full body. Maintain obvious TRANSPARENT GUTTERS between all fifteen sprites including tails, wings, clothes and props; no touching, leave margins from page edges on all four sides. NO background, floor, shadows, lettering, bars, borders, grid lines, panels, motion lines, particles, magic or weapons in flight. Genuine RGBA alpha transparency, opaque artwork including white and light colors.
+```
+
+### 夕やけの橋　`art/band-2.webp`
+
+```text
+Make a single wide landscape transparent sprite sheet for a Japanese anime children's RPG, precisely FIFTEEN full-body separate character cels arranged in THREE horizontal rows and FIVE columns (5 across by 3 down). Reference image is STYLE REFERENCE ONLY, match its layout, do not copy its characters. Match its cute slightly chibi anime proportions, fine dark outlines, saturated colors, bright eyes, appealing shiny fur, crisp hand-drawn detailed cel shading, playful daring villain expressions. Create three NEW distinct original animal bandits. One distinct character per row, same exact clothing, proportions, head size and color across all 5 poses in its row. Camera always fixed at same distance and angle. All enemies are running and attacking TOWARD THE LEFT side of the image (three-quarter front-facing toward LEFT, lead hand on LEFT, tail on RIGHT). All poses should read clearly at game sprite size, bold shapes, strong contrast.
+The Sunset Bridge gang. Rows TOP TO BOTTOM:
+TOP ROW (5 cels) = A tiny mischievous ocean blue SEA OTTER SAILOR with a cute light cream whiskered muzzle, dark blue mischievous eyes, round ears, thick blue tail, crisp white navy-trim sailor cap with golden anchor badge, blue and white striped sailor shirt, golden-yellow neckerchief, dark blue trousers. Casts bubbles from open paw.
+MIDDLE ROW (5 cels) = A stocky powerful SCARLET CRAB PIRATE, two massive orange-red claws for hands, two stout booted legs, beady eyes, proud toothy smile, dark navy tricorn pirate hat with gold anchor insignia and a purple pirate captain coat, with ONE small iron ANCHOR gripped by the claw on the right, resting near shoulder, in every pose. The other claw is thrust horizontally to LEFT in pose 3, open! The metallic anchor is attached to him, not flying.
+BOTTOM ROW (5 cels) = A flamboyant red MACAW SKY BANDIT, red parrot with large hooked golden yellow beak, long red feathered crest swept backward, gold goggles perched on his forehead, bright aqua blue aviator scarf trailing to right, short brown aviator jacket, two yellow talon feet in boots, dramatic yellow blue violet feathers on ends of red wings. Casts ring of fire from extended wingtip.
+Columns of ALL THREE ROWS are the following 5 animated poses, in this exact order, from left to right:
+1st column. Run pose A. Confident sly grin looking left, sprinting LEFT with a wide stride, near leg way forward, opposite arm forward, far leg stretched far back.
+2nd column. Run pose B. Body leans further toward LEFT, knees bent under body, arms and legs switched, now far leg leads with near arm forward, tail and clothing bouncing up. Show a real change of stride.
+3rd column. Powerful attack, shouting and eyes narrowed, lunging LEFT, forward arm FULLY EXTENDED horizontally to the left with palm open, casting an invisible spell. No projectile, no glow, no magic effects! Clearly visible single outstretched palm, claw or wingtip in each row.
+4th column. Hit and stagger, wide shocked eyes, mouth gasping, body leaning back to the right, both hands raised near face, feet still at bottom.
+5th column. Hilarious knockout. Flipped backward in midair, almost upside down, feet flailing high up into the AIR on LEFT, head toward lower RIGHT, comical spiral dizzy eyes. Keep compact, no floating objects.
+Strictly 3 rows of 5. Every cell contains a single entire full body. Maintain obvious TRANSPARENT GUTTERS between all fifteen sprites including tails, wings, clothes and props; no touching, leave margins from page edges on all four sides. NO background, floor, shadows, lettering, bars, borders, grid lines, panels, motion lines, particles, magic or weapons in flight. Genuine RGBA alpha transparency, opaque artwork including white and light colors.
+```
+
+### 時計台の町　`art/band-3.webp`
+
+```text
+Create a new production gameplay SPRITE SHEET. The attached reference is ONLY for matching the anime style, NEVER for layout or characters. Landscape 5:3 image, FIVE COLUMNS across, THREE ROWS down = EXACTLY FIFTEEN separate full-body character illustrations arranged in a regular invisible grid. Each cell a square of identical size. One monster per cell. NO extra characters or rows. Each row is a different original cute animal or creature villain from a Japanese kids' fantasy action RPG. No humans. Use crystal clear dark colored ink outlines, vivid cel-shaded colors with luminous specular highlights, appealing expressive chibi proportions about two heads tall, high contrast details at small scale, professional commercial game art. Side view from almost level, faces LEFT in all poses. Every cell must be perfectly isolated with truly transparent ALPHA outside the character, and clear margin 10% around every outermost silhouette, including ears, tails, shoes. FULL BODY, consistent scale, feet at bottom of cell, centered. No tangencies, NO overlap. No scenery, no letter, number or text, no border or grid, no ground or cast shadow, NO baked special effects, no floating objects, NO detached projectiles, no speed lines, no sparks. One connected silhouette per cell. No humans from reference. Each of the three characters should be kept identical within their row.
+Theme: steampunk clocktower.
+TOP ROW ONE: 5 cels of a mischievous clockwork hare with shiny ivory fur, two tall swept-back rabbit ears with bronze mechanical bracers, orange aviator goggles over forehead, scarlet scarf, small fitted brown waistcoat with a gold pocket watch, oversized brass boots and bronze wind-up key attached to its back. Scowling bright teal eyes. In column 3 throws invisible clock hand from fully extended brass gauntlet pointing to the LEFT.
+MIDDLE ROW TWO: 5 cels of a stout windup tin robot. Round chunky aqua blue metal square head, tiny gold antenna, dark visor with two glowing yellow angry eyes, turquoise and silver riveted metal cylinder torso, two enormous bright red metal boxing gloves on short steel coiled spring arms, short chunky boots. Column 3 doing a powerful spring punch to the left; one red glove on a visible short stretched coil.
+BOTTOM ROW THREE: 5 cels of a plum purple anthropomorphic bat bandit with huge purple bat ears, two tiny fangs, black eye mask and red waist sash, red stockings, compact folded purple bat wings sprouting from the back, dark boots, TWO SMALL LEGS and hands, a big shiny gold handbell in one paw in all five poses. Column 3 rings his bell with outstretched arm to the LEFT, open end of bell aimed LEFT.
+ALL THREE ROWS must follow these FIVE poses in same order from left to right:
+COLUMN 1 Running left fast full extended stride, one leg stretched to LEFT, other leg stretched behind to RIGHT, arms pumping.
+COLUMN 2 Next animation cel of running LEFT, different foot, knee raised high, other leg planted beneath body. Arms reversed. Compress body slightly, follow-through on ears or costume.
+COLUMN 3 Launch attack by leaning and aiming DIRECTLY TO THE LEFT, most forward hand or weapon thrust out left at chest height as described for each row. Keep stance compact. NO projectiles.
+COLUMN 4 Hit by invisible magic from the left. Startled comically, eyes wide, jaw agape, arms in air, chest recoiling back right, one foot on ground.
+COLUMN 5 Defeated and tumbling dramatically airborne upside down, face still visible with dizzy spiral eyes; whole character rotated CLOCKWISE about 125 degrees, boots point UPPER LEFT, head LOWER RIGHT. All body parts contained within their own cell. Humorous, harmless.
+Prioritize the 3 rows × 5 columns grid, repeated designs with DISTINCT poses, generous space between each whole-body sprite. Be sure each of these five actions is present in each row.
+```
+
+### 星あかり市場　`art/band-4.webp`
+
+```text
+Create a new production gameplay SPRITE SHEET. The attached reference is ONLY for matching the anime style, NEVER for layout or characters. Landscape 5:3 image, FIVE COLUMNS across, THREE ROWS down = EXACTLY FIFTEEN separate full-body character illustrations arranged in a regular invisible grid. Each cell a square of identical size. One monster per cell. NO extra characters or rows. Each row is a different original cute animal or creature villain from a Japanese kids' fantasy action RPG. No humans. Use crystal clear dark colored ink outlines, vivid cel-shaded colors with luminous specular highlights, appealing expressive chibi proportions about two heads tall, high contrast details at small scale, professional commercial game art. Side view from almost level, faces LEFT in all poses. Every cell must be perfectly isolated with truly transparent ALPHA outside the character, and clear margin 10% around every outermost silhouette, including ears, tails, shoes. FULL BODY, consistent scale, feet at bottom of cell, centered. No tangencies, NO overlap. No scenery, no letter, number or text, no border or grid, no ground or cast shadow, NO baked special effects, no floating objects, NO detached projectiles, no speed lines, no sparks. One connected silhouette per cell. No humans from reference. Each of the three characters should be kept identical within their row.
+Theme: magical starlit carnival.
+TOP ROW ONE: 5 cels of a suave black cat phantom thief with angular bright yellow eyes, black eye mask, two pointed cat ears, midnight blue short cape and navy tunic with gold edging, striking gold crescent moon clasp and moon motif, black boots, graceful curled black tail. No hat. In column 3 throws an invisible crescent moon by thrusting one paw forward to LEFT.
+MIDDLE ROW TWO: 5 cels of a pink rabbit candy magician girl with fluffy pink fur and swept-back long ears, playful bright purple eyes, hot pink and white ruffled short dress with a huge red bow and pink boots, tiny tilted red crown on head, holding a round pink-and-white peppermint lollipop wand in all poses. In column 3 fully extend arm and candy wand to the LEFT.
+BOTTOM ROW THREE: 5 cels of a dapper white pigeon magician with lots of fluffy clean white bird feathers, small orange beak, mischievous blue eyes, a tilted BLACK TOP HAT with red band, black tailcoat, scarlet bowtie, two little orange legs and white wing-hands. Column 3 performs a card trick making a throwing gesture with outstretched white wing-hand toward LEFT. NO cards drawn, only gesture.
+ALL THREE ROWS must follow these FIVE poses in same order from left to right:
+COLUMN 1 Running left fast full extended stride, one leg stretched to LEFT, other leg stretched behind to RIGHT, arms pumping.
+COLUMN 2 Next animation cel of running LEFT, different foot, knee raised high, other leg planted beneath body. Arms reversed. Compress body slightly, follow-through on ears or costume.
+COLUMN 3 Launch attack by leaning and aiming DIRECTLY TO THE LEFT, most forward hand or weapon thrust out left at chest height as described for each row. Keep stance compact. NO projectiles.
+COLUMN 4 Hit by invisible magic from the left. Startled comically, eyes wide, jaw agape, arms in air, chest recoiling back right, one foot on ground.
+COLUMN 5 Defeated and tumbling dramatically airborne upside down, face still visible with dizzy spiral eyes; whole character rotated CLOCKWISE about 125 degrees, boots point UPPER LEFT, head LOWER RIGHT. All body parts contained within their own cell. Humorous, harmless.
+Prioritize the 3 rows × 5 columns grid, repeated designs with DISTINCT poses, generous space between each whole-body sprite. Be sure each of these five actions is present in each row.
+```
+
+### 雪の王宮　`art/band-5.webp`
+
+```text
+A landscape 5:3 transparent RGBA sprite sheet for a cute anime action platform game, all new original chibi animal villains. PRECISELY FIFTEEN isolated full-body illustrations in a FIVE column by THREE row invisible grid. Each horizontal row has FIVE poses of its own character. Five different cels per row. Use the supplied image for painting style ONLY, match its appealing expressive anime proportions, tapered dark ink, clean details and rich luminous cel shading. DO NOT follow the reference layout or characters; draw 3 rows, each containing 5 poses. White and colors INSIDE each sprite fully opaque, transparent canvas everywhere OUTSIDE. No shadows, background, lines, grid, text, panels, numbers, labels, ground, extra objects, snowballs, motion trails, magic effects, projectiles or decorative symbols.
+Every sprite is a compact BIG-headed animal with cute expressive face, side-on view facing towards LEFT in every cel; full head to toe, ears and tail and any gear neatly contained. Keep SAME face scale, same colors, outfit and props within each row. Cutouts ready to animate. Square invisible cells, 5 across × 3 down. Leave transparent gaps of 8% cell width on EVERY edge of EVERY cell including outermost margins. Never overlap, never crop.
+Pose sequence for EACH character, arranged from LEFT to RIGHT in FIVE columns:
+1. Full out sprint left, front foot extended forward, back foot trailing, confident intense look.
+2. DIFFERENT running stride, one knee raised, opposite foot planted directly under body, arms switched and scarf bouncing, still facing left.
+3. THE ATTACK pose detailed below for this row, lunge toward LEFT. Absolutely no drawn projectile.
+4. HIT pose. SHOCKED wide eyes, surprised open mouth, paws raised and body jolted back by unseen impact from left.
+5. Defeated, dramatically AIRBORNE and TUMBLING BACKWARDS almost upside down to right, feet kicked high above head toward left and head low on right, eyes squeezed shut in comic daze.
+ROW 1 (top) five poses of the same adorable round black-and-white PENGUIN SOLDIER. Orange beak and feet, scarlet military shako with golden insignia, royal navy jacket with brass buttons. Third cel attack: sliding low and thrusting both flippers forwards and down as if rolling a ball across the ground. Do not draw any ball.
+ROW 2 (middle) five poses of the same pure white STOAT fencer. Cute black nose and little rounded ears, slim body, white tail with black tip, handsome red rose on a dark pink beret, pink and cranberry swashbuckler clothes with gold trim and bright rose cape, short silver fencing sword held in paw. Third cel attack: fierce elegant low thrust, point the short shiny sword left horizontally, clean sword tip within cell.
+ROW 3 (bottom) five poses of the same powerful stocky POLAR BEAR KNIGHT. White fur, fierce eyebrows, heavy icy sapphire blue and silver armor with bright cyan geometric motifs, small ice-blue hexagonal buckler gripped in paw. Third cel attack: hurling buckler forward, bear's arm extended decisively to LEFT as if throwing, buckler still just in his grip.
+Finish all three distinct characters, FIVE key poses each, isolated. Start the penguin at top left and end with the upside-down bear at bottom right.
+```
+
+### オーロラの城　`art/band-6.webp`
+
+```text
+A landscape 5:3 transparent RGBA sprite sheet for a cute anime action platform game, all new original chibi animal villains. PRECISELY FIFTEEN isolated full-body illustrations in a FIVE column by THREE row invisible grid. Each horizontal row has FIVE poses of its own character. Five different cels per row. Use the supplied image for painting style ONLY, match its appealing expressive anime proportions, tapered dark ink, clean details and rich luminous cel shading. DO NOT follow the reference layout or characters; draw 3 rows, each containing 5 poses. White and colors INSIDE each sprite fully opaque, transparent canvas everywhere OUTSIDE. No shadows, background, lines, grid, text, panels, numbers, labels, ground, extra objects, snowballs, motion trails, magic effects, projectiles or decorative symbols.
+Every sprite is a compact BIG-headed animal with cute expressive face, side-on view facing towards LEFT in every cel; full head to toe, ears and tail and any gear neatly contained. Keep SAME face scale, same colors, outfit and props within each row. Cutouts ready to animate. Square invisible cells, 5 across × 3 down. Leave transparent gaps of 8% cell width on EVERY edge of EVERY cell including outermost margins. Never overlap, never crop.
+Pose sequence for EACH character, arranged from LEFT to RIGHT in FIVE columns:
+1. Full out sprint left, front foot extended forward, back foot trailing, confident intense look.
+2. DIFFERENT running stride, one knee raised, opposite foot planted directly under body, arms switched and scarf bouncing, still facing left.
+3. THE ATTACK pose detailed below for this row, lunge toward LEFT. Absolutely no drawn projectile.
+4. HIT pose. SHOCKED wide eyes, surprised open mouth, paws raised and body jolted back by unseen impact from left.
+5. Defeated, dramatically AIRBORNE and TUMBLING BACKWARDS almost upside down to right, feet kicked high above head toward left and head low on right, eyes squeezed shut in comic daze.
+ROW 1 (top) five poses of the same fantastical PURPLE THUNDER WOLF. Racing on all FOUR paws, sharp wolf muzzle and ears, electric purple fur with lightning-shaped lavender mane, golden eyes, little spiked gold collar and vivid golden zigzag markings on body, bushy tail. Third cel attack: low fierce crouch, muzzle pointing LEFT with jaws wide open roaring, like about to emit thunder from mouth. Draw no external lightning.
+ROW 2 (middle) five poses of the same cute REINDEER wizard running upright on two feet. Warm caramel-brown face with large ears and short branching golden antlers, flowing emerald green and mint mage robe, short green cape, holds a short wizard's wand tipped with a brilliant green gem. Third cel attack: lean forward confidently thrusting wand in an outstretched arm toward LEFT to cast. No drawn magic.
+ROW 3 (bottom) five poses of the same little BLACK AND GOLD meteor dragon, running upright on two feet, shiny midnight-black scales and golden belly, pair of short gold horns, bright amber eyes, two tiny orange-gold bat wings, red star sign on chest and short curled tail. A junior impish baby dragon, no clothes. Third cel attack: reared back, jaws open, both paws thrust UP diagonally toward upper left, summoning meteors. No drawn meteor.
+Finish all three distinct characters, FIVE key poses each, isolated. Start the wolf at top left and end with the upside-down small dragon at bottom right.
+```
+
+### 時計台の町と星あかり市場の背景透過
+
+```text
+Transparent background extraction. Edit ONLY the background. Replace the entire cloudy, tinted background, faint clouds, faint glows and grey shadows with perfectly clean, completely empty transparent alpha 0, true 100 percent TRANSPARENT background. Remove ALL haze including between all characters. 15 completely isolated independent cutout sprites, opaque except for fully transparent background. NO textures or shadows surrounding them. Keep the original art silhouettes crisp and opaque EXACTLY as supplied. Retain all FIFTEEN full-body poses of the sprite sheet (five columns × three rows), positions, generous spacing, scale, and character details unchanged. No additions. Entirely transparent image outside figures.
+```

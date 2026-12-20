@@ -9,6 +9,37 @@ export const rivals=[
   ['ルミナドラ','にじのブレス','prism','#62ffee','#ff90da',1.6]
 ].map(([name,move,pattern,hue,accent,flight],i)=>({name,move,pattern,hue,accent,flight,art:'boss-'+(i+1)}));
 
+// Each row is a town. The member index also selects the row of its atlas.
+// All the small effects within a move share one impact and one shield charge.
+export const bands=[
+  [
+    ['コノハ','このは手裏剣','leaf','#70f39d','#eeff84',1.12],
+    ['ハニィ','花粉シャワー','pollen','#ffbc29','#fff59c',1.23],
+    ['イノドン','どんぐりボウル','acorn','#ff9853','#ffdd74',1.29]
+  ],[
+    ['ラッコル','しゃぼん玉','bubble','#3ce4ff','#d1f9ff',1.31],
+    ['カニック','いかりフック','anchor','#42a4ff','#ffbd57',1.16],
+    ['ピララ','ほのおのわ','hoop','#ff5939','#ffdf5b',1.11]
+  ],[
+    ['チクタ','とけいのはり','needle','#ffd351','#ffe9b0',1.25],
+    ['ボルト','ばねパンチ','spring','#63dcff','#ff8540',1.14],
+    ['リンベル','ベルのおと','chime','#bf8aff','#fff08e',1.22]
+  ],[
+    ['ミカヅキ','月のブーメラン','moon','#a699ff','#fff095',1.28],
+    ['シュガー','キャンディぽん','candy','#ff79bc','#ffec9b',1.26],
+    ['ハトロン','カードマジック','card','#8db2ff','#ff71ab',1.15]
+  ],[
+    ['ペンコロ','ごろごろ雪玉','snowball','#8bcaff','#efffff',1.36],
+    ['ロゼット','バラのつるぎ','rose','#ff5687','#ffcee8',1.19],
+    ['クマール','氷のたて','shield','#48c2ff','#ffe583',1.18]
+  ],[
+    ['ライガ','いなずま','bolt','#af77ff','#fff079',1.09],
+    ['ノエル','光のリボン','ribbon','#43f1b5','#7bceff',1.28],
+    ['コメット','いんせき雨','meteor','#ff6848','#ffe871',1.34]
+  ]
+].map((town,i)=>town.map(([name,move,pattern,hue,accent,flight],row)=>
+  ({name,move,pattern,hue,accent,flight,row,art:'band-'+(i+1)})));
+
 export const chapters=[
   ['風車の広場','人さしゆび','FJ',10,'FJ','canal','かぜの結晶'],
   ['夕やけの橋','中ゆびも つかおう','DKFJ',12,'JFK','bridge','夕日の結晶'],
@@ -16,7 +47,7 @@ export const chapters=[
   ['星あかり市場','上の だん','QWERTYUIOPASDFJKL',17,'STAR','market','星の結晶'],
   ['雪の王宮','下の だん','ZXCVBNMASDFGHJKL',16,'SNAG','castle','花の結晶'],
   ['オーロラの城','ぜんぶの 文字','ABCDEFGHIJKLMNOPQRSTUVWXYZ',26,'SNOW','aurora','光の結晶']
-].map(([name,lesson,keys,count,boss,bg,gem],index)=>({name,lesson,keys,count,boss,bg,gem,index,rival:rivals[index]}));
+].map(([name,lesson,keys,count,boss,bg,gem],index)=>({name,lesson,keys,count,boss,bg,gem,index,rival:rivals[index],band:bands[index]}));
 export const fingers=['左手の 小ゆび','左手の くすりゆび','左手の 中ゆび','左手の 人さしゆび','右手の 人さしゆび','右手の 中ゆび','右手の くすりゆび','右手の 小ゆび'];
 export function finger(key) {
   if(!/^[A-Z]$/.test(key))return -1;
@@ -79,7 +110,8 @@ export class Battle {
   fill(){
     while(this.units.length<3 && this.next<this.queue.length) {
       const n=this.next++;
-      this.units.push({id:n,kind:(n+Math.abs(this.stage.index))%3,key:this.queue[n],born:this.time});
+      const band=this.stage.band||bands[0],kind=n%band.length;
+      this.units.push({id:n,kind,member:band[kind],key:this.queue[n],born:this.time});
     }
     if(!this.units.length) {
       this.boss=true;
@@ -95,7 +127,7 @@ export class Battle {
     this.opening=false;
     this.threat=0;
     const unit=this.target;
-    this.shot={start:this.time,unit,opening,duration:unit.rival?.flight??1.05};
+    this.shot={start:this.time,unit,opening,duration:(unit.rival||unit.member).flight};
     this.emit('throw',unit);
   }
   tick(dt){

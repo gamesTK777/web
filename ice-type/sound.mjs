@@ -354,6 +354,35 @@ export class Sound {
     }
   }
 
+  // One short musical gesture at the launch, never per particle or lane.
+  trick(pattern){
+    if(!this.audible()||this.target==='menu')return;
+    const {tone,wind,bell,sparks}=this.instruments();
+    const sweep=(key,interval,duration,level=.1)=>tone(key,level,duration,0,.26,interval,'triangle');
+    const zip=(from,to,duration)=>wind(from,to,.22,duration,0,.27,.022);
+    switch(pattern){
+      case 'leaf': zip(870,6200,.23);zip(5200,1900,.39);break;
+      case 'pollen': sparks([81,88,93],.063,.064);zip(1700,3100,.41);break;
+      case 'acorn': sweep(52,-9,.17);tone(58,.096,.16,.157,.13,-6,'triangle');break;
+      case 'bubble': sweep(70,17,.21);tone(77,.086,.16,.16,.12,16);break;
+      case 'anchor': bell(62,.11,0,.25,.29);zip(3400,230,.37);break;
+      case 'hoop': zip(320,2600,.51);sweep(55,12,.48);break;
+      case 'needle': bell(93,.097,0,.3,.126);bell(88,.102,.14,.21,.12);break;
+      case 'spring': sweep(46,25,.21);tone(73,.081,.27,.102,.19,-14,'triangle');break;
+      case 'chime': bell(76,.122,0,.31,.81);bell(83,.083,.13,.11,.67);break;
+      case 'moon': sweep(88,-12,.53,.067);sparkle();break;
+      case 'candy': sparks([86,81,90],.067,.083);break;
+      case 'card': for(let i=0;i<3;i++)wind(6800,820,.14,.093,i*.074,.24);break;
+      case 'snowball': zip(1650,370,.61);sweep(50,-5,.45,.082);break;
+      case 'rose': sparks([78,81,86,93],.05,.068);break;
+      case 'shield': bell(69,.112,0,.29,.42);bell(86,.061,.025,.23,.48);break;
+      case 'bolt': zip(6900,280,.131);sweep(84,-28,.17);break;
+      case 'ribbon': zip(590,3600,.62);sweep(66,12,.68,.075);sparkle();break;
+      case 'meteor': sweep(73,-28,.58);zip(2140,420,.62);break;
+    }
+    function sparkle(){bell(93,.06,.069,.13,.56);}
+  }
+
   // Phrases begin at the visual cue. They share the mute, pause and
   // polyphony limits of Yuki's magic, including when a skill cancels a move.
   signature(pattern,finish=false){
@@ -417,10 +446,6 @@ export class Sound {
         wind(5300,820,.17,.31);
         bell(74,.16,0,-.3,.36);
         bell(81,.12,.08,.3,.4);
-        break;
-      case 'throw':
-        wind(550,2180,.155,.7,0,.38,.1);
-        tone(52,.085,.39,0,.42,14,'triangle');
         break;
       case 'rescue':
         tone(50,.14,1.3,0,0,0,'triangle',.075);
