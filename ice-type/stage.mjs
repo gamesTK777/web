@@ -1,6 +1,7 @@
-import {drawFoe} from './foes.mjs';
-
-import {Vfx} from './magic.mjs?v=crystal1';
+import {drawFoe} from './foes.mjs?v=motion1';
+import {Vfx} from './magic.mjs?v=motion1';
+import {Motion} from './motion.mjs?v=motion1';
+import {Shatter} from './break.mjs?v=motion1';
 const {glow,glint,arc,fragments,seal}=Vfx;
 const pi=Math.PI, tau=pi*2;
 const clamp=v=>Math.min(1,Math.max(0,v));
@@ -18,7 +19,7 @@ export function loadArt(key){
   return sources[key];
 }
 export async function ready(stage) {
-  await Promise.all(['hero','foes','yuki','cutins',stage.bg].map(key=>loadArt(key).decode().catch(error=>{
+  await Promise.all(['hero','foes','yuki','cutins','yuki-cast','yuki-sky','foe-run','foe-hit',stage.bg].map(key=>loadArt(key).decode().catch(error=>{
     delete sources[key];
     throw error;
   })));
@@ -172,47 +173,52 @@ function aurora(c,w,h,age){
   c.restore();
 }
 
-// Bounds and pelvis anchors of the six hand-drawn poses. The raised glove
-// in frame 4 and bent knees in frame 1 deliberately change character height.
-const heroine=[[14,0,403,494,302,488],[536,32,951,492,810,482],[1026,35,1525,486,1265,479],
-  [18,535,469,1015,266,1011],[502,514,928,1017,797,1012],[1020,514,1416,944,1297,940]];
-function drawHero(c,x,y,h,t,pose){
-  const [l,top,r,b,pivot,sole]=heroine[pose];
-  const scale=h/485;
-  c.save();c.translate(x,y);
-  if(pose===0&&!calm)c.scale(1,1+Math.sin(t*3)*.009);
-  c.drawImage(sources.yuki,l,top,r-l,b-top,(l-pivot)*scale,(top-sole)*scale,(r-l)*scale,(b-top)*scale);
-  c.restore();
+// Keep a screen-independent snapshot: combat dequeues the defeated unit on
+// the keypress, but its drawings live on through recoil and crystallisation.
+function subject(u,i,boss){
+  return {id:u.id,kind:u.kind,x:u.x??(boss?.73:.565+i*.16),y:u.y??.88,
+    h:u.h??(boss?.44:.32),pose:u.pose||'walk'};
 }
+const actor=(c,u,pose,t,x,y,h,age=0,down=false)=>
+  drawFoe(c,sources.foes,u.kind,pose,t,x,y,h,{art:sources,age,down,calm});
 
 export class Stage {
-  constructor(canvas,target,game,charm) {
+  constructor(canvas,target,game,charm,notify=()=>{}){
     this.c=canvas.getContext('2d',{alpha:false});
     this.target=target;
     this.header=document.querySelector('header');
     this.arena=target.parentElement;
     this.line=this.arena.querySelector('#yuki-line');
     this.game=game;
+    this.notify=notify;
     this.live=new Map();
     this.casts=[];
     this.spell=null;
     this.pulse=null;
     this.won=null;
     this.hue=colors[charm]||'#82ffff';
+    this.room=0;
+    this.frameWidth=0;
+    this.response=null;
   }
   event(type,data){
-    const t=this.game.time;
-    if(type==='cast'||type==='bomb'||type==='blizzard'||type==='wall'){
-      const cast={type,at:t,...data};
-      this.spell=cast;
-      this.casts.push(cast);
-      if(this.casts.length>15)this.casts.shift();
-      if(type!=='cast')this.special=cast;
-    } else if(['blocked','hurt','rescue'].includes(type)) this.pulse={type,at:t};
+    const g=this.game,t=g.time;
+    if(['cast','bomb','blizzard','wall'].includes(type)){
+      const a=Motion.action(type,data,t,this.spell,calm);
+      const targets=data?.unit?[data.unit]:data?.boss?[g.target]:data?.removed||[];
+      a.victims=targets.map((u,i)=>subject(u,i,g.boss));
+      a.focus=a.victims.length?a.victims.reduce((sum,u)=>sum+u.x,0)/a.victims.length:.34;
+      a.source=Motion.pose(a,t+a.release+.0001,calm,-1).palms[0];
+      this.spell=a;
+      this.casts.push(a);
+      if(this.casts.length>9)this.casts.shift();
+      if(type!=='cast')this.special=a;
+      if(data?.boss)this.response=a;
+    }else if(['blocked','hurt','rescue'].includes(type))this.pulse={type,at:t};
     else if(type==='win')this.won=t;
   }
   render(dt){
-    const {c,game:g,hue}=this,[w,h]=resize(c);
+    const {c,game:g,hue,spell:now}=this,[w,h]=resize(c);
     if(w<2||h<2)return;
     const t=g.time,top=this.header.offsetHeight;
     const ground=h*.88,avail=Math.max(1,ground-top);
@@ -222,106 +228,103 @@ export class Stage {
     const heroX=w*(tall?.21:.184);
     const ultimate=this.special?t-this.special.at:99;
     const cameo=!calm&&ultimate<1.26&&this.won===null;
-    // Reserve the space for the dialogue and the painted skill portrait.
-    // Pull the view back during the spell so the caster remains whole.
     const width=Math.min(w*(tall?.52:.38),avail*.862);
-    const high=width*.318;
-    const gap=ground-top-fullSize;
+    const high=width*.318,gap=ground-top-fullSize;
     const y0=top+Math.max(9,(gap-high)*.42);
     const bottom=Math.max(y0+high-3,ground-fullSize-lineHeight-8);
-    const fit=Math.max(fullSize*.51,ground-bottom-lineHeight-8);
-    const zoom=cameo?clamp(Math.min(ultimate*10,(1.26-ultimate)*6)):0;
-    const size=fullSize-Math.max(0,fullSize-fit)*zoom;
+    const sizeLimit=(ground-bottom-lineHeight-6)/1.15;
+    const zoom=cameo?clamp(Math.min(ultimate*6.25,(1.26-ultimate)*4.7)):0;
+    const age=now?t-now.at:99,won=this.won===null?-1:t-this.won;
+    // Leave room for a jump below the speech balloon. Never move the HUD.
+    const jump=now?.air&&!calm?clamp(Math.min(age*5,(.95-age)*5)):0;
+    const room=fullSize*(1-.106*jump);
+    const wanted=room+(Math.max(fullSize*.46,Math.min(room,sizeLimit))-room)*zoom*zoom*(3-2*zoom);
+    this.room=this.room&&!calm&&this.frameWidth===w?this.room+(wanted-this.room)*(1-Math.exp(-dt*27)):wanted;
+    this.frameWidth=w;
+    const size=Math.min(fullSize*1.06,this.room);
     const css=this.arena.style;
     const head=Math.round(ground-fullSize)+'px';
     if(css.getPropertyValue('--hero-top')!==head)css.setProperty('--hero-top',head);
     if(cameo)css.setProperty('--portrait-end',Math.round(bottom)+'px');
     this.arena.classList.toggle('casting',cameo);
     const clock=calm?0:t;
+    const cam=Motion.camera(now,t,calm,w,h,now?.focus??.55);
+    c.save();
+    c.translate(cam.x,cam.y);c.scale(cam.z,cam.z);
     town(c,sources[g.stage.bg],g.stage.bg,w,h,clock,g.boss);
     if(!calm)snow(c,w,h,t,Math.min(112,Math.round(w/10)));
-    const now=this.spell,age=now?t-now.at:99;
-    const won=this.won===null?-1:t-this.won;
-    if(won>=0)aurora(c,w,h,won);
-    let pose=0;
-    if(ultimate<.79&&now===this.special)pose=4;
-    else if(age<.06)pose=1;
-    else if(age<.40)pose=now.spell==='icicle'?2:3;
-    else if(age<.50)pose=1;
-    if(won>.51)pose=5;
-    const rise=pose===5?size*(.1+.22*Math.sin(clamp((won-.51)/.90)*pi)):0;
-    const reach=pose===2||pose===3;
-    const hx=heroX+(reach?size*.056:pose===1&&!calm?-size*.025:0);
-    const hy=ground-(calm?0:rise);
-    const trace=clamp(Math.max(1-age*1.6,1-ultimate*.83));
-    reflect(c,ground,()=>drawHero(c,hx,hy,size,clock,pose));
-    shadow(c,heroX,ground,size*.48);
-    glow(c,hx,hy-size*.52,size*.72,hue,.26+.18*trace);
+    if(now)Motion.rays(c,w,h,w*now.focus,ground-fullSize*.37,cam);
+    if(won>.73)aurora(c,w,h,(won-.73)*1.38);
+    const pose=Motion.pose(now,t,calm,won);
+    const pulse=this.pulse,elapsed=pulse?t-pulse.at:99;
+    const hurt=pulse?.type==='hurt'&&elapsed<.33&&!calm;
+    const hx=heroX-(hurt?size*.065*Math.sin(elapsed/.33*pi):0);
+    const trace=clamp(Math.max(1-age*1.29,1-ultimate*.82));
+    // Reuse the exact cel on the ice rather than independently advancing it.
+    reflect(c,ground,()=>Motion.hero(c,sources,pose,hx,ground,size));
+    shadow(c,heroX,ground,size*(.48-.35*pose.lift));
+    glow(c,hx,ground-size*.52,size*.72,hue,.24+.2*trace);
     Vfx.floor(c,heroX,ground,size*(.52+trace*.13),clock,hue,.37+.56*trace);
-    const fx=this.pulse;
-    if(fx&&fx.type==='hurt'&&t-fx.at<.31&&!calm) {
-      c.fillStyle='#ff415c27';c.fillRect(0,0,w,h);
+    if(hurt){
+      c.fillStyle='#ff415c20';c.fillRect(0,0,w,h);
     }
-    drawHero(c,hx,hy,size,clock,pose);
-    if(won>.51&&!calm)fragments(c,heroX,hy-size*.55,size,clamp((won-.51)/1.2),37,hue);
-    if(reach||pose===4){
-      const hands=pose===4?[[-.29,.95],[.2,.94]]:pose===2?[[.485,.624]]:[[.33,.895]];
-      for(const [dx,dy] of hands){
-        const x=hx+dx*size,y=hy-dy*size;
-        glow(c,x,y,size*.274,hue,.89);
-        seal(c,x,y,size*.152,clock*2.5,hue);
-        glint(c,x,y,size*.092,clock*3);
-      }
-    }
-
-    // Derive each runner's screen position from its position in the queue.
-    // The front marker follows the very same anchor, also after a resize.
-    const freezeBoss=g.boss && !g.finished && g.safeUntil>t && g.safeUntil>g.target.born+1;
+    Motion.hero(c,sources,pose,hx,ground,size);
+    if(now&&age<now.release+.24)Motion.charge(c,pose,now,age,hx,ground,size,hue,calm);
+    if(won>1.16&&!calm)fragments(c,heroX,ground-size*.55,size,clamp((won-1.16)/.91),34,hue);
     const units=g.units;
+    const freezeBoss=g.boss&&!g.finished&&g.safeUntil>t&&this.response&&t-this.response.at>=this.response.impact;
     for(let i=units.length-1;i>=0;i--){
       const u=units[i];
       const goal=i===0?(g.boss?.73:tall?.59:.565)-g.threat*(tall?.088:.14):(i===1?.751:.9)-g.threat*.08;
-      const prior=this.live.get(u)??(i===0?goal:Math.min(.94,goal+.12));
-      const position=calm?goal:goal+Math.max(0,Math.min(.16,prior-goal))*Math.exp(-dt*7.6);
+      const single=now?.breaks&&now.power===0&&!g.boss&&!now.rapid;
+      const arrive=single&&u.born===now.at&&i===2;
+      const prior=this.live.get(u)??(arrive?1.09:i===0?goal:Math.min(.964,goal+.12));
+      // Let the outgoing runner clear the lane before the next footfall.
+      // When typing quickly the letter stays actionable throughout.
+      const hold=!calm&&single&&age<now.split-.066;
+      const delta=Math.max(-.15,Math.min(.198,prior-goal));
+      const position=calm?goal:hold?prior:goal+delta*Math.exp(-dt*7.8);
       this.live.set(u,position);
       const x=w*position;
       const y=ground-(i===1?fullSize*(tall?.17:.082):i===2?fullSize*.018:0);
       const ratio=tall?(g.boss?.373:i?.17:.23):(g.boss?.295:i?.145:.17);
       const fh=Math.min(w*ratio,avail*(g.boss?.64:i?.45:.55));
-      u.x=position;u.y=y/h;u.h=fh/h;
       const shooting=g.shot?.unit===u&&t-g.shot.start<.32;
-      const pace=(t-u.born+i*.18)%2;
-      const chase=prior-goal>.01||pace<1.12;
-      const pose=freezeBoss?'frozen':shooting||g.threat>.78?'attack':chase?'walk':'idle';
-      // Let the previous wave shatter before revealing the new sprites.
-      // The next input marker stays live; another keystroke cancels the fade.
+      const chase=(!hold&&prior-goal>.01)||(t-u.born+i*.18)%2<1.12;
+      const v=now&&!now.breaks&&now.victims[0]?.id===u.id?age-now.impact:-1;
+      const frozen=freezeBoss;
+      const reacting=v>=0&&v<.235;
+      const step=reacting?'hit':frozen?'frozen':shooting||g.threat>.78?'attack':chase?'walk':'idle';
+      const recoil=reacting&&!calm?Math.sin(pi*v/.235)*fh*.086:0;
+      const fx=x+recoil,fy=y-recoil*.48;
+      u.x=position;u.y=y/h;u.h=fh/h;u.pose=step;
       c.save();
-      if(!calm&&now?.removed?.length&&age<.76){
-        c.globalAlpha=clamp((age-.43-i*.026)*4.2);
-      }
+      if(!calm&&now?.breaks&&now.power===1)c.globalAlpha=clamp((age-now.split+.04-i*.035)*4.7);
+      else if(!calm&&g.boss&&now?.breaks)c.globalAlpha=clamp((age-now.impact-.03)*3.7);
       if(g.boss){
-        glow(c,x,y-fh*.48,fh*1.16,freezeBoss?hue:'#ff498d',.44);
-        seal(c,x,y-fh*.49,fh*.718,-clock*.25,freezeBoss?hue:'#ff85c1',.52);
+        glow(c,fx,fy-fh*.48,fh*1.16,frozen?hue:'#ff498d',.44);
+        seal(c,fx,fy-fh*.49,fh*.718,-clock*.25,frozen?hue:'#ff85c1',.52);
       }
-      reflect(c,y,()=>drawFoe(c,sources.foes,u.kind,pose,clock,x,y,fh));
+      reflect(c,y,()=>actor(c,u,step,clock,fx,fy,fh,v));
       shadow(c,x,y,fh*.52);
       if(i===0){
         glow(c,x,y-fh*.44,fh*.84,'#ffd275',.31);
         Vfx.floor(c,x,y,fh*.57,-clock,g.boss?'#ff8db9':'#ffd473',.9);
         const badge=this.target;
-        const center=Math.max(badge.offsetWidth/2+6,Math.min(w-badge.offsetWidth/2-6,x));
-        badge.style.left=center+'px';
-        badge.style.top=Math.max(top+badge.offsetHeight+12,y-fh-18)+'px';
+        const left=Math.max(badge.offsetWidth/2+6,Math.min(w-badge.offsetWidth/2-6,x*cam.z+cam.x));
+        const labelY=Math.max(top+badge.offsetHeight+12,(y-fh)*cam.z+cam.y-18);
+        badge.style.left=left+'px';badge.style.top=labelY+'px';
       }
-      drawFoe(c,sources.foes,u.kind,pose,clock,x,y,fh);
-      if(freezeBoss)Vfx.freeze(c,x,y,fh,.22,hue);
+      actor(c,u,step,clock,fx,fy,fh,v);
+      if(frozen)Vfx.freeze(c,fx,fy,fh,Math.min(.22,t-this.response.at-this.response.impact),hue);
       c.restore();
     }
-    for(const u of this.live.keys()) if(!units.includes(u))this.live.delete(u);
+    for(const u of this.live.keys())if(!units.includes(u))this.live.delete(u);
     const wallX=heroX+size*(tall?.505:.58);
     if(g.shield){
-      const block=fx?.type==='blocked'?clamp(1-(t-fx.at)*3.2):0;
-      Vfx.guard(c,wallX,ground,size,clock,g.shield,block);
+      const block=pulse?.type==='blocked'?clamp(1-elapsed*3.2):0;
+      const build=!calm&&this.special?.wall?ease(ultimate/.27):1;
+      if(build>0)Vfx.guard(c,wallX,ground,size*build,clock,g.shield,block);
     }
     if(g.shot){
       const f=clamp((t-g.shot.start)/1.05),unit=g.shot.unit;
@@ -333,67 +336,70 @@ export class Stage {
       for(let i=0;i<8;i++)glow(c,x+i*size*.026,y+Math.sin(i+t*12)*size*.035,size*.09,'#71134e',1-i*.09);
       glow(c,x,y,size*.11,'#ffb938');glint(c,x,y,size*.107,t*6,'#fff3a7');
     }
-    if(fx&&t-fx.at<.72)fragments(c,fx.type==='blocked'?wallX:heroX,ground-size*.55,size*.85,(t-fx.at)/.72,23,fx.type==='hurt'?'#ff9c5b':hue);
-    // The model has already advanced. Use captured enemy anchors for the
-    // impact, never the next letter's target or a recycled screen position.
-    this.casts=this.casts.filter(a=>t-a.at<1.26);
-    for(const a of this.casts){
+    if(elapsed<.72)fragments(c,pulse.type==='blocked'?wallX:heroX,ground-size*.55,size*.85,elapsed/.72,calm?5:23,pulse.type==='hurt'?'#ff9c5b':hue);
+    this.casts=this.casts.filter(a=>t-a.at<a.split+.89);
+    // Newer hits have priority on fast runs. Finish the previous fracture
+    // without stacking a crowd of opaque sprites on the next prompt.
+    for(const [j,a] of this.casts.entries()){
       const d=t-a.at;
-      const victims=a.removed||(a.unit?[a.unit]:[]);
-      const spell=a.spell||a.type;
-      const center=(a.unit?.x??(a.removed?.length?a.removed.reduce((s,u)=>s+(u.x??.71),0)/a.removed.length:.71))*w;
-      const active=a===now;
-      const reduced=calm||!active;
-      const force=spell==='bomb'||spell==='storm';
-      if(spell==='bomb'&&!calm)Vfx.blast(c,center,ground-size*.44,Math.min(h*.37,w*.235),d,hue);
-      for(const [index,u] of victims.entries()){
-        const x=(u.x??.56)*w,y=(u.y??.88)*h,r=(u.h??.35)*h;
-        const v=d-.19-index*.042,defeated=a.defeat||a.removed;
-        if(defeated&&v<.45&&(active||age<.15)){
-          c.save();c.globalAlpha=clamp((.45-v)*6)*(active?1:clamp(1-age/.15));
-          if(!calm&&v>0){
-            const shift=a.removed?.17:.45;
-            c.translate(-ease(v*4)*r*shift,-r*.095*Math.sin(v*7));
-          }
-          drawFoe(c,sources.foes,u.kind,v<0?'idle':'frozen',t,x,y,r);
-          if(v>0)Vfx.freeze(c,x,y,r,v,hue);
+      const behind=this.casts.length-j-1;
+      if(behind>3)continue;
+      if(behind<2)Motion.audio(a,d,this.notify);
+      const center=a.focus*w;
+      const fade=behind?clamp(1.1-behind*.27-age*1.56):1;
+      if(!fade)continue;
+      c.save();c.globalAlpha=fade;
+      const storm=a.kind==='storm',bomb=a.kind==='bomb';
+      if(bomb&&!calm&&d>=a.release){
+        Vfx.blast(c,center,ground-size*.44,Math.min(h*.37,w*.235),d-a.release,hue);
+      }
+      for(const [index,u] of a.victims.entries()){
+        const x=u.x*w,y=u.y*h,r=Math.min(u.h*h,w*(u.kind===3?.38:.23));
+        const stagger=index*.05;
+        const v=d-a.impact-stagger;
+        const split=a.split-a.impact;
+        const broken=v-split;
+        const {dx,dy}=Motion.recoil(Math.min(split,v),r,w-x-.56*r,a.power,calm);
+        const px=x+dx,py=y+dy;
+        if(a.breaks&&broken<.044){
+          c.save();
+          if(broken>0)c.globalAlpha*=clamp(1-broken/.044);
+          if(v<0)shadow(c,x,y,r*.5);
+          const which=v<0?u.pose:v<.23?'hit':'frozen';
+          actor(c,u,which,clock,px,py,r,Math.max(0,v),v>=0);
+          // Grow ice from the boots after the upward impulse, then show
+          // the cracks on the same shell the shatter renderer will split.
+          const start=split*(calm?0:.48);
+          if(v>start&&broken<0)Vfx.freeze(c,px,py,r,.38*clamp((v-start)/(split-start)),hue);
           c.restore();
         }
-        if(v>0&&v<.84){
-          glow(c,x,y-r*.51,r*.74,hue,.81-v*3);
-          if(!reduced||v<.54)fragments(c,x,y-r*.54,r*.82,(v-.048)/.76,reduced?8:force?29:19,hue);
-          if(v<.39&&!calm){
-            c.save();c.globalAlpha=clamp(1-v*2.6);
-            arc(c,x,y-r*.48,r*.71*ease(v*2.6),'#ccffff',2);
-            for(let j=0;j<6;j++){
-              const a=j*pi/3+v;
-              const rad=r*ease(v*4)*.58;
-              glint(c,x+Math.sin(a)*rad,y-r*.51+Math.cos(a)*rad,r*.085,a);
-            }
-            c.restore();
+        if(!calm){
+          if(v>=0&&v<.25)Motion.strike(c,x,y,r,v,a.power,hue);
+          if(a.breaks&&broken>=0&&broken<.8)Shatter.draw(c,px,py,r,broken,hue,a.power,u.id);
+          if(!a.wall&&d>=a.release&&v<.13){
+            Motion.lance(c,heroX+a.source[0]*size,ground+a.source[1]*size,x,y-r*.49,r,
+              a,d-stagger,hue);
           }
         }
-        if(a.spell&&d<.31&&!calm){
-          const high=a.spell!=='icicle';
-          Vfx.bolt(c,heroX+size*(high?.38:.54),ground-size*(high?.89:.624),x,y-r*.52,r,d,hue);
-        }
       }
-      if(spell==='storm'&&!calm&&d<.72){
-        for(let j=0;j<5;j++){
-          const f=clamp((d-j*.052)*2.1),lift=Math.sin(f*pi);
-          const x=heroX+size*.38;
-          glint(c,x+(center-x)*f,ground-size*(.89-.43*f+.31*lift),
+      if(storm&&!calm&&d>a.release){
+        for(let k=0;k<5;k++){
+          const f=clamp((d-a.release-k*.04)*2.65),lift=Math.sin(f*pi);
+          const x=heroX+size*a.source[0];
+          glint(c,x+(center-x)*f,ground+size*(a.source[1]*(1-f)-.43*f-.23*lift),
                 size*.057*lift,t*2,'#ffec87');
         }
       }
-      if((spell==='blizzard'||spell==='storm')&&!calm&&d<.81){
-        const rad=a.removed||spell==='storm'?Math.min(w*.232,size*1.07):size*.58;
-        Vfx.spiral(c,center,ground-size*.41,rad,d,hue,spell==='storm');
+      if((a.kind==='blizzard'||storm)&&!calm&&d>a.release&&d<a.release+.81){
+        const rad=a.power||storm?Math.min(w*.232,fullSize*1.07):size*.58;
+        Vfx.spiral(c,center,ground-fullSize*.41,rad,d-a.release,hue,storm);
       }
+      c.restore();
     }
+    c.restore();
     if(!calm){
       flakes(c,w,h,t);
-      if(cameo)Vfx.inset(c,sources.cutins,this.special.type,ultimate,y0,width);
+      if(cameo)Vfx.inset(c,sources.cutins,this.special.kind,ultimate,y0,width);
     }
   }
 }

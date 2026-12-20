@@ -19,6 +19,7 @@ export class Sound {
     this.clips=new Map();
     this.speechId=0;
     this.voices=new Set();
+    this.motionTimes=new Map();
     this.turn=0;
     this.request=0;
     this.refresh=()=>this.sync();
@@ -208,6 +209,7 @@ export class Sound {
       this.fadeTrack(t,.04);
       for(const node of this.voices)node.stop(t+.026);
       this.voices.clear();
+      this.motionTimes.clear();
       return;
     }
     this.master.gain.setTargetAtTime(1,t,.015);
@@ -266,9 +268,8 @@ export class Sound {
     source.stop(t+duration+.01);
   }
 
-  play(name) {
+  instruments() {
     const c=this.ctx;
-    if(!c || this.muted || document.hidden || c.state!=='running' || this.target==='off')return;
     const now=c.currentTime;
     const tone=(key,level,dur,delay=0,pan=0,slide=0,kind='sine',attack=.004)=>{
       const t=now+delay,osc=c.createOscillator();
@@ -295,6 +296,67 @@ export class Sound {
     const sparks=(keys,gap,level,delay=0)=>{
       keys.forEach((key,i)=>bell(key,level,delay+i*gap,(i%2 ? .42 : -.42),.59));
     };
+    return {tone,bell,wind,sparks};
+  }
+
+  audible(){
+    return this.ctx?.state==='running' && !this.muted && !document.hidden && this.target!=='off';
+  }
+
+  // The animation calls each phase when the action reaches it. Only the
+  // tiny overtones inside a phase use audio-clock offsets. Pausing a cast
+  // cannot leave a delayed hit waiting to play on the wrong scene.
+  motion(phase,kind,intensity=0){
+    if(!this.audible() || this.target==='menu')return;
+    const now=this.ctx.currentTime;
+    const elapsed=now-(this.motionTimes.get(phase)??-Infinity);
+    // Coalesce simultaneous hits from multiple targets. Thin out the
+    // harmonic layers on rapid input, preserving the immediate key sound.
+    if(elapsed<.048 && !intensity)return;
+    this.motionTimes.set(phase,now);
+    const light=elapsed<.145 || this.voices.size>30;
+    const level=(light ? .48 : 1)*(intensity===2 ? 1.25 : intensity===1 ? 1.12 : 1);
+    const {tone,bell,wind}=this.instruments();
+    const wall=kind==='wall', gust=kind==='blizzard';
+    const heavy=kind==='storm'||kind==='bomb';
+    const pan=wall?-.24:.27;
+    if(phase==='release'){
+      // A rising breath at the glove, brightening as the bolt passes.
+      wind(gust?450:780,5300,.23*level,gust ? .38 : .22,0,-.28,gust ? .14 : .078);
+      tone(wall?57:69,.041*level,.25,0,-.18,wall?12:7,'sine',.095);
+      if(!light)wind(2100,6700,.145*level,gust||heavy ? .40 : .28,.031,.14,.086);
+    }else if(phase==='impact'){
+      // A soft body under the much shorter crack at contact.
+      tone(heavy?53:60,(heavy ? .245 : .153)*level,heavy ? .46 : .24,0,pan,-15,'triangle');
+      wind(4800,790,.237*level,.152,0,pan,.002);
+      if(wall) {
+        bell(74,.107*level,0,pan,.55);
+        bell(81,.081*level,.058,pan,.43);
+      }else if(!light){
+        tone(gust?86:90,.073*level,.27,.006,pan,-.6);
+        if(heavy)wind(1480,280,.333*level,.54,.016,.08);
+      }
+    }else if(phase==='break'){
+      // The fragments ring at different pitches across the stereo field.
+      wind(6500,2100,.204*level,.218,0,pan,.004);
+      if(!light){
+        wind(3400,940,.17*level,.102,.037,-.18,.002);
+        wind(5800,1900,.096*level,.134,.107,.43,.005);
+      }
+      const notes=gust?[93,90,86,81]:heavy?[81,86,90,93,98]:[86,93,90];
+      const count=light?2:notes.length;
+      for(let i=0;i<count;i++){
+        const at=i*.028+i*i*.006,side=i%2?-.21:.46;
+        const volume=.078*level/(1+i*.32);
+        tone(notes[i],volume,.49,at,side);
+        if(!light)tone(notes[i]+15.7,volume*.33,.153,at,-side);
+      }
+    }
+  }
+
+  play(name) {
+    if(!this.audible())return;
+    const {tone,bell,wind,sparks}=this.instruments();
     switch(name){
       case 'select': bell(83,.093,0,0,.22); break;
       case 'start': sparks([62,69,74,78,81],.072,.14); wind(600,5600,.105,.9,0,0,.25); break;
@@ -308,37 +370,6 @@ export class Sound {
         this.turn=0;
         tone(62,.108,.20,0,0,-5,'triangle');
         wind(790,390,.10,.17);
-        break;
-      case 'icicle':
-        wind(3900,750,.18,.28,.01,.17);
-        tone(96,.038,.17,.01,.22,-13);
-        wind(6100,1360,.145,.093,.097,-.18);
-        bell(90,.069,.115,-.2,.25);
-        break;
-      case 'blizzard':
-        wind(1350,7600,.16,.59,0,-.31,.082);
-        wind(5400,920,.13,.6,.12,.48,.044);
-        sparks([93,90,86],.066,.067,.045);
-        break;
-      case 'storm':
-        wind(410,4900,.27,.83,0,-.34,.14);
-        wind(2450,460,.19,.87,.12,.35,.085);
-        tone(52,.16,.56,.09,0,-15,'triangle');
-        sparks([81,86,90,93],.061,.079,.07);
-        break;
-      case 'wall':
-        tone(42,.22,.78,0,0,12,'triangle');
-        wind(320,4300,.23,.75,0,0,.24);
-        sparks([62,69,74,81,86],.062,.14);
-        tone(88,.092,.54,.27,-.34,-2);
-        break;
-      case 'bomb':
-        wind(700,7900,.25,.35,0,0,.21);
-        tone(57,.088,.34,0,0,24,'triangle');
-        tone(52,.32,1.1,.22,0,-20);
-        wind(1650,280,.46,1.21,.22);
-        wind(4800,950,.19,1.18,.23,-.2);
-        sparks([74,78,81,86,93,90,86,83],.055,.119,.24);
         break;
       case 'blocked':
         wind(5300,820,.17,.31);

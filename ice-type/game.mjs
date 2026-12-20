@@ -1,8 +1,8 @@
 import {Battle,chapters,skills,finger,fingers} from './battle.mjs?v=crystal1';
 import {decorateDesk} from './desk.mjs?v=crystal1';
-import {Sound} from './sound.mjs?v=yuki2';
+import {Sound} from './sound.mjs?v=motion1';
 import {Chants} from './chants.mjs?v=yuki2';
-import {Stage,titleSnow,ready,loadArt,colors} from './stage.mjs?v=crystal1';
+import {Stage,titleSnow,ready,loadArt,colors} from './stage.mjs?v=motion1';
 
 const $=s=>document.querySelector(s);
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
@@ -202,7 +202,7 @@ function event(type,data){
   }
   if(['cast','miss','wall','blizzard','bomb','rescue'].includes(type))say(type,data);
   if(type==='cast'){
-    sound.play('hit');sound.play(data.spell);
+    sound.play('hit');
     if(data.combo&&data.combo%5===0)message(data.combo+' れんぞく！　こおりのあらし');
   } else if(type==='miss'){
     sound.play('miss');errors++;
@@ -228,7 +228,7 @@ function event(type,data){
     save();
     message('ナイス！',1);
   } else {
-    sound.play(type);
+    if(!['wall','blizzard','bomb'].includes(type))sound.play(type);
     const notices={wall:'かべで 2回 まもるよ！',blizzard:data?.boss?'5秒 こうげきを ストップ！':'ふぶき！',bomb:data?.boss?'10秒 こうげきを ストップ！':'アイスボム！',blocked:'かべで まもった！',hurt:'けむり玉！ あわてず つづけよう',rescue:'雪の力で かいふく！'};
     if(notices[type])message(notices[type]);
   }
@@ -249,7 +249,7 @@ async function start(s,intro=false){
   if(id!==request)return;
   loadArt('victory');
   game=new Battle(s,event);
-  stage=new Stage($('#battle'),$('#target'),game,charm);
+  stage=new Stage($('#battle'),$('#target'),game,charm,(...args)=>sound.motion(...args));
   $('#loading').hidden=true;
   trial=errors=0;
   $('#chapter').textContent=intro?'LESSON':s.index===-1?'REVIEW':'STAGE 0'+(s.index+1);
@@ -423,7 +423,7 @@ function frame(ms){
       stage.render(dt);
       $('#warning').hidden=game.finished||(!game.shot&&game.threat<.79);
       if(game.time>=noticeUntil&&$('#callout').textContent)$('#callout').textContent='';
-      if(game.finished && game.time-game.winAt>1.7)result();
+      if(game.finished && game.time-game.winAt>1.96)result();
     }
   }
   requestAnimationFrame(frame);

@@ -153,29 +153,6 @@ function freeze(c,x,y,r,v,hue){
     glint(c,x+side*.4*r,y-(side>0?.8:.29)*h*level,r*.095,v*5);
   }
 }
-function bolt(c,sx,sy,x,y,r,d,hue){
-  const end=sat((d-.045)/.15),start=sat((d-.13)/.18);
-  if(end<=start)return;
-  const len=Math.hypot(y-sy,x-sx),span=len*(end-start),s=Math.sin(pi*end);
-  c.save();c.translate(sx,sy);c.rotate(Math.atan2(y-sy,x-sx));c.translate(start*len,0);
-  const beam=c.createLinearGradient(0,0,span,0);
-  beam.addColorStop(0,'#1a89ff00');beam.addColorStop(.8,hue);beam.addColorStop(1,'#faffff');
-  c.globalAlpha*=sat((.31-d)*13);
-  for(const side of [-1,1]){
-    c.beginPath();c.moveTo(0,0);
-    c.quadraticCurveTo(span*.47,side*r*(.13+s*.1),span,0);
-    c.quadraticCurveTo(span*.6,side*r*.12,0,0);
-    c.fillStyle=beam;c.fill();
-  }
-  poly(c,[0,0,span,-r*.036,span,r*.036],beam);
-  glow(c,span,0,r*.4,hue,.85);
-  const blade=Math.min(.62*r,span);
-  crystal(c,span-blade,0,pi/2,blade,blade*.136,hue);
-  glint(c,span,0,r*.131,pi/2);
-  for(let k=0;k<9;k++)glint(c,span*rand(k),(rand(k+15)-.5)*r*.32,r*.045,d*6);
-  c.restore();
-}
-
 // Sweep tapered ribbons through a spiral. A thin leading edge stays legible
 // even on the palace's pale ice floor.
 function spiral(c,x,y,r,d,hue,storm){
@@ -253,4 +230,4 @@ function inset(c,img,type,d,y,ww){
   arcHead(c,ww*.92,hh*.92,hh*.155,d*2,ink);
   c.restore();
 }
-export const Vfx={seal,glow,glint,arc,fragments,floor,guard,freeze,bolt,spiral,blast,inset};
+export const Vfx={seal,glow,glint,arc,fragments,floor,guard,freeze,crystal,spiral,blast,inset};
