@@ -1,7 +1,8 @@
-import {Battle,chapters,skills,finger,fingers} from './battle.mjs';
+import {Battle,chapters,skills,finger,fingers} from './battle.mjs?v=crystal1';
+import {decorateDesk} from './desk.mjs?v=crystal1';
 import {Sound} from './sound.mjs?v=yuki2';
 import {Chants} from './chants.mjs?v=yuki2';
-import {Stage,titleSnow,ready,loadArt,colors} from './stage.mjs?v=yuki1';
+import {Stage,titleSnow,ready,loadArt,colors} from './stage.mjs?v=crystal1';
 
 const $=s=>document.querySelector(s);
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
@@ -45,6 +46,7 @@ function activeView(view){
   screen=view;
   document.body.dataset.view=view;
   field.hidden=view==='home';
+  $('#arena').classList.remove('boss');
   $('#lesson').hidden=view!=='lesson';
   $('#battle').hidden=view==='lesson';
   $('#target').hidden=view!=='play';
@@ -76,6 +78,7 @@ function home(){
 }
 function popup(name,title,html){
   modal=name;
+  panel.dataset.panel=name;
   $('#heading').textContent=title;
   $('#content').innerHTML=html;
   panel.classList.toggle('wide',name==='levels');
@@ -92,9 +95,16 @@ function crystals(){
 }
 function levels(){
   menuMusic();
-  const cards=chapters.map((s,i)=>'<button class="card '+(i===next()?'mark':'')+'" data-action="level-'+i+'"><img alt="" src="'+loadArt(s.bg).src+'"><span class="num">'+(i+1)+'</span><strong>'+s.name+'</strong><small>'+s.lesson+'</small>'+stars(best[i].stars)+'</button>').join('');
-  popup('levels','ステージを えらぼう','<div class="cards">'+cards+'</div><div class="note">雪の結晶 <b>'+count()+' / 6</b>　★ '+best.reduce((v,b)=>v+b.stars,0)+' / 18</div>'+crystals()+
-    (review?button('にがてな文字を れんしゅう','review'):'')+button('指のおきかた から','intro'));
+  const cards=chapters.map((s,i)=>
+    '<button class="card '+(i===next()?'mark':'')+'" data-action="level-'+i+'">'+
+      '<img alt="" src="'+loadArt(s.bg).src+'"><span class="num">'+(i+1)+'</span>'+
+      '<strong>'+s.name+'</strong><small>'+s.lesson+'</small>'+stars(best[i].stars)+'</button>'
+  ).join('');
+  const progress='<div class="journey">'+icon('burst')+'雪の結晶 <b>'+count()+' / 6</b>'+icon('star')+
+    '<b>'+best.reduce((v,b)=>v+b.stars,0)+' / 18</b></div>';
+  popup('levels','ステージを えらぼう','<div class="cards">'+cards+'</div>'+progress+crystals()+
+    '<div class="practice-links">'+(review?button('にがてな文字を れんしゅう','review'):'')+
+    button(icon('book')+'指のおきかた から','intro')+'</div>');
 }
 function help(){
   if(screen==='home')menuMusic();
@@ -139,7 +149,8 @@ function result(){
   const proceed=i<0||i===chapters.length-1?button('ステージへ','levels','primary'):button('つぎの町へ','level-'+(i+1),'primary');
   const line='<p class="prize">'+icon('burst')+(i<0?'にがてな文字に チャレンジできたね！':g.stage.gem+(g.unlocked?' を てにいれた！':' の町を まもった！'))+'</p>';
   const msg=g.stars===3?'すごい！ 星が 3つ そろったよ。':g.accuracy<75?'ゆっくりで OK！ つぎは 75％を めざそう。':'90％と 4れんぞくで 星が 3つになるよ。';
-  popup('result',i===5?'お城を まもったよ！':'やったね！ クリア！','<div id="result-stars">'+stars(g.stars)+'</div>'+line+
+  const portrait='<div class="laurels" aria-hidden="true"><div class="portrait"><img alt="" src="'+loadArt('victory').src+'"></div></div>';
+  popup('result',i===5?'お城を まもったよ！':'やったね！ クリア！',portrait+'<div id="result-stars">'+stars(g.stars)+'</div>'+line+
     '<div class="rec"><div>スコア<strong>'+g.score+'</strong></div><div>せいかくさ<strong>'+g.accuracy+'%</strong></div><div>れんぞく<strong>'+g.max+'</strong></div></div>'+
     '<p class="note">'+msg+(i<0?'':'<br>ベスト '+best[i].score+'　／　結晶 '+count()+'こ')+'</p>'+
     (g.wrong.size?button('おさらい　'+[...g.wrong].slice(0,6).join(' ')+(g.wrong.size>6?' …':''),'review'):'')+
@@ -200,6 +211,7 @@ function event(type,data){
     sound.play('charge');
     if(!game.boss)message(skills[data].name+' が つかえるよ！');
   } else if(type==='boss'){
+    $('#arena').classList.add('boss');
     sound.scene('boss');sound.play('boss');
     message('ボスだ！ 左から じゅんばんに！',2);
   } else if(type==='hint')message(data);
@@ -235,6 +247,7 @@ async function start(s,intro=false){
     return;
   }
   if(id!==request)return;
+  loadArt('victory');
   game=new Battle(s,event);
   stage=new Stage($('#battle'),$('#target'),game,charm);
   $('#loading').hidden=true;
@@ -257,12 +270,6 @@ function beginFight(){
   message('ユキと けむり団を とめよう！',2);
   update();
 }
-function makeHands(){
-  const palm='<path d="M9 47L9 29 60 22 Q62 38 69 40L77 32Q87 25 89 35L72 60Q66 68 63 78H22Q21 71 13 60Z" fill="#73a1cc" stroke="#cbeaff"/>';
-  const left=[22,10,3,9];
-  return '<svg viewBox="0 0 196 83">'+[0,1].map(side=>'<g transform="'+(side?'translate(196 0) scale(-1 1)':'')+'">'+palm+left.map((y,i)=>'<rect id="finger'+(side?7-i:i)+'" x="'+(9+13*i)+'" y="'+y+'" height="'+(48-y)+'" width="12" rx="6" fill="#73a1cc" stroke="#cbeaff"/>').join('')+'</g>').join('')+'</svg>';
-}
-$('#hands').innerHTML=makeHands();
 for(const line of ['QWERTYUIOP','ASDFGHJKL','ZXCVBNM']){
   const row=document.createElement('div');row.className='row';
   for(const k of line){
@@ -281,6 +288,7 @@ const spells=skills.map((item,i)=>{
   $('#spells-list').append(el);
   return el;
 });
+decorateDesk();
 function update(){
   const intro=screen==='lesson';
   const letter=intro?test[trial]:game.letter;
@@ -298,6 +306,7 @@ function update(){
   for(const [k,el] of Object.entries(keys))el.classList.toggle('hot',show&&k===letter);
   for(let i=0;i<8;i++) {
     const f=$('#finger'+i);
+    f.classList.toggle('active',i===index);
     f.style.fill=i===index?'#ffdf66':'#73a1cc';
     f.style.stroke=i===index?'white':palette[i];
     f.style.strokeWidth=i===index?'2':'1';

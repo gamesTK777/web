@@ -1,11 +1,11 @@
 // One live letter for the front runner. Prompts never advance on a timer.
 export const chapters=[
   ['風車の広場','人さしゆび','FJ',10,'FJ','canal','かぜの結晶'],
-  ['夕やけの橋','中ゆびも つかおう','DKFJ',12,'JFK','canal','夕日の結晶'],
+  ['夕やけの橋','中ゆびも つかおう','DKFJ',12,'JFK','bridge','夕日の結晶'],
   ['時計台の町','まんなかの だん','ASLGHDFJK',14,'HALF','village','月の結晶'],
-  ['星あかり市場','上の だん','QWERTYUIOPASDFJKL',17,'STAR','village','星の結晶'],
+  ['星あかり市場','上の だん','QWERTYUIOPASDFJKL',17,'STAR','market','星の結晶'],
   ['雪の王宮','下の だん','ZXCVBNMASDFGHJKL',16,'SNAG','castle','花の結晶'],
-  ['オーロラの城','ぜんぶの 文字','ABCDEFGHIJKLMNOPQRSTUVWXYZ',26,'SNOW','castle','光の結晶']
+  ['オーロラの城','ぜんぶの 文字','ABCDEFGHIJKLMNOPQRSTUVWXYZ',26,'SNOW','aurora','光の結晶']
 ].map(([name,lesson,keys,count,boss,bg,gem],index)=>({name,lesson,keys,count,boss,bg,gem,index}));
 export const fingers=['左手の 小ゆび','左手の くすりゆび','左手の 中ゆび','左手の 人さしゆび','右手の 人さしゆび','右手の 中ゆび','右手の くすりゆび','右手の 小ゆび'];
 export function finger(key) {

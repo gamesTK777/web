@@ -8,9 +8,12 @@
 <meta name="description" content="はじめてのタイピングを氷の魔法で。FとJから指の位置をおぼえ、ユキといっしょに冬の町を守ろう。">
 <link rel="icon" href="art/logo.svg">
 <link rel="preload" as="image" href="art/hero.webp">
-<link rel="stylesheet" href="style.css?v=yuki2">
+<link rel="stylesheet" href="style.css?v=crystal1">
+<link rel="stylesheet" href="desk.css?v=crystal1">
+<link rel="stylesheet" href="gallery.css?v=crystal1">
+<link rel="stylesheet" href="polish.css?v=crystal1">
 <script defer src="../shared/site-analytics.js?v=1" data-page="ice-type"></script>
-<script type="module" src="game.mjs?v=yuki2"></script>
+<script type="module" src="game.mjs?v=crystal1"></script>
 </head>
 <body data-view="home">
 <svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true"><defs>
@@ -59,10 +62,12 @@
     <div id="warning" hidden>けむり玉が くるよ！</div>
     <div id="callout" role="status"></div>
     <div id="lesson" hidden>
+      <div class="lesson-card">
       <h2>まずは、指をおこう！</h2>
       <p>左の人さしゆびを <b>F</b> に、右の人さしゆびを <b>J</b> に。<br>キーの小さな でっぱりを さがそう。</p>
       <div id="trial"></div>
       <button class="glass" id="skip">れんしゅうを とばす</button>
+      </div>
     </div>
    </div>
    <div id="desk">

@@ -1,0 +1,165 @@
+/* The typing surface keeps the original row heights and cell sizes. */
+#desk{
+  min-width:0;isolation:isolate;
+  background:
+    radial-gradient(ellipse at 50% 0,#2361a985,transparent 69%),
+    linear-gradient(120deg,#438aff1f 8%,transparent 8% 13%,#578ee90e 13% 19%,transparent 19%),
+    linear-gradient(-120deg,#438aff1f 8%,transparent 8% 13%,#578ee90e 13% 19%,transparent 19%),
+    linear-gradient(0deg,#081742,#102763 68%,#143678);
+  border-color:#bcf6ff;
+  box-shadow:0 -6px 24px #04256170,inset 0 3px 0 #0a1d51,inset 0 6px 20px #65d8ff24;
+}
+#desk .desk-corner{
+  position:absolute;inset:0 auto 0 0;z-index:-1;pointer-events:none;
+  width:auto;height:100%;opacity:.21;color:#a7e5ff;stroke:none;
+  mask-image:linear-gradient(90deg,black,transparent 73%);
+}
+#desk .desk-corner:last-child{left:auto;right:0;transform:scaleX(-1)}
+#desk:before{
+  content:"";position:absolute;inset:3px 0 auto;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,#86c4f8,#ffd98e 20%,#bbebff26 39% 61%,#ffd98e 80%,#86c4f8);
+}
+#desk :is(#spells,#coach){min-width:0}
+#desk #nudge{
+  display:flex;align-items:baseline;justify-content:center;white-space:pre;
+  color:#ecfcff;text-shadow:0 2px 3px #011535;
+}
+#desk #nudge:before,#desk #nudge:after{
+  content:"";height:.46em;width:calc(1.6 * var(--cell));margin:0 .6em;align-self:flex-start;
+  margin-top:.49em;
+  background:linear-gradient(90deg,#78d6ff00,#91e4ff);
+  clip-path:polygon(0 40%,87% 40%,93% 0,100% 50%,93% 100%,87% 60%,0 60%);
+}
+#desk #nudge:after{transform:scaleX(-1)}
+#desk #nudge b{
+  font:900 1em/1.14 Arial,sans-serif;min-width:1.46em;border-radius:.32em;
+  background:linear-gradient(#fff7cf,#ffcf57);color:#172853;text-shadow:none;
+  box-shadow:0 1px 0 #ba751e,inset 0 0 0 1px #fff0bf;
+}
+
+/* Keyboard. Only the selected cap animates while waiting. */
+#desk .key{
+  border-color:#8ab8ea99;
+  background:linear-gradient(140deg,#97dbff14 40%,transparent 41%),linear-gradient(#315b9a,#183b78 72%,#163266);
+  color:#deedff;text-shadow:0 .065em .12em #0519489c;
+  box-shadow:inset 0 .055em #bbedff45,inset 0 -.13em #0a2356,0 .1em #05173a,0 .16em .21em #07173b61;
+  transition:transform .12s,filter .12s;
+}
+#desk .key:after{bottom:13%;height:6%;left:34%;width:32%}
+#desk .key.hot{
+  z-index:1;color:#132a62;text-shadow:0 1px #fff8d8;
+  background:linear-gradient(140deg,#ffffff36 40%,transparent 41%),linear-gradient(#fffcce,#ffe377 62%,#ffc749);
+  border-color:#ffffeb;
+  box-shadow:0 0 0 1px #ffe087,0 0 .6em #ffc441bc,inset 0 1px 0 white,inset 0 -.13em #d48726;
+}
+#desk .key i{
+  pointer-events:none;position:absolute;right:-18%;top:-23%;width:39%;height:51%;
+  display:none;filter:drop-shadow(0 0 .14em #ffce43);
+}
+#desk .key i:after{
+  content:"";position:absolute;inset:0;background:#fffde5;
+  clip-path:polygon(50% 0,62% 36%,100% 50%,62% 63%,50% 100%,38% 63%,0 50%,38% 36%);
+}
+#desk .key.hot i{display:block;animation:desk-twinkle 1.9s ease-in-out infinite}
+#desk .key.good{
+  background:linear-gradient(#ebfffd,#66ffe1 70%,#29dec7);border-color:white;
+  color:#083857;text-shadow:none;
+  box-shadow:0 0 .75em #47fff1,inset 0 -.13em #159daa;
+  animation:desk-tap .165s ease-out;
+}
+#desk .key.good i{display:block;filter:drop-shadow(0 0 .13em #69ffed);animation:desk-spark .165s ease-out both}
+#desk .key.bad{
+  color:white;background:linear-gradient(#ff96aa,#d33c69);border-color:#fff2ef;
+  box-shadow:0 0 .5em #ff6389,inset 0 -.13em #ab305d;
+  animation:desk-wobble .165s ease-out;
+}
+@keyframes desk-twinkle{0%,100%{opacity:.36;transform:scale(.66)}50%{opacity:1;transform:scale(1.08)}}
+@keyframes desk-tap{35%{transform:translateY(2px) scale(.9)}100%{transform:translateY(-1px)}}
+@keyframes desk-spark{from{transform:scale(.3)}to{transform:translate(30%,-40%) scale(1.6);opacity:0}}
+@keyframes desk-wobble{22%,75%{transform:translateX(-7%)}48%{transform:translateX(7%)}}
+
+/* Magic reserve and three illustrated spell buttons. */
+#desk .mana-title{color:#ebf9ff;text-shadow:0 1px 3px #061238}
+#desk #power{color:#9dffff}
+#desk #mana{box-shadow:0 0 0 1px #7bacdb91,0 1px 4px #011133,inset 0 1px 3px #010829}
+#desk #mana div{
+  background:linear-gradient(#ffffff99,transparent 53%,#008dcb47),linear-gradient(90deg,#388fff,#43ffe6,#bdfff6);
+  box-shadow:0 0 9px #26e4ff8f;
+}
+#desk #mana.full div{
+  background:linear-gradient(#ffffffe0,transparent 48%,#7629b32b),linear-gradient(90deg,#8876fc,#ff9ad5,#ffe574);
+  box-shadow:0 0 12px #fda1e995;
+}
+#desk #mana:before,#desk #mana:after{background:#e4fcffbf;box-shadow:1px 0 #093b7599}
+#desk .spell{
+  position:relative;overflow:hidden;isolation:isolate;
+  border-color:#4c73ad;background:linear-gradient(115deg,#17356c,#0c2454);
+  box-shadow:inset 0 1px #84c4ff29,0 2px 4px #0313345c;
+  color:#bed8ef;text-shadow:0 1px 3px #031947;
+}
+#desk .spell kbd{background:#081f4a;border-color:#a7d6fa85;box-shadow:0 1px 0 #7197c6}
+#desk .spell svg{
+  width:1.87em;height:1.3em;overflow:visible;stroke:none;opacity:.82;
+  filter:drop-shadow(0 1px 2px #020d3e82);
+}
+#desk .spell small{color:#a8cdf9}
+#desk .spell.ready{
+  background:linear-gradient(115deg,#1a418b,#038898 88%,#02809c);
+  border-color:#91faff;color:white;
+  box-shadow:0 0 9px #55ddff54,inset 0 1px #ffffff41,inset 0 -2px #06478066;
+}
+#desk .spell.ready:last-child{
+  border-color:#ffe2a5;background:linear-gradient(115deg,#6438a0,#be3987);
+  box-shadow:0 0 9px #ff7dca61,inset 0 1px #fff3c655,inset 0 -2px #510e8166;
+}
+#desk .spell.ready svg{opacity:1;filter:drop-shadow(0 0 .24em #b7fffe96)}
+#desk .spell.ready small{color:#fff9b5}
+#desk .spell.ready:before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(110deg,transparent 32%,#fff9eb7d 44%,#fff3 48%,transparent 54%) 0 0/300% 100%;
+  animation:desk-charge .68s ease-out;
+}
+@keyframes desk-charge{from{background-position:100% 0}to{background-position:0 0}}
+@media(prefers-reduced-motion:reduce){#desk .spell.ready:before{display:none}}
+
+/* The active digit and matching key share one warm cue. */
+#desk #hands svg{stroke:none;filter:drop-shadow(0 2px 2px #02174485)}
+#desk #hands .guide-star{display:none}
+#desk #hands .active{filter:drop-shadow(0 0 3px #ffce3c)}
+#desk #hands .active+rect{opacity:.28}
+#desk #hands .active~.guide-star{display:block}
+#desk #who{color:#ffea99;text-shadow:0 2px 3px #0e1543}
+#desk #guide{
+  background:linear-gradient(#234f8e,#103674);border-color:#86d9ff;
+  border-radius:2em;box-shadow:inset 0 1px 4px #65c6fc66,0 3px 6px #03133766;
+}
+
+@media(min-aspect-ratio:6/5){#desk{padding-inline:1.25vw}}
+@media(max-aspect-ratio:6/5){#desk .desk-corner{opacity:.1}}
+@media(max-width:880px){#desk .spell{padding-inline:.4em;gap:.32em}}
+@media(max-width:730px) and (min-height:561px), (max-width:567px){#desk .spell kbd{display:none}}
+@media(max-height:560px) and (max-aspect-ratio:6/5) and (orientation:landscape){
+  /* Squarish floating windows still have the two-row tablet arrangement. */
+  #desk #spells{width:100%;gap:2px 8px;grid-template-columns:minmax(72px,1fr) 5fr}
+  #desk #coach{width:100%}
+  #desk .spell{padding-inline:2px;gap:2px}
+}
+@media(max-width:479px) and (orientation:landscape){
+  #desk .spell{padding-inline:2px;gap:2px}
+  #desk .spell svg,#desk #nudge:before,#desk #nudge:after{display:none}
+  #desk #nudge{font-size:11px}
+  #desk #guide,#desk #who{white-space:nowrap}
+  #desk #who{font-size:min(2.7vw,11px)}
+}
+@media(max-width:680px) and (orientation:portrait){
+  #desk{padding-inline:1.8vw}
+  #desk .mana-title{height:17px;bottom:calc(max(14px,var(--safe)) + 41px)}
+  #desk .spell{gap:2px;padding-inline:2px}
+  #desk .spell svg{width:1.66em}
+  #desk .spell small{margin-left:.34em}
+}
+@media(max-width:370px) and (orientation:portrait){
+  #desk .spell{padding-bottom:20px;height:40px}
+  #desk .spell svg{position:absolute;bottom:4px;right:51%}
+  #desk .spell small{position:absolute;bottom:5px;left:52%}
+}
