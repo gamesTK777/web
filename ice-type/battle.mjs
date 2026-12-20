@@ -1,4 +1,14 @@
 // One live letter for the front runner. Prompts never advance on a timer.
+// Artwork, attack timing and theme travel with the stage, including replays.
+export const rivals=[
+  ['カゼマル','つむじ風','wind','#46ffb4','#d9ff73',1.38],
+  ['バルカン船長','はずむ大砲','cannon','#ff693d','#ffdb54',1.44],
+  ['クロックル','時のはぐるま','clock','#ffc14f','#9affff',1.55],
+  ['ステラ','流れ星の雨','stars','#bd6bff','#ff9cdb',1.52],
+  ['レオグラン','こおりの大地','quake','#5caaff','#ffd6ed',1.4],
+  ['ルミナドラ','にじのブレス','prism','#62ffee','#ff90da',1.6]
+].map(([name,move,pattern,hue,accent,flight],i)=>({name,move,pattern,hue,accent,flight,art:'boss-'+(i+1)}));
+
 export const chapters=[
   ['風車の広場','人さしゆび','FJ',10,'FJ','canal','かぜの結晶'],
   ['夕やけの橋','中ゆびも つかおう','DKFJ',12,'JFK','bridge','夕日の結晶'],
@@ -6,7 +16,7 @@ export const chapters=[
   ['星あかり市場','上の だん','QWERTYUIOPASDFJKL',17,'STAR','market','星の結晶'],
   ['雪の王宮','下の だん','ZXCVBNMASDFGHJKL',16,'SNAG','castle','花の結晶'],
   ['オーロラの城','ぜんぶの 文字','ABCDEFGHIJKLMNOPQRSTUVWXYZ',26,'SNOW','aurora','光の結晶']
-].map(([name,lesson,keys,count,boss,bg,gem],index)=>({name,lesson,keys,count,boss,bg,gem,index}));
+].map(([name,lesson,keys,count,boss,bg,gem],index)=>({name,lesson,keys,count,boss,bg,gem,index,rival:rivals[index]}));
 export const fingers=['左手の 小ゆび','左手の くすりゆび','左手の 中ゆび','左手の 人さしゆび','右手の 人さしゆび','右手の 中ゆび','右手の くすりゆび','右手の 小ゆび'];
 export function finger(key) {
   if(!/^[A-Z]$/.test(key))return -1;
@@ -52,6 +62,7 @@ export class Battle {
     this.hearts=3;
     this.bossIndex=0;
     this.boss=false;
+    this.opening=false;
     this.finished=false;
     this.shot=null;
     this.threat=0;
@@ -72,20 +83,32 @@ export class Battle {
     }
     if(!this.units.length) {
       this.boss=true;
-      this.units.push({id:this.next,kind:3,born:this.time});
+      this.units.push({id:this.next,kind:3,born:this.time,rival:this.stage.rival||rivals[0]});
+      this.opening=true;
       this.threat=0;
       this.safeUntil=this.time+1;
       this.shot=null;
       this.emit('boss');
     }
   }
+  launch(opening=false){
+    this.opening=false;
+    this.threat=0;
+    const unit=this.target;
+    this.shot={start:this.time,unit,opening,duration:unit.rival?.flight??1.05};
+    this.emit('throw',unit);
+  }
   tick(dt){
     this.time+=dt;
     if(this.finished)return;
     if(this.shot) {
-      if(this.time-this.shot.start>=1.05){
+      if(this.time-this.shot.start>=this.shot.duration){
+        const {opening}=this.shot;
         this.shot=null;
-        if(this.shield){
+        // The opening shows the move for free. Never spend a child's wall
+        // charge or award points for this automatic parry.
+        if(opening)this.emit('parried');
+        else if(this.shield){
           this.shield--;
           this.score+=75;
           this.emit('blocked');
@@ -101,11 +124,7 @@ export class Battle {
       }
     } else if(this.time>this.safeUntil) {
       this.threat+=dt/this.wait;
-      if(this.threat>=1){
-        this.threat=0;
-        this.shot={start:this.time,unit:this.target};
-        this.emit('throw',this.target);
-      }
+      if(this.opening||this.threat>=1)this.launch(this.opening);
     }
   }
   use(n){
@@ -127,6 +146,7 @@ export class Battle {
       this.emit('wall');
     } else {
       this.shot=null;
+      this.opening=false;
       this.threat=0;
       this.safeUntil=this.time+(n===2?5:10);
       // A boss still needs every letter. Freeze its attack instead.
@@ -162,6 +182,7 @@ export class Battle {
       if(last) {
         this.units.length=0;
         this.finished=true;
+        this.opening=false;
         this.shot=null;
         this.score+=500+100*this.hearts;
         this.emit('win');

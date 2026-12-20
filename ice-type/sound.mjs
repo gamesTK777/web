@@ -354,6 +354,48 @@ export class Sound {
     }
   }
 
+  // Phrases begin at the visual cue. They share the mute, pause and
+  // polyphony limits of Yuki's magic, including when a skill cancels a move.
+  signature(pattern,finish=false){
+    if(!this.audible()||this.target==='menu')return;
+    const {tone,bell,wind,sparks}=this.instruments();
+    const thump=(key,delay,pan)=>{
+      tone(key,.22,.44,delay,pan,-20,'triangle');
+      wind(1660,190,.34,.34,delay,pan,.006);
+    };
+    if(finish){
+      const notes={
+        wind:[74,81,86,93],cannon:[62,74,69,81],clock:[90,86,81,74],
+        stars:[81,90,86,93,98],quake:[62,69,74,78,86],prism:[74,78,81,86,90,93]
+      };
+      if(pattern==='quake'||pattern==='cannon')thump(53,0,.24);
+      wind(1200,6800,.18,.71,0,.21,.08);
+      sparks(notes[pattern],pattern==='clock'?.13:.079,.103);
+    }else if(pattern==='wind'){
+      wind(370,4900,.22,.96,0,.28,.22);
+      tone(69,.056,.67,0,.21,14,'sine',.12);
+      wind(3280,490,.23,.72,.38,-.13,.1);
+    }else if(pattern==='cannon'){
+      thump(55,0,.39);wind(4100,520,.27,.29,0,.39);
+      tone(77,.065,.42,0,.38,-12);
+    }else if(pattern==='clock'){
+      for(let j=0;j<3;j++){
+        wind(5020,880,.2,.063,j*.153,.3,.002);
+        bell(j%2?78:86,.081,j*.153,.24,.2);
+      }
+    }else if(pattern==='stars'){
+      sparks([93,90,86,81,78],.087,.091);
+      wind(4700,1230,.18,.71,0,.18,.16);
+    }else if(pattern==='quake'){
+      thump(49,0,.33);
+      for(let i=0;i<4;i++)wind(5200,690,.18,.2,i*.12,.34-i*.12);
+    }else{
+      wind(420,4740,.33,1.26,0,.29,.28);
+      for(const k of [45,52,57])tone(k,.086,1.2,0,.24,12,'triangle',.21);
+      sparks([69,74,78,81,86],.094,.067);
+    }
+  }
+
   play(name) {
     if(!this.audible())return;
     const {tone,bell,wind,sparks}=this.instruments();

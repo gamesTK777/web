@@ -1,6 +1,7 @@
 import {drawFoe} from './foes.mjs?v=motion1';
 import {Vfx} from './magic.mjs?v=motion1';
 import {Motion} from './motion.mjs?v=motion1';
+import {Boss} from './boss.mjs?v=boss1';
 import {Shatter} from './break.mjs?v=motion1';
 const {glow,glint,arc,fragments,seal}=Vfx;
 const pi=Math.PI, tau=pi*2;
@@ -19,7 +20,7 @@ export function loadArt(key){
   return sources[key];
 }
 export async function ready(stage) {
-  await Promise.all(['hero','foes','yuki','cutins','yuki-cast','yuki-sky','foe-run','foe-hit',stage.bg].map(key=>loadArt(key).decode().catch(error=>{
+  await Promise.all(['hero','foes','yuki','cutins','yuki-cast','yuki-sky','foe-run','foe-hit',stage.bg,stage.rival.art].map(key=>loadArt(key).decode().catch(error=>{
     delete sources[key];
     throw error;
   })));
@@ -176,10 +177,11 @@ function aurora(c,w,h,age){
 // Keep a screen-independent snapshot: combat dequeues the defeated unit on
 // the keypress, but its drawings live on through recoil and crystallisation.
 function subject(u,i,boss){
-  return {id:u.id,kind:u.kind,x:u.x??(boss?.73:.565+i*.16),y:u.y??.88,
+  return {id:u.id,kind:u.kind,rival:u.rival,born:u.born,x:u.x??(boss?.73:.565+i*.16),y:u.y??.88,
     h:u.h??(boss?.44:.32),pose:u.pose||'walk'};
 }
 const actor=(c,u,pose,t,x,y,h,age=0,down=false)=>
+  u.rival?Boss.actor(c,sources[u.rival.art],u,pose,t,x,y,h,calm):
   drawFoe(c,sources.foes,u.kind,pose,t,x,y,h,{art:sources,age,down,calm});
 
 export class Stage {
@@ -207,6 +209,13 @@ export class Stage {
       const a=Motion.action(type,data,t,this.spell,calm);
       const targets=data?.unit?[data.unit]:data?.boss?[g.target]:data?.removed||[];
       a.victims=targets.map((u,i)=>subject(u,i,g.boss));
+      // Fast typists can complete a word before the opening move lands.
+      // Let their final spell intercept it visually without delaying input
+      // or leaving an active damage window after the winning key.
+      if(a.power===2&&!calm&&(g.opening||g.shot)){
+        a.counter={fresh:g.opening,progress:g.opening?0:clamp((t-g.shot.start)/g.shot.duration)};
+        if(g.opening)a.cues.unshift([.086,'counter']);
+      }
       a.focus=a.victims.length?a.victims.reduce((sum,u)=>sum+u.x,0)/a.victims.length:.34;
       a.source=Motion.pose(a,t+a.release+.0001,calm,-1).palms[0];
       this.spell=a;
@@ -214,7 +223,7 @@ export class Stage {
       if(this.casts.length>9)this.casts.shift();
       if(type!=='cast')this.special=a;
       if(data?.boss)this.response=a;
-    }else if(['blocked','hurt','rescue'].includes(type))this.pulse={type,at:t};
+    }else if(['blocked','parried','hurt','rescue'].includes(type))this.pulse={type,at:t};
     else if(type==='win')this.won=t;
   }
   render(dt){
@@ -254,7 +263,7 @@ export class Stage {
     town(c,sources[g.stage.bg],g.stage.bg,w,h,clock,g.boss);
     if(!calm)snow(c,w,h,t,Math.min(112,Math.round(w/10)));
     if(now)Motion.rays(c,w,h,w*now.focus,ground-fullSize*.37,cam);
-    if(won>.73)aurora(c,w,h,(won-.73)*1.38);
+    if(won>.73&&g.stage.rival.pattern==='prism')aurora(c,w,h,(won-.73)*1.38);
     const pose=Motion.pose(now,t,calm,won);
     const pulse=this.pulse,elapsed=pulse?t-pulse.at:99;
     const hurt=pulse?.type==='hurt'&&elapsed<.33&&!calm;
@@ -275,7 +284,7 @@ export class Stage {
     const freezeBoss=g.boss&&!g.finished&&g.safeUntil>t&&this.response&&t-this.response.at>=this.response.impact;
     for(let i=units.length-1;i>=0;i--){
       const u=units[i];
-      const goal=i===0?(g.boss?.73:tall?.59:.565)-g.threat*(tall?.088:.14):(i===1?.751:.9)-g.threat*.08;
+      const goal=g.boss?.724-g.threat*.039:i===0?(tall?.59:.565)-g.threat*(tall?.088:.14):(i===1?.751:.9)-g.threat*.08;
       const single=now?.breaks&&now.power===0&&!g.boss&&!now.rapid;
       const arrive=single&&u.born===now.at&&i===2;
       const prior=this.live.get(u)??(arrive?1.09:i===0?goal:Math.min(.964,goal+.12));
@@ -287,14 +296,16 @@ export class Stage {
       this.live.set(u,position);
       const x=w*position;
       const y=ground-(i===1?fullSize*(tall?.17:.082):i===2?fullSize*.018:0);
-      const ratio=tall?(g.boss?.373:i?.17:.23):(g.boss?.295:i?.145:.17);
-      const fh=Math.min(w*ratio,avail*(g.boss?.64:i?.45:.55));
-      const shooting=g.shot?.unit===u&&t-g.shot.start<.32;
+      const ratio=tall?(g.boss?.322:i?.17:.23):(g.boss?.283:i?.145:.17);
+      const fh=Math.min(w*ratio,avail*(g.boss?.622:i?.45:.55));
+      const shooting=g.shot?.unit===u&&(g.boss||t-g.shot.start<.32);
+      const charging=g.opening?t-u.born>.565:g.threat>.79;
       const chase=(!hold&&prior-goal>.01)||(t-u.born+i*.18)%2<1.12;
       const v=now&&!now.breaks&&now.victims[0]?.id===u.id?age-now.impact:-1;
       const frozen=freezeBoss;
       const reacting=v>=0&&v<.235;
-      const step=reacting?'hit':frozen?'frozen':shooting||g.threat>.78?'attack':chase?'walk':'idle';
+      const step=reacting?'hit':frozen?'frozen':
+        g.boss?(shooting?'attack':charging?'charge':'idle'):shooting||g.threat>.78?'attack':chase?'walk':'idle';
       const recoil=reacting&&!calm?Math.sin(pi*v/.235)*fh*.086:0;
       const fx=x+recoil,fy=y-recoil*.48;
       u.x=position;u.y=y/h;u.h=fh/h;u.pose=step;
@@ -302,14 +313,14 @@ export class Stage {
       if(!calm&&now?.breaks&&now.power===1)c.globalAlpha=clamp((age-now.split+.04-i*.035)*4.7);
       else if(!calm&&g.boss&&now?.breaks)c.globalAlpha=clamp((age-now.impact-.03)*3.7);
       if(g.boss){
-        glow(c,fx,fy-fh*.48,fh*1.16,frozen?hue:'#ff498d',.44);
-        seal(c,fx,fy-fh*.49,fh*.718,-clock*.25,frozen?hue:'#ff85c1',.52);
+        glow(c,fx,fy-fh*.48,fh*1.16,frozen?hue:u.rival.hue,.44);
+        seal(c,fx,fy-fh*.49,fh*.718,-clock*.25,frozen?hue:u.rival.hue,.52);
       }
       reflect(c,y,()=>actor(c,u,step,clock,fx,fy,fh,v));
       shadow(c,x,y,fh*.52);
       if(i===0){
         glow(c,x,y-fh*.44,fh*.84,'#ffd275',.31);
-        Vfx.floor(c,x,y,fh*.57,-clock,g.boss?'#ff8db9':'#ffd473',.9);
+        Vfx.floor(c,x,y,fh*.57,-clock,g.boss?u.rival.hue:'#ffd473',.9);
         const badge=this.target;
         const left=Math.max(badge.offsetWidth/2+6,Math.min(w-badge.offsetWidth/2-6,x*cam.z+cam.x));
         const labelY=Math.max(top+badge.offsetHeight+12,(y-fh)*cam.z+cam.y-18);
@@ -321,13 +332,18 @@ export class Stage {
     }
     for(const u of this.live.keys())if(!units.includes(u))this.live.delete(u);
     const wallX=heroX+size*(tall?.505:.58);
-    if(g.shield){
-      const block=pulse?.type==='blocked'?clamp(1-elapsed*3.2):0;
-      const build=!calm&&this.special?.wall?ease(ultimate/.27):1;
-      if(build>0)Vfx.guard(c,wallX,ground,size*build,clock,g.shield,block);
+    const parry=pulse?.type==='parried',deflected=parry||pulse?.type==='blocked';
+    const auto=g.shot?.opening;
+    if(g.shield||auto||deflected&&elapsed<.26){
+      const block=deflected?clamp(1-elapsed*3.2):0;
+      const build=calm?1:g.shield&&this.special?.wall?ease(ultimate/.27):
+        g.shield?1:auto?ease((t-g.shot.start)/.29):clamp(1-elapsed/.26);
+      if(build>0)Vfx.guard(c,wallX,ground,size*build,clock,auto?2:g.shield||1,block);
     }
-    if(g.shot){
-      const f=clamp((t-g.shot.start)/1.05),unit=g.shot.unit;
+    if(g.shot&&g.boss){
+      Boss.attack(c,g.shot,t,w,h,ground,size,g.shield||auto?wallX:heroX,calm);
+    }else if(g.shot){
+      const f=clamp((t-g.shot.start)/g.shot.duration),unit=g.shot.unit;
       const x0=(unit.x??.52)*w-(unit.h??.3)*h*.39;
       const y0=(unit.y??.85)*h-(unit.h??.3)*h*.62;
       const x=x0+((g.shield?wallX:heroX)-x0)*f;
@@ -336,8 +352,8 @@ export class Stage {
       for(let i=0;i<8;i++)glow(c,x+i*size*.026,y+Math.sin(i+t*12)*size*.035,size*.09,'#71134e',1-i*.09);
       glow(c,x,y,size*.11,'#ffb938');glint(c,x,y,size*.107,t*6,'#fff3a7');
     }
-    if(elapsed<.72)fragments(c,pulse.type==='blocked'?wallX:heroX,ground-size*.55,size*.85,elapsed/.72,calm?5:23,pulse.type==='hurt'?'#ff9c5b':hue);
-    this.casts=this.casts.filter(a=>t-a.at<a.split+.89);
+    if(elapsed<.72)fragments(c,deflected?wallX:heroX,ground-size*.55,size*.85,elapsed/.72,calm?5:23,pulse.type==='hurt'?'#ff9c5b':hue);
+    this.casts=this.casts.filter(a=>t-a.at<(a.power===2?2.43:a.split+.89));
     // Newer hits have priority on fast runs. Finish the previous fracture
     // without stacking a crowd of opaque sprites on the next prompt.
     for(const [j,a] of this.casts.entries()){
@@ -346,7 +362,9 @@ export class Stage {
       if(behind>3)continue;
       if(behind<2)Motion.audio(a,d,this.notify);
       const center=a.focus*w;
-      const fade=behind?clamp(1.1-behind*.27-age*1.56):1;
+      const clearing=g.boss&&a.victims.length&&!a.victims[0].rival;
+      const fade=(behind?clamp(1.1-behind*.27-age*1.56):1)*
+        (clearing?clamp(1-(d-a.impact)*2.45):1);
       if(!fade)continue;
       c.save();c.globalAlpha=fade;
       const storm=a.kind==='storm',bomb=a.kind==='bomb';
@@ -361,7 +379,21 @@ export class Stage {
         const broken=v-split;
         const {dx,dy}=Motion.recoil(Math.min(split,v),r,w-x-.56*r,a.power,calm);
         const px=x+dx,py=y+dy;
-        if(a.breaks&&broken<.044){
+        if(a.power===2){
+          if(v<0)shadow(c,x,y,r*.5);
+          if(a.counter&&v<0){
+            const {fresh,progress}=a.counter;
+            const elapsed=d-(fresh?.086:0);
+            const rival=sources[u.rival.art];
+            Boss.actor(c,rival,{...u,born:t-2},elapsed<0?'charge':'attack',clock,x,y,r,false);
+            if(elapsed>=0){
+              const pct=progress+(1-progress)*clamp(elapsed/(a.impact-(fresh?.086:0)))*.69;
+              c.save();c.globalAlpha*=clamp(-v/.115);
+              Boss.attack(c,{unit:{...u,h:r/h},start:t-pct,duration:1},t,w,h,ground,size,heroX,false);
+              c.restore();
+            }
+          }else Boss.defeat(c,sources[u.rival.art],u,x,y,r,v,clock,calm);
+        }else if(a.breaks&&broken<.044){
           c.save();
           if(broken>0)c.globalAlpha*=clamp(1-broken/.044);
           if(v<0)shadow(c,x,y,r*.5);
@@ -375,7 +407,7 @@ export class Stage {
         }
         if(!calm){
           if(v>=0&&v<.25)Motion.strike(c,x,y,r,v,a.power,hue);
-          if(a.breaks&&broken>=0&&broken<.8)Shatter.draw(c,px,py,r,broken,hue,a.power,u.id);
+          if(a.power!==2&&a.breaks&&broken>=0&&broken<.8)Shatter.draw(c,px,py,r,broken,hue,a.power,u.id);
           if(!a.wall&&d>=a.release&&v<.13){
             Motion.lance(c,heroX+a.source[0]*size,ground+a.source[1]*size,x,y-r*.49,r,
               a,d-stagger,hue);
@@ -390,7 +422,7 @@ export class Stage {
                 size*.057*lift,t*2,'#ffec87');
         }
       }
-      if((a.kind==='blizzard'||storm)&&!calm&&d>a.release&&d<a.release+.81){
+      if(a.power!==2&&(a.kind==='blizzard'||storm)&&!calm&&d>a.release&&d<a.release+.81){
         const rad=a.power||storm?Math.min(w*.232,fullSize*1.07):size*.58;
         Vfx.spiral(c,center,ground-fullSize*.41,rad,d-a.release,hue,storm);
       }

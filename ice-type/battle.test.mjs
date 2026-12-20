@@ -21,7 +21,8 @@ function launch(g) {
 }
 function land(g) {
   assert.ok(g.shot);
-  for(let i=0;i<24 && g.shot;i++) g.tick(.05);
+  const frames=Math.ceil(g.shot.duration/.05)+1;
+  for(let i=0;i<frames && g.shot;i++) g.tick(.05);
   assert.equal(g.shot,null);
 }
 
@@ -160,17 +161,90 @@ test('auto skills remove only the front group and cancel an incoming attack',()=
   }
 });
 
-test('clearing the final lone robber with a bomb still starts the boss fight',()=>{
+test('each stage launches its own boss move and automatically parries only the opener',()=>{
+  const roster=[
+    ['風車の広場','カゼマル','つむじ風','wind'],
+    ['夕やけの橋','バルカン船長','はずむ大砲','cannon'],
+    ['時計台の町','クロックル','時のはぐるま','clock'],
+    ['星あかり市場','ステラ','流れ星の雨','stars'],
+    ['雪の王宮','レオグラン','こおりの大地','quake'],
+    ['オーロラの城','ルミナドラ','にじのブレス','prism']
+  ];
+  assert.equal(chapters.length,roster.length);
+  for(const [i,stage] of chapters.entries()) {
+    const {game:g,of}=play(stage);
+    correct(g,stage.count);
+    const boss=g.target;
+    const {name,move,pattern,art,flight}=boss.rival;
+    assert.deepEqual([stage.name,name,move,pattern],roster[i]);
+    assert.equal(art,'boss-'+(i+1));
+    assert.equal(g.use(1),true);
+    const score=g.score;
+    launch(g);
+    assert.equal(of('throw')[0],boss);
+    assert.equal(g.shot.opening,true);
+    assert.equal(g.shot.duration,flight);
+    land(g);
+    assert.equal(of('parried').length,1);
+    assert.equal(of('blocked').length,0);
+    assert.deepEqual([g.hearts,g.score,g.shield],[3,score,2]);
+
+    for(const expected of [[3,score+75,1],[3,score+150,0],[2,score+150,0]]) {
+      launch(g);
+      assert.equal(g.shot.opening,false);
+      assert.equal(g.shot.duration,flight);
+      land(g);
+      assert.deepEqual([g.hearts,g.score,g.shield],expected);
+    }
+    assert.equal(of('parried').length,1);
+    assert.equal(of('blocked').length,2);
+    assert.equal(of('hurt').length,1);
+  }
+});
+
+test('a bomb cancels the final robber attack but preserves the new boss opener',()=>{
   const {game:g,of}=play();
   correct(g,g.stage.count-1);
   assert.equal(g.units.length,1);
+  launch(g);
   assert.equal(g.use(3),true);
+  assert.equal(g.shot,null);
   assert.equal(of('bomb')[0].removed.length,1);
   assert.equal(of('boss').length,1);
   assert.equal(g.boss,true);
   assert.equal(g.progress,g.stage.count);
   assert.equal(g.bossIndex,0);
   assert.equal(g.finished,false);
+  launch(g);
+  assert.equal(g.shot.opening,true);
+  land(g);
+  assert.equal(of('parried').length,1);
+  assert.equal(g.hearts,3);
+});
+
+test('spells cancel a pending opener or a later live attack without a delayed hit',()=>{
+  for(const skill of [2,3]) for(const inFlight of [false,true]) {
+    const {game:g,of}=play(chapters.at(-1));
+    correct(g,g.stage.count);
+    if(inFlight) {
+      launch(g);land(g);
+      launch(g);
+      assert.equal(g.shot.opening,false);
+    }
+    const throws=of('throw').length;
+    assert.equal(g.use(skill),true);
+    assert.equal(g.opening,false);
+    assert.equal(g.shot,null);
+    for(let i=0;i<90;i++) g.tick(.05);
+    assert.equal(of('throw').length,throws);
+    assert.equal(of('parried').length,inFlight?1:0);
+    assert.equal(g.hearts,3);
+    assert.equal(g.bossIndex,0);
+    launch(g);
+    assert.equal(g.shot.opening,false);
+    land(g);
+    assert.equal(g.hearts,2);
+  }
 });
 
 test('boss spells interrupt the attack but never substitute for letters',()=>{
@@ -192,6 +266,22 @@ test('boss spells interrupt the attack but never substitute for letters',()=>{
     assert.equal(g.finished,true);
     assert.equal(g.correct,g.total);
     assert.equal(of('win').length,1);
+  }
+});
+
+test('finishing before the opening move cancels it without any later impact',()=>{
+  for(const stage of chapters) {
+    const {game:g,events,of}=play(stage);
+    correct(g,g.total);
+    assert.equal(g.finished,true);
+    assert.equal(of('throw').length,0);
+    assert.equal(g.opening,false);
+    assert.equal(g.shot,null);
+    assert.equal(events.at(-1).type,'win');
+    const count=events.length;
+    for(let i=0;i<300;i++) g.tick(.05);
+    assert.equal(events.length,count);
+    assert.equal(g.hearts,3);
   }
 });
 

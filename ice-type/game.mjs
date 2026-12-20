@@ -1,8 +1,9 @@
-import {Battle,chapters,skills,finger,fingers} from './battle.mjs?v=crystal1';
+import {Battle,chapters,skills,finger,fingers} from './battle.mjs?v=boss1';
+import {Boss} from './boss.mjs?v=boss1';
 import {decorateDesk} from './desk.mjs?v=crystal1';
-import {Sound} from './sound.mjs?v=motion1';
+import {Sound} from './sound.mjs?v=boss1';
 import {Chants} from './chants.mjs?v=yuki2';
-import {Stage,titleSnow,ready,loadArt,colors} from './stage.mjs?v=motion1';
+import {Stage,titleSnow,ready,loadArt,colors} from './stage.mjs?v=boss1';
 
 const $=s=>document.querySelector(s);
 const icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
@@ -54,6 +55,7 @@ function activeView(view){
   $('#combo').hidden=true;
   $('#callout').textContent='';
   $('#warning').hidden=true;
+  $('#warning').textContent='けむり玉が くるよ！';
   $('#start span').textContent=count()&&count()<chapters.length?'つづきから':'はじめる';
   document.activeElement?.blur();
 }
@@ -97,7 +99,7 @@ function levels(){
   menuMusic();
   const cards=chapters.map((s,i)=>
     '<button class="card '+(i===next()?'mark':'')+'" data-action="level-'+i+'">'+
-      '<img alt="" src="'+loadArt(s.bg).src+'"><span class="num">'+(i+1)+'</span>'+
+      '<img alt="" src="'+loadArt(s.bg).src+'"><canvas class="rival" role="img" aria-label="'+s.rival.name+'" width="360" height="360"></canvas><span class="num">'+(i+1)+'</span>'+
       '<strong>'+s.name+'</strong><small>'+s.lesson+'</small>'+stars(best[i].stars)+'</button>'
   ).join('');
   const progress='<div class="journey">'+icon('burst')+'雪の結晶 <b>'+count()+' / 6</b>'+icon('star')+
@@ -105,13 +107,18 @@ function levels(){
   popup('levels','ステージを えらぼう','<div class="cards">'+cards+'</div>'+progress+crystals()+
     '<div class="practice-links">'+(review?button('にがてな文字を れんしゅう','review'):'')+
     button(icon('book')+'指のおきかた から','intro')+'</div>');
+  panel.querySelectorAll('.card .rival').forEach((el,i)=>{
+    const {rival}=chapters[i],img=loadArt(rival.art);
+    img.decode().then(()=>{if(el.isConnected)Boss.preview(el,img,rival);})
+      .catch(()=>{el.hidden=true;});
+  });
 }
 function help(){
   if(screen==='home')menuMusic();
   popup('help','あそびかた','<div class="manual"><p>けむり玉でお店をおそう「けむり団」が やってきた！　まほうつかいのユキと 町をまもろう。</p>'+
     '<h3>① ゆびの おきかた</h3><p>人さしゆびは 左が <b>F</b>、右が <b>J</b>。左手は A S D F、右手は J K L と L の右にあるキーが おうち。打ったら もどしてね。なれたら 手もとを見ずに 画面を見よう。</p>'+
     '<h3>② 文字を 1つ おそう</h3><p>光る文字と おなじキーをポン！ 大文字も Shift はいらないよ。ボスは左から じゅんばんに。まちがえても 何度でも OK。画面のキーも おせるよ。<br>ガイドは「オン」「自動」「オフ」の順に切りかわるよ。「自動」は4れんぞくで ヒントが消えるよ。</p>'+
-    '<h3>③ まほうを えらぼう</h3><p><b>1</b>　30で こおりのかべ。けむり玉を2回ふせぐ。<br><b>2</b>　60で ふぶき。2人を こおらせる。<br><b>3</b>　100で アイスボム。見える全員を こおらせる。<br>ボスには ふぶきで5秒、ボムで10秒 こうげきを止めるよ。ボタンでも、スペースキーで今いちばん強いわざを出しても OK！</p>'+
+    '<h3>③ まほうを えらぼう</h3><p><b>1</b>　30で こおりのかべ。こうげきを2回ふせぐ。<br><b>2</b>　60で ふぶき。2人を こおらせる。<br><b>3</b>　100で アイスボム。見える全員を こおらせる。<br>ボスのはじめのわざは ユキがまもるよ。ボスには ふぶきで5秒、ボムで10秒 こうげきを止めるよ。ボタンでも、スペースキーで今いちばん強いわざを出しても OK！</p>'+
     '<h3>④ 星を あつめよう</h3><p>クリアで★1つ。正しく打てた文字が75％で★2つ、90％で4れんぞくもできたら★3つ。時間は気にしなくていいよ。ハートがなくなっても 助けがくるよ。</p>'+
     '<h3>⑤ ユキと いっしょに となえよう！</h3><p>3れんぞくから ユキが ほめてくれるよ。まちがえたら、光っているキーを もういちど おそう。5れんぞくで こおりのあらし！ ボスの さいごの文字には とくべつな じゅもんが あるよ。声だけ けしたいときは「ひとやすみ」で「ユキの声」を オフにしてね。</p><small>ユキの声　VOICEVOX:四国めたん</small></div>'+
     (screen==='home'?button('指のおきかた から','intro','primary'):button('もどる','pause','primary')));
@@ -213,7 +220,16 @@ function event(type,data){
   } else if(type==='boss'){
     $('#arena').classList.add('boss');
     sound.scene('boss');sound.play('boss');
-    message('ボスだ！ 左から じゅんばんに！',2);
+    const {rival}=game.stage;
+    $('#chapter').textContent='BOSS';
+    $('#place').textContent=rival.name;
+    $('#warning').textContent=rival.move+'！';
+    message('ボスだ！ 左から じゅんばんに！',1.5);
+  } else if(type==='throw'&&data.rival){
+    sound.signature(data.rival.pattern);
+  } else if(type==='parried'){
+    sound.play('blocked');
+    message('ユキが まもったよ！',1.1);
   } else if(type==='hint')message(data);
   else if(type==='win'){
     sound.play('win');
@@ -229,7 +245,7 @@ function event(type,data){
     message('ナイス！',1);
   } else {
     if(!['wall','blizzard','bomb'].includes(type))sound.play(type);
-    const notices={wall:'かべで 2回 まもるよ！',blizzard:data?.boss?'5秒 こうげきを ストップ！':'ふぶき！',bomb:data?.boss?'10秒 こうげきを ストップ！':'アイスボム！',blocked:'かべで まもった！',hurt:'けむり玉！ あわてず つづけよう',rescue:'雪の力で かいふく！'};
+    const notices={wall:'かべで 2回 まもるよ！',blizzard:data?.boss?'5秒 こうげきを ストップ！':'ふぶき！',bomb:data?.boss?'10秒 こうげきを ストップ！':'アイスボム！',blocked:'かべで まもった！',hurt:game.boss?'だいじょうぶ！ つづけよう':'けむり玉！ あわてず つづけよう',rescue:'雪の力で かいふく！'};
     if(notices[type])message(notices[type]);
   }
 }
@@ -249,7 +265,11 @@ async function start(s,intro=false){
   if(id!==request)return;
   loadArt('victory');
   game=new Battle(s,event);
-  stage=new Stage($('#battle'),$('#target'),game,charm,(...args)=>sound.motion(...args));
+  stage=new Stage($('#battle'),$('#target'),game,charm,(phase,kind,power)=>{
+    if(phase==='counter')sound.signature(s.rival.pattern);
+    else if(phase==='break'&&power===2)sound.signature(s.rival.pattern,true);
+    else sound.motion(phase,kind,power);
+  });
   $('#loading').hidden=true;
   trial=errors=0;
   $('#chapter').textContent=intro?'LESSON':s.index===-1?'REVIEW':'STAGE 0'+(s.index+1);
@@ -423,7 +443,7 @@ function frame(ms){
       stage.render(dt);
       $('#warning').hidden=game.finished||(!game.shot&&game.threat<.79);
       if(game.time>=noticeUntil&&$('#callout').textContent)$('#callout').textContent='';
-      if(game.finished && game.time-game.winAt>1.96)result();
+      if(game.finished && game.time-game.winAt>2.42)result();
     }
   }
   requestAnimationFrame(frame);
