@@ -154,7 +154,7 @@ export function sky(){
     }
   }),{fog:false,depthWrite:false})
 }
-export function pavement(){
+export function pavement(fish=null,wind={value:0}){
   // Four repeating rows contain warm pools of light from the canopies.
   const tex=texture(1024,1536,(c,w,h)=>{
     c.fillStyle='#273045';c.fillRect(0,0,w,h)
@@ -191,7 +191,9 @@ export function pavement(){
         stone=instanceMatrix*stone;
       #endif
       pavement=(modelMatrix*stone).xyz;`)
-    shader.fragmentShader='varying vec3 pavement;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.uniforms.festivalKoi={value:fish}
+    shader.uniforms.festivalTime=wind
+    shader.fragmentShader='uniform sampler2D festivalKoi; uniform float festivalTime; varying vec3 pavement;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 eye=normalize(cameraPosition-pavement);
       // Sample the awnings and the two rows of overhead lanterns at
       // their reflected elevations. Broken surface grain blurs the image.
@@ -207,6 +209,15 @@ export function pavement(){
           *(1.-smoothstep(.0,.29,bulb))*(1.-smoothstep(.0,1.76,wave));
       float shineWeight=clamp((diffuseColor.r+diffuseColor.b)*10.-.29,0.,1.);
       outgoingLight+=vec3(.32,.132,.045)*(shine*roughness+.62*lightrow*shineWeight)*(1.-eye.y);
+      // Small circles of summer light project over the uneven joints in the
+      // paving. The footprint fades towards grazing angles to avoid aliasing.
+      vec2 pos=vec2(pavement.x,mod(pavement.z+2.75,8.90)-4.45);
+      float phi=.27*festivalTime+.45*sin(pavement.z*.3);
+      vec2 spin=mat2(cos(phi),sin(phi),-sin(phi),cos(phi))*pos;
+      vec2 uv=.5+.235*spin + .007*sin(pos.yx*8.+festivalTime*2.);
+      vec3 projection=texture2D(festivalKoi,clamp(uv,0.,1.)).rgb;
+      float mask=(1.-smoothstep(1.65,2.,length(pos)))*smoothstep(.06,.28,eye.y)*(1.-smoothstep(7.,8.,pavement.z));
+      outgoingLight+=projection*mask*(.30+roughness*.65);
       #include <opaque_fragment>`)
   }
   return m

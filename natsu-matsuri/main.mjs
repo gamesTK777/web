@@ -1,15 +1,16 @@
+import {makeRally} from './rally.mjs?v=11'
 import {openCounter} from './kitchen/counter.mjs?v=9'
-import {tako,yaki} from './kitchen/hot.mjs?v=9'
-import {cotton,banana} from './kitchen/sweets.mjs?v=9'
-import {ice,drink} from './kitchen/cold.mjs?v=9'
-import {createCooking} from './kitchen/service.mjs?v=9'
+import {tako,yaki} from './kitchen/hot.mjs?v=11'
+import {cotton,banana} from './kitchen/sweets.mjs?v=11'
+import {ice,drink} from './kitchen/cold.mjs?v=11'
+import {createCooking} from './kitchen/service.mjs?v=11'
 import {loadEntry,updateEntry} from './kitchen/notebook.mjs?v=8'
 import {readAlbum,medal,register,maximum} from './album.mjs?v=7'
 import {booths,lookup,minimum,reason,pay,finish,timeBonus,newTrip} from './festival.mjs'
-import {createGame,rules} from './games.mjs?v=10'
+import {createGame,rules} from './games.mjs?v=11'
 import {courses,trials,records,countWins,record,hosts,comment} from './games/challenges.mjs?v=10'
 import {createFood,foods} from './food.mjs?v=8'
-import {createShow,shows} from './show.mjs?v=9'
+import {createShow,shows} from './show.mjs?v=11'
 import {unlock,setAudio,sfx,ambience,prepareSong} from './sound.mjs?v=9'
 
 const $=q=>document.querySelector(q), hud=$('#hud'), map=$('#world'), pad=$('#stick')
@@ -37,8 +38,14 @@ function updateSound(){
   $('#audioBtn use').setAttribute('href',sound?'#audio':'#muted')
   $('#audioBtn').setAttribute('aria-label',sound?'音を消す':'音を出す')
 }
+let settleTimer
 function panel(cls,title,content,caption=''){
   clearControls()
+  // Let the final taps of a rapid-fire action land before enabling the receipt.
+  // Only the result sheet is inert; the festival clock continues as usual.
+  clearTimeout(settleTimer)
+  card.inert=/(^|\s)(result|dishResult|orderResult)(\s|$)/.test(cls)
+  if(card.inert)settleTimer=setTimeout(()=>{card.inert=false},270)
   $('#field').hidden=true
   layer.hidden=false;card.className=cls
   layer.classList.toggle('live',card.classList.contains('welcome')&&!!world)
@@ -46,7 +53,16 @@ function panel(cls,title,content,caption=''){
   card.scrollTop=0;layer.scrollTop=0
   if(card.classList.contains('directory'))card.querySelector('.dir-top').prepend($('#heading'))
 }
+const turnButton=$('#turnGame'),tall=matchMedia('(orientation:portrait) and (max-width:900px)')
+let wide=false
+function turnBoard(enabled){
+  wide=enabled&&tall.matches
+  document.body.classList.toggle('wideBoard',wide)
+  turnButton.setAttribute('aria-pressed',String(wide))
+  turnButton.setAttribute('aria-label',wide?'縦向きに戻す':'横向きにして拡大')
+}
 function change(name){
+  if(wide)turnBoard(false)
   mode=name;document.body.dataset.screen=name
   document.body.classList.toggle('fallback',!world)
   $('#field').hidden=name!=='field'
@@ -68,10 +84,12 @@ function status(){
   life.innerHTML=[0,1,2].map(i=>'<i class="'+(trip.energy>=i+1?'full':trip.energy>i?'half':'')+'">♥</i>').join('')
   $('#pts').textContent=num(trip.points)
   $('#rest').hidden=trip.energy>=.5
+  $('#trail').hidden=trip.energy===0
 }
 function title(){
   change('title')
   trip=null;ended=false;ambience(0);setAudio(false)
+  $('#souvenirs b').textContent=postcards.total()+' / 4'
   $('#best').textContent=best?'自己ベスト　'+num(best)+' pt':''
   $('#start').textContent='お祭りへ行く　›';$('#start').disabled=false
 }
@@ -81,7 +99,7 @@ async function start(){
   loading=true;$('#start').disabled=true;$('#start').textContent='提灯を灯しています…'
   try{
     if(!world){
-      const [,module]=await Promise.all([document.fonts.load('32px Matsuri'),import('./world.mjs?v=10')])
+      const [,module]=await Promise.all([document.fonts.load('32px Matsuri'),import('./world.mjs?v=11')])
       world=await module.createWorld(map)
     }
     world.reset();world.render()
@@ -95,14 +113,16 @@ async function start(){
 }
 function returnField(){
   change('field')
+  postcards.suggestion()
   near=null;$('#visit').hidden=true
   $('#tip').textContent=coarse.matches?'左の丸で移動 ・ ドラッグで見回す\n屋台をタップすると入店':'WASD・矢印で移動　／　ドラッグで見回す　／　屋台をクリック'
   if(!world)directory()
 }
 function help(){
   panel('','遊び方',`<div class="instructions"><p><em>所持金2,000円、体力はハート3個。</em><br>屋台を選んで遊び、ポイントを集めよう。残金が100円を下回ると、最後の体験が終わった時点で集計します。</p>
-    <p>左下の丸かWASD・矢印キーで歩き、画面をドラッグして見回します。右上のメニューの「操作設定」で左右・上下の視点移動を別々に反転できます。道をタップして移動したり、屋台を直接選んだりできます。「会場案内」からは全店へひとっ飛び。</p>
+    <p>左下の丸かWASD・矢印キーで歩き、画面をドラッグして見回します。右上のメニューの「操作設定」で左右・上下の視点移動を別々に反転できます。道をタップして移動したり、屋台を直接選んだりできます。スマホの縦画面では、遊びと手作り料理の「横向きにして拡大」を押すと、画面の向きを固定したまま大きく遊べます。「会場案内」からは全店へひとっ飛び。</p>
     <p><em>お腹がすいたら</em><br>料理を作り、3口食べると体力が回復します。「店主におまかせ」では手伝うほど調理が早くなります。体力ゼロのときは無料で15秒休んでハートを1個戻せます。</p>
+    <p><em>絵はがき集め</em><br>お祭りで4か所を体験するごとに、その組の絵はがきが完成します。左上の封筒から次の店を選べます。訪問は別の日に分けても大丈夫。4か所とも名人になったら金の絵はがきに！ タイトルの「絵はがき」で見返したり、画像を保存したりできます。</p>
     <p><em>屋台で遊ぶ</em><br>タイトルから遊びの8店に無料で挑戦できます。「お手軽」「腕試し」「達人」で仕掛けと目標が変わります。目標点に届くと星を獲得！ 会場と無料練習のベストは共通です。練習ではお祭りの得点や縁日手帖の記録は変わりません。</p>
     <p><em>屋台で料理</em><br>タイトルから6品を無料で練習できます。工程ごとの平均点で採点し、80点以上で名人です。練習や「屋台のおしごと」は所持金・体力・縁日手帖の訪問数に影響しません。</p><p><em>屋台のおしごと</em><br>「屋台で料理」や会場の食べ物屋台から注文を選び、指定の味や飾りと目標点を両方満たしたら成功。完成した料理をタップして手渡そう。注文を1・6・12・18件達成すると新しいお盆が使えるようになります。</p>
     <p><em>やぐらと川辺</em><br>盆踊りは太鼓に合わせて手拍子。花火は金の輪が重なる瞬間、花の中心をタップ。どちらも何度でも無料で楽しめます。ポイントが入るのはそれぞれ初回だけです。</p>
@@ -111,7 +131,7 @@ function help(){
 }
 function options(){
   panel('','ひといき',`<div class="option">
-   ${button('cancel','会場に戻る',true)+button('guideBtn','会場案内')+button('book','縁日手帖')+button('jobs','屋台のおしごと')+button('controls','操作設定')+button('more','遊び方')+
+   ${button('cancel','会場に戻る',true)+button('guideBtn','会場案内')+button('book','縁日手帖')+'<button class="minor" data-post="">絵はがき集め</button>'+button('jobs','屋台のおしごと')+button('controls','操作設定')+button('more','遊び方')+
    button('mute',sound?'音を消す':'音を出す')+(document.fullscreenEnabled?button('fullBtn',document.fullscreenElement?'全画面を終了':'全画面にする'):'')+
    button('exit','タイトルへ')}</div><p class="detail">メニュー中も時計は進みます。</p>`,'宵まつり')
 }
@@ -143,6 +163,7 @@ function setDirection(axis,inverted){
   $('#saveNote').textContent=saved?'このブラウザに保存しました。':'保存できないため、今回はこのページでのみ有効です。'
 }
 function photo(b){
+  if(b.kind!=='show')return '<div class="photo" style="background:center/cover url(art/'+(b.kind==='food'?'kitchen':'play')+'/'+b.id+'.webp)"></div>'
   const style='background-image:url(art/'+b.photo+'.webp?v=7);background-position:center '+b.row*100/3+'%'
   return '<div class="photo" style="'+style+'"></div>'
 }
@@ -184,15 +205,25 @@ function award(b,record){
   const {first,high,best}=record
   const rank=albumGrade(b,best)
   const note=first?'手帖に初めての一枚！':high?'自己ベスト更新！':'自己ベスト'
-  return `<div class="award">${photo(b)}<span>${note}<b>${recordText(b,best)}</b></span>${seal(rank)}</div>`
+  return `<div class="award">${photo(b)}<span>${note}<b>${recordText(b,best)}</b></span>${seal(rank)}</div>`+postcards.reward(b,first)
 }
 function directory(){
-  const places=booths.map(b=>`<button data-place="${b.id}" class="place ${b.kind} ${trip.visits[b.id]?'visited':''}">
-    ${photo(b)}<span>${b.name}<small>${benefit(b)}</small></span><b>${b.cost?b.cost+'円':'無料'}</b></button>`)
-  panel('directory','会場案内',`<div class="dir-top">${button('book','縁日手帖 '+Object.keys(album).length)}${button(world?'cancel':'menuBtn',world?'閉じる':'メニュー')}</div>
+  const places=booths.map(b=>{
+    const why=reason(trip,b)
+    return `<button data-place="${b.id}" data-available="${!why}" class="place ${b.kind} ${trip.visits[b.id]?'visited':''}">
+    ${photo(b)}<span>${b.name}<small>${why?'<em>'+why.replace('です','')+'</em>':benefit(b)}</small></span><b>${b.cost?b.cost+'円':'無料'}</b></button>`
+  })
+  panel('directory planner','会場案内',`<div class="dir-top">${button('book','縁日手帖 '+Object.keys(album).length)}${button(world?'cancel':'menuBtn',world?'閉じる':'メニュー')}</div>
     ${world?'':'<p>3D表示が使えないため、案内図から遊べます。3DはWebGL 2に対応したブラウザでお試しください。</p>'}
+    <div class="categories" role="group" aria-label="屋台を絞り込む">${['全部','遊び','食べ物','催し','今行ける'].map((x,i)=>`<button data-filter="${i}" aria-pressed="${!i}">${x}</button>`).join('')}</div>
     ${trip.energy===0?button('sit','無料で15秒休憩　体力 ＋1'):''}
-    <div class="list">${places.join('')}</div><p class="detail">行きたい場所を選んで移動　／　✓ は体験済み</p>`)
+    <div class="list">${places.join('')}</div><p class="detail">お店を選ぶと移動　／　✓ は今夜の訪問先</p>`)
+}
+function filterDirectory(tab){
+  const type=['','game','food','show','available'][tab.dataset.filter]
+  for(const b of card.querySelectorAll('[data-filter]'))b.setAttribute('aria-pressed',String(b===tab))
+  for(const place of card.querySelectorAll('.place'))place.hidden=type==='available'?place.dataset.available!=='true':!!type&&!place.classList.contains(type)
+  card.scrollTop=0
 }
 const recipes={tako,yaki,ice,cotton,banana,drink}
 // Give one actionable suggestion for the weakest step of this particular dish.
@@ -210,6 +241,8 @@ let cooking=null
 const shop=openCounter({read,store,panel,sfx,inField:()=>!!trip,
   enter:()=>trip?change('jobs'):title(),menu:()=>trip?returnField():kitchenMenu(),
   play:o=>beginCooking(lookup(o.id),true,o)})
+const postcards=makeRally({album,grade:albumGrade,read,store,go:visit,reset:clearControls,
+  tripNow:()=>trip&&!ended&&!session?trip:null})
 function kitchenMenu(){
   title()
   const menu=dishes.map(({id,name})=>{
@@ -234,6 +267,7 @@ function cookingResult(b,dish,practice){
   const rows=grades.map(row=>`<li><b>${row.label}</b><span>${row.comment}</span><strong>${row.score}点</strong></li>`).join('')
   const weakest=grades.reduce((a,row,i)=>row.score<grades[a].score?i:a,0)
   const tip=score===100?'':'<div class="chefTip"><b>店主のコツ</b> '+advice[b.id][weakest]+'</div>'
+  const first=album[b.id]===undefined
   const result=practice?null:finish(trip,b,0)
   if(result){
     // Keep older assistance stamps independently of the new 100-point scale.
@@ -243,7 +277,7 @@ function cookingResult(b,dish,practice){
   }
   const caption=previous.best!==null&&score>previous.best?'自己ベスト更新！':heading
   const memory=`<div class="dishAward"><img src="${shot.thumb}" alt="自分で作った${b.name}"><div>${caption}<strong>${score}<small> / 100 点</small></strong>
-    <a download="宵まつり-${b.name}.jpg" href="${shot.card}">記念写真を保存</a></div>${seal(mark)}</div>`
+    <a download="宵まつり-${b.name}.jpg" href="${shot.card}">記念写真を保存</a></div>${seal(mark)}</div>`+(result?postcards.reward(b,first):'')
   const warning=saved&&(practice||canSave)?'':'<p class="warning">端末に記録を保存できませんでした。</p>'
   sfx('win')
   if(result?.ended)return summary(b.name+'　体力 ＋'+result.recovery,memory+tip+warning)
@@ -533,7 +567,7 @@ pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{
   if(pid===e.pointerId){pid=null;dx=dz=0;pad.firstElementChild.style.transform=''}
 }
 map.onpointerdown=e=>{
-  if(!world||mode!=='field'||!layer.hidden||look||e.button!==0)return
+  if(!world||mode!=='field'||postcards.open()||!layer.hidden||look||e.button!==0)return
   look={id:e.pointerId,x:e.clientX,y:e.clientY,total:0}
   map.setPointerCapture(e.pointerId)
 }
@@ -565,7 +599,10 @@ function gameInput(type,e){
     active=e.pointerId;canvas.setPointerCapture(active)
   }else if(type!=='move'&&active!==e.pointerId)return
   const rect=canvas.getBoundingClientRect()
-  session.pointer(type,(e.clientX-rect.x)*960/rect.width,(e.clientY-rect.y)*600/rect.height,Math.max(0,(performance.now()-started)/1000))
+  const u=(e.clientX-rect.left)/rect.width,v=(e.clientY-rect.top)/rect.height
+  // Undo the 90 degree screen rotation in CSS pixels. Pointer capture and
+  // the game's virtual board retain identical bounds at every device scale.
+  session.pointer(type,(wide?v:u)*960,(wide?1-u:v)*600,Math.max(0,(performance.now()-started)/1000))
   if(type==='up'||type==='cancel')active=null
 }
 for(const name of ['down','move','up','cancel'])canvas.addEventListener('pointer'+name,e=>gameInput(name,e))
@@ -579,6 +616,7 @@ map.oncontextmenu=canvas.oncontextmenu=pad.oncontextmenu=e=>e.preventDefault()
 window.addEventListener('blur',()=>{clearControls();pauseCooking();pausePlay()})
 window.addEventListener('resize',()=>{
   clearControls()
+  if(wide&&!tall.matches)turnBoard(false)
   if(world&&mode!=='title')world.render()
 })
 map.addEventListener('webglcontextlost',e=>{
@@ -605,6 +643,7 @@ function close(){
   if(!ended&&mode!=='event')returnField()
 }
 window.addEventListener('keydown',e=>{
+  if(postcards.open())return
   if(!layer.hidden){
     if(e.key==='Escape'&&!e.repeat)close()
     return
@@ -628,13 +667,15 @@ async function fullscreen(){
 }
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button')
-  if(!b||b.disabled||loading||!layer.hidden&&!layer.contains(b))return
+  if(!b||b.disabled||loading||postcards.open()||!layer.hidden&&!layer.contains(b))return
   unlock()
   if(mode!=='title')sfx('tap')
   if(!session&&!ended&&shop.handle(b))return
+  if(b.dataset.post!==undefined)return postcards.show(b.dataset.post)
   if(b.dataset.game)return chooseGame(lookup(b.dataset.game))
   if(b.dataset.level!==undefined)return selectLevel(+b.dataset.level)
   if(b.dataset.recipe)return beginCooking(lookup(b.dataset.recipe),true)
+  if(b.dataset.filter!==undefined)return filterDirectory(b)
   if(b.dataset.place)return visit(b.dataset.place)
   if(b.dataset.axis)return setDirection(b.dataset.axis,b.dataset.dir==='reverse')
   if(b.dataset.cmd==='help')return help()
@@ -660,6 +701,10 @@ document.addEventListener('click',async e=>{
     case 'resetLook':return setDirection()
     case 'rest':case 'sit':return rest()
     case 'visit':if(near)visit(near.id);return
+    case 'turnGame':
+      if(playing||cooking){clearControls();turnBoard(!wide)}
+      return
+    case 'trail':return postcards.trail()
     case 'guide':case 'guideBtn':return directory()
     case 'book':return collection()
     case 'retry':return attraction.kind==='game'?(trip?chooseGame(attraction,level):playGame()):visit(attraction.id)
@@ -692,7 +737,7 @@ function loop(now){
   elapsed=Math.max(0,(now-from)/1000)
   const stampNow=stamp(elapsed)
   if($('#time').textContent!==stampNow)$('#time').textContent=stampNow
-  if(cooking?.paused||playing?.paused)return
+  if(cooking?.paused||playing?.paused||postcards.open())return
   if(mode==='event'&&session){
     const t=Math.max(0,(now-started)/1000)
     if(world&&attraction.id==='bon')world.stage('bon',canvas.getBoundingClientRect(),dt,t)

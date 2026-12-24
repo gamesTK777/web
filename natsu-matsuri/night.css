@@ -1,0 +1,177 @@
+/* Letterpress ink, brass keylines and paper frames for the souvenir album */
+#titleRecords{display:flex;justify-content:center;align-items:center;gap:14px;height:clamp(48px,8.8svh,96px);color:#ffdfa4}
+#best{font-size:14px;display:block;height:auto}
+#best:empty{display:none}
+#souvenirs{font-size:15px;display:flex;align-items:center;gap:8px;padding:7px 14px;background:#100d2070;border:1px solid #efbc8077;border-radius:20px;white-space:nowrap}
+#souvenirs svg,#trail svg,.newStamp svg{width:21px;height:21px}
+#trail{position:absolute;top:calc(var(--top) + var(--bar) + 14px);left:max(2vw,env(safe-area-inset-left));padding:10px 15px;color:#ffdda2}
+#trail span{max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#postbox{padding:22px 26px;width:min(840px,94vw);max-width:none;max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overscroll-behavior:contain;
+  border:2px solid #ffeabc;border-radius:16px;box-shadow:0 14px 68px #130820b3,inset 0 0 0 5px #fffae9,inset 0 0 0 6px #9c674a66;
+  color:#372134;background:radial-gradient(ellipse at 42% 30%,#fffcf4 20%,#ffebb9);text-align:center}
+#postbox::backdrop{background:#050517a8;backdrop-filter:blur(7px)}
+#postbox button:focus-visible,#postbox a:focus-visible{outline-color:#ae421d}
+.letterBar{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.letterBar h2{font-size:clamp(21px,3.3vw,33px);line-height:1.15;color:#401634}
+.letterBar span{font-size:16px;color:#a13822;font-weight:bold;margin-left:auto;margin-right:1vw}
+#postbox button{color:#421f29;min-height:44px;border:1px solid #bc865baa;background:#fffbef}
+#postbox p{margin:6px 0 14px;font-size:16px;text-wrap:balance}
+#postbox>small{display:block;margin:12px auto 0;color:#754531}
+.postGrid{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+#postbox .souvenir{position:relative;display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;padding:6px 6px 10px;box-shadow:0 3px 6px #50132b26;border:1px solid #ba885d;color:var(--inkColor)}
+#postbox .souvenir strong{font-size:18px;font-family:serif;font-weight:900;text-align:left;padding-left:8px}
+.previewArt{grid-column:1/-1;position:relative;overflow:hidden;border-radius:5px;background:var(--inkColor)}
+.previewArt img{width:100%;height:min(24dvh,182px);object-fit:cover;display:block}
+.previewArt b{position:absolute;bottom:0;right:0;background:var(--inkColor);border-top-left-radius:12px;font-size:14px;font-weight:bold;color:#fff3d1;padding:3px 12px}
+.souvenir .mist img{filter:sepia(.72) saturate(.85);opacity:.78}
+.souvenir .mist:after,.postView.mist:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(112deg,#fff8c426 0 1px,transparent 1px 10px);pointer-events:none}
+.inkStamps{display:inline-flex;justify-content:center;align-items:center;gap:5px}
+.imprint{display:grid;flex:none;place-items:center;background:#fff8df;color:#936e58c9;border:1.5px dashed #98735499;border-radius:50%;width:26px;aspect-ratio:1;font:700 15px/1 sans-serif}
+.imprint:not(.s0){color:#b52e1d;border:2px solid currentColor;transform:rotate(-12deg);font-family:serif}
+.imprint.s3{background:#ffdb72;color:#873720;border-color:#ab571b}
+.inkStamps .imprint:nth-child(2){transform:rotate(8deg)}
+#postbox .gilt{background:linear-gradient(120deg,#c47825,#ffe16b,#fff1c4,#f4bf49)}
+.postDetails{display:grid;grid-template-columns:55% 1fr;gap:16px;align-items:center;margin-top:12px}
+.postView{overflow:hidden;position:relative;padding:7px;background:#fffdf3;box-shadow:0 3px 15px #63172536;transform:rotate(-1.5deg);border:1px solid #bd8f56}
+.postView img{width:100%;display:block}
+.postView.mist img{filter:brightness(.78) saturate(.65)}
+.sealLock{background:#20112fc9;border-radius:24px;padding:8px 14px;display:flex;position:absolute;bottom:16%;left:50%;transform:translateX(-50%)}
+#postbox .steps strong{font-size:19px;color:var(--inkColor)}
+#postbox .steps button{display:flex;align-items:center;gap:10px;padding:5px 11px;width:100%;text-align:left;line-height:1.28;margin-top:5px;background:#fff9e9}
+#postbox .steps button span{flex:1}
+#postbox .steps [disabled]{filter:none;opacity:1}
+#postbox .steps small{display:block;font-size:13px;color:#744b3b;font-weight:500}
+#postbox .steps>small{margin-top:7px}
+#postbox .main-btn{display:block;width:100%;margin-top:7px;padding:9px}
+#card button.newStamp{display:flex;font-size:14px;color:var(--inkColor);align-items:center;justify-content:center;line-height:1.4;gap:11px;width:100%;background:#fffae9;border:1px dashed #c89b71;margin:8px auto;padding:6px 4px}
+#card button.newStamp b{display:block}
+#card button.newStamp.gotIt{border:1px solid #d59832;background:linear-gradient(120deg,#ffe092,#fff6d8,#ffda77)}
+#card .newStamp .imprint{width:22px;font-size:13px}
+#card .newStamp span:last-child{font:24px serif}
+@media(prefers-reduced-motion:no-preference){
+ #postbox[open],.postView.ready{animation:unfold .38s ease both}
+ .justStamped .imprint:not(.s0){animation:print .48s ease both}
+ @keyframes unfold{from{opacity:.3;translate:0 18px;scale:.96}}
+ @keyframes print{0%{scale:2;opacity:0}72%{scale:.9}100%{scale:1;opacity:1}}
+ .postView.ready:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 31%,#fffdf1b3,transparent 69%);animation:foil 1.4s ease both}
+ @keyframes foil{from{transform:translateX(-125%)}to{transform:translateX(125%)}}
+}
+@media(max-width:720px){
+ #postbox{padding:16px 12px;width:96vw}
+ .postGrid{gap:8px}
+ #postbox .souvenir{grid-template-columns:1fr;gap:4px;padding:4px 4px 7px}
+ #postbox .souvenir strong{text-align:center;font-size:16px;padding:0}
+ .previewArt img{height:clamp(78px,16dvh,185px)}
+ .previewArt b{font-size:12px}
+ #postbox p{font-size:14px}
+ #postbox .letterBar button{padding:6px 10px;font-size:14px}
+ #postbox .letterBar span{font-size:13px}
+ #postbox .imprint{width:22px;font-size:13px}
+ .postDetails{display:flex;flex-direction:column;gap:12px;margin-top:6px}
+ .postView{width:min(96%,56dvh);padding:3px}
+ .steps{width:100%}
+ .steps>div{display:grid;grid-template-columns:1fr 1fr;gap:0 4px}
+ #postbox .steps button{padding:5px;gap:4px;font-size:14px;min-height:54px}
+ #postbox .steps small{font-size:12px}
+ #postbox>small{font-size:12px}
+ #titleRecords{gap:8px;height:max(42px,6svh)}
+ #souvenirs,#best{font-size:13px}
+ #souvenirs{padding:5px 11px}
+ #trail{padding:8px 10px;font-size:13px;gap:5px;top:calc(var(--top) + var(--bar) + 10px)}
+ #trail span{max-width:38vw}
+}
+@media(max-height:560px) and (orientation:landscape){
+ #postbox{padding:10px 14px;max-height:95dvh}
+ .letterBar h2{font-size:24px}
+ #postbox .letterBar button{padding:4px 10px;min-height:36px}
+ #postbox p{font-size:13px;margin:4px}
+ #postbox p br{display:none}
+ #postbox>small{margin-top:4px}
+ .postGrid{grid-template-columns:repeat(4,1fr);gap:7px}
+ #postbox .souvenir{display:flex;flex-direction:column;padding:4px;gap:4px}
+ .previewArt{width:100%}
+ .previewArt img{height:31dvh}
+ #postbox .souvenir strong{font-size:14px;padding:0}
+ #postbox .imprint{width:20px;font-size:12px}
+ .postDetails{display:grid;grid-template-columns:43% 1fr;gap:12px;margin-top:6px}
+ .postView{width:100%;padding:3px}
+ .steps>div{display:grid;grid-template-columns:1fr 1fr;gap:0 5px}
+ #postbox .steps button{padding:4px 6px;font-size:13px;gap:5px}
+ #postbox .steps small{font-size:11px}
+ #titleRecords{height:35px}
+ #souvenirs{padding:3px 10px;font-size:13px}
+ #best{font-size:12px}
+ #trail{font-size:13px;top:calc(var(--top) + var(--bar) + 5px)}
+}
+/* Quick planning at the gate */
+#card.planner{width:min(1050px,100%);padding:15px 20px}
+#card.planner .dir-top{margin-bottom:8px}
+#card .categories{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:10px}
+#card .categories button{border:1px solid #ba89578c;padding:6px 2px;color:#572c26;background:#fffbee;font-size:15px;min-height:40px}
+#card .categories [aria-pressed=true]{background:linear-gradient(#284762,#172440);color:#fff6cf;box-shadow:inset 0 0 0 2px #f8d8894d}
+#card.planner .list{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#card.planner .place{grid-template-columns:1fr;padding:4px;gap:4px;overflow:hidden;line-height:1.34;box-shadow:0 2px 4px #391c2821;font-size:15px}
+#card.planner .place span{padding:0 5px 3px}
+#card.planner .photo{height:clamp(44px,7.65dvh,104px);background-size:100% 400%;background-color:#231d35}
+#card.planner .place b{position:absolute;right:4px;top:4px;color:#fff5d2;background:#171224e8;border-radius:0 5px 0 11px;padding:4px 9px}
+#card.planner .visited:before{left:6px;top:6px}
+#card.planner .place small{font-size:13px;line-height:1.45}
+#card.planner .place:focus-visible,#card.planner .categories button:focus-visible{outline-color:#9b3122}
+#card.planner .place.show{align-self:stretch}
+#card.planner .detail{margin:8px 0 0}
+#card.planner #sit{margin:0 auto 9px}
+@media(max-width:830px){
+ #card.planner{padding:12px}
+ #card.planner .list{grid-template-columns:repeat(2,1fr);gap:7px}
+ #card.planner .place{font-size:14px}
+ #card.planner .place small{font-size:12px}
+ #card.planner .categories button{font-size:13px;min-height:42px}
+ #card.planner .dir-top{margin-bottom:6px}
+ #card.planner .photo{height:clamp(50px,8.7dvh,140px)}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #card.planner{padding:11px}
+ #card.planner .list{grid-template-columns:repeat(3,1fr);gap:6px}
+ #card.planner .categories button{min-height:34px;font-size:14px;padding:4px}
+ #card.planner .place{font-size:14px}
+ #card.planner .photo{height:45px}
+}
+@media(max-width:355px){#card.planner .place{font-size:13px}#card.planner .categories button{font-size:12px}}
+/* Optional landscape board for devices with rotation lock. The transformed
+   container gives the HUD, pointer targets, and pause sheet a common origin. */
+#festivalView{display:contents}
+#turnGame{display:none}
+@media(orientation:portrait) and (max-width:900px){
+ :is(.playing,.cooking) #turnGame{display:inline-flex;border-radius:24px;color:var(--gold);padding:7px 14px;font-size:14px;min-height:42px}
+ :is(.playing,.cooking) #playTip:after{display:none}
+ :is(.playing,.cooking) #turnGame svg{width:22px;transform:rotate(90deg)}
+ :is(.playing,.cooking) #stall{gap:clamp(5px,1.4dvh,12px)}
+}
+@media(orientation:portrait) and (max-height:610px){
+ body:is(.playing,.cooking) #stall{gap:5px;--space:calc(100dvh - var(--top) - var(--bar) - var(--bottom) - 160px)}
+ body:is(.playing,.cooking) #liveTip strong{font-size:15px}
+ body:is(.playing,.cooking) #stallName{display:none!important}
+}
+body.wideBoard #festivalView{
+ --top:max(4px,env(safe-area-inset-right));--bottom:max(4px,env(safe-area-inset-left));--bar:46px;
+ display:block;position:fixed;width:100dvh;height:100vw;left:50vw;top:50dvh;
+ transform:translate(-50%,-50%) rotate(90deg);overflow:hidden;isolation:isolate;background:#101128
+}
+body.wideBoard #stall,body.wideBoard #hud:not([hidden])~#stall{
+ --space:calc(100vw - var(--top) - var(--bottom) - var(--bar) - 13px);
+ gap:0;padding:3px max(3px,env(safe-area-inset-bottom)) var(--bottom) max(3px,env(safe-area-inset-top));backdrop-filter:none
+}
+body.wideBoard #hud,body.wideBoard #kitchenNav{width:min(82%,796px);height:var(--bar);padding-block:2px;left:47%}
+body.wideBoard #hud strong{font-size:13px;min-height:20px}
+body.wideBoard #hud strong span{font-size:16px}
+body.wideBoard #kitchenNav strong{font-size:15px}
+body.wideBoard #kitchenNav button{min-height:37px}
+body.wideBoard #stall :is(#playTip,#liveTip,#stallName){display:none!important}
+body.wideBoard #turnGame{position:absolute;top:-49px;right:max(4px,env(safe-area-inset-bottom));padding:5px;width:42px;height:42px}
+body.wideBoard #turnGame span{display:none}
+body.wideBoard #turnGame svg{transform:rotate(0)}
+body.wideBoard #layer{padding:5px}
+body.wideBoard #card{width:min(88%,670px);padding:12px}
+body.wideBoard #card p{margin:5px auto;font-size:14px}
+body.wideBoard #card .option{display:flex;flex-wrap:wrap;justify-content:center}
+body.wideBoard #card button{font-size:14px}

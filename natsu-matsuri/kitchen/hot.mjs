@@ -1,3 +1,4 @@
+import {press,trace} from './coach.mjs?v=11'
 // Iron-plate stalls. Reuse the illustrated tools from the chef's demonstration,
 // but keep the filling, heat, toppings and movements of each portion independent.
 import {
@@ -440,6 +441,34 @@ export const tako={
       endIfReady('turned',v=>v.crust,'焼き加減ぴったり！')
     }
     return {
+      guide(){
+        const key=['ready','top','turned','sauce'][g.step]
+        const todo=balls.filter(v=>v[key]==null)
+        if(!todo.length)return
+        const {x,y}=todo[0]
+        if(g.step===0)return press('穴を長押し。緑になったら離すよ',x,y,.72)
+        if(g.step===1){
+          const last=todo.filter(v=>v.y===y).at(-1)
+          return last.x===x?press('残った穴をタップしよう',x,y):trace('横にすべらせるとまとめて入るよ',[x,y],[last.x,y])
+        }
+        if(g.step===2)return heat(todo[0])>=.35?press('焼けた玉をここから返そう',x,y):null
+        if(g.order){
+          const needed=[[6,0,0],[3,3,0],[2,2,2]][g.order.level]
+          const missing=needed.map((n,i)=>n-balls.filter(v=>v.flavour===i).length)
+          if(missing[flavour]<=0)return press('次の味を選ぼう',98,188+115*missing.findIndex(v=>v>0))
+          const extra=balls.find(v=>missing[v.flavour]<0)
+          if(extra)return press('味が多いときは塗り直せるよ',extra.x,extra.y)
+          if(g.order.level===2){
+            const row=todo.filter(v=>v.x===x)
+            if(row.length===2&&missing[flavour]===2)return trace('この味で縦に２個ずつ！',[x,y],[x,row[1].y])
+            return press('ここにも同じ味をぬろう',x,y)
+          }
+          if(missing[flavour]<3)return press('あと'+missing[flavour]+'個、この味をぬろう',x,y)
+        }
+        const last=todo.filter(v=>v.y===y).at(-1)
+        return last.x===x||todo.filter(v=>v.y===y).length<3?press('この玉にソースをぬろう',x,y):
+          trace('玉のまん中を通るときれいだよ',[x,y],[last.x,y])
+      },
       pointer(kind,x,y){
         if(kind==='cancel'){
           if(pour)pour.fill=tool.start
@@ -824,6 +853,17 @@ export const yaki={
       }
     }
     return {
+      guide(){
+        if(g.step===0){
+          const x=trayX[trays.indexOf(0)]
+          return trace('真上の丸まで食材を運ぼう',[x,390],[x,209])
+        }
+        if(g.step===4)return press('長押しして緑の目盛りで離そう',480,300,(low+high)/2)
+        const v=parts.find(a=>a[['','fried','tossed','sauced'][g.step]]==null)
+        if(!v)return
+        if(g.step===2)return {...trace('下から上へサッと返そう！',[v.x,397],[v.x,174]),seconds:.42}
+        return trace(g.step===1?'ヘラを横にすべらせよう':'横になぞってソースをからめよう',[226,v.y],[729,v.y])
+      },
       pointer(kind,x,y){
         if(kind==='cancel'){held=null;return}
         if(kind==='down'){

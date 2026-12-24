@@ -1,6 +1,7 @@
 import * as T from './vendor/three.module.min.js'
+import {approach,illumination,river,drapes,taiko} from './approach.mjs?v=11'
 import {booths,lane,lookup} from './festival.mjs'
-import {rand,texture,shade,haze,lamp,wood,sign,runner,ticket,sky,pavement,tree} from './materials.mjs?v=9'
+import {rand,texture,shade,haze,lamp,wood,sign,runner,ticket,sky,pavement,tree} from './materials.mjs?v=11'
 import {makeDancers} from './dance.mjs?v=10'
 import {pond} from './shoal.mjs?v=7'
 import {evening} from './evening.mjs?v=7'
@@ -16,6 +17,7 @@ const vec=(x,y,z)=>new T.Vector3(x,y,z)
 
 // Batch static objects by shape and material. Interactive volumes stay separate.
 function build(scene){
+  const footprints=[]
   const base=new T.Group(),batches=new Map(),paints=new Map(),clickable=[]
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry()
   const rod=new T.CylinderGeometry(.5,.5,1,10)
@@ -114,6 +116,10 @@ function build(scene){
   const meals=kitchenDisplay({box,flat,part,rod,bulb,ivory,gold,shadow})
   function stall(b,index){
     const g=new T.Group()
+    // Keep a conservative margin for flags, lamps, contact shadows and the
+    // overhang of the roof. The raycast volumes are never culled.
+    g.userData.stallBit=1<<index
+    footprints.push(new T.Box3().setFromCenterAndSize(vec(b.x,1.55,b.z),vec(5.2,3.8,6.1)))
     g.position.set(b.x,0,b.z);g.rotation.y=-b.side*half
     base.add(g)
     const red=index%3===0,main=b.color
@@ -283,13 +289,20 @@ function build(scene){
     rope([d*3.65,4.85,-24.49],[d*1.94,5.89,-32.1],10,.81,.31)
   }
   // Striped yagura, drum, timber rails and suspended lanterns.
+  const clothDrum=drapes(),drumhead=taiko()
   const g=new T.Group();base.add(g);g.position.z=-34
   target(g,lookup('bon'),0,2.6,0,5,5.5,5)
   box(g,'#67141b',0,1.35,0,4,2.7,4)
   box(g,timber,0,2.69,0,4.6,.19,4.6)
   for(let i=0;i<4;i++){
     const face=new T.Group();g.add(face);face.rotation.y=i*half
-    for(let j=0;j<5;j++)box(face,'#f4dfcd',-1.8+.8*j,1.34,2,.40,2.63,.035)
+    flat(face,clothDrum,0,1.34,2.035,3.97,2.63)
+    for(const d of [-1,1]){
+      box(face,gold,d*1.922,1.34,2.069,.023,2.25,.024)
+      for(let j=0;j<3;j++)box(face,gold,d*1.937,.31+j*1.071,2.09,.12,.11,.054)
+    }
+    box(face,timber,0,.089,2.055,4.12,.153,.064)
+    box(face,gold,0,.176,2.055,4.08,.018,.054)
     for(let j=0;j<8;j++){
       box(face,'#b22a12',-2+.55*j,3.16,2.064,.064,.86,.08)
       light(face,-1.88+j*.54,4.89,2.235,.41,j%2===0)
@@ -302,6 +315,10 @@ function build(scene){
   box(g,timber,0,5.23,0,5.78,.148,5.78)
   part(g,rod,'#942d18',0,3.98,0,1.54,1.65,1.54,half)
   part(g,rod,'#f7d8a7',0,3.98,.82,1.45,.058,1.45,half)
+  for(const s of [-1,1]){
+    flat(g,drumhead,0,3.98,s*.864,1.496,1.496,0,s<0?PI:0)
+    for(let j=0;j<3;j++)part(g,rod,j===1?'#eec56c':'#4e2126',0,3.98,s*(.705+j*.049),1.59,.039,1.59,half)
+  }
   part(g,bulb,gold,0,6.73,0,.38,.43,.38)
   const f=new T.Group();base.add(f);f.position.set(5.6,0,-34);f.rotation.y=-.6
   for(const v of [-1,1]){
@@ -317,15 +334,25 @@ function build(scene){
     light(base,x,1.48,-39,.38,i%2===0)
   }
   box(base,timber,0,1,-39,30,.12,.12)
-  flat(base,pavement(),0,0,-2.5*lane,11.95,lane*12,-half)
-  flat(base,'#362833',0,-.02,-14,32,56,-half)
+  const wind=approach({base,box,flat,part,connect,light,timber,ivory,gold,shadow})
+  flat(base,pavement(illumination(),wind),0,0,-2.5*lane,11.95,lane*12,-half)
+  flat(base,'#352932',0,-.02,-33.347,20.11,11.046,-half)
+  flat(base,'#352932',0,-.02,-7.987,12.35,39.674,-half)
+  const water=river(wind)
+  flat(base,water,0,-.27,-49.113,92,20.34,-half)
+  for(const d of [-1,1])flat(base,water,d*27.128,-.27,-11.46,54.966,42.06,-half,0,-d*half)
   flat(base,shade(null,{color:'#112039'}),0,-.4,0,160,160,-half)
   part(base,new T.CylinderGeometry(86,86,123,60,1,true),sky(),0,19,0,1,1,1)
   for(let i=0;i<78;i++){
     const x=rand()>.5?1:-1
     const z=rand()*55-44
     const h=6+rand()*7
-    flat(base,leaves,x*(9+rand()*5),h*.5,z,.74*h,h,0,-x*(.1+rand()*.85))
+    const tx=x*(10.9+rand()*4)
+    if(z>2||z< -28){
+      // Tree-covered spits rise above the water level outside the fence.
+      box(base,'#14212b',tx,-.148,z,2.718,.347,2.512,0,z*.83)
+    }
+    flat(base,leaves,tx,h*.5,z,.74*h,h,0,-x*(.1+rand()*.85))
   }
   for(let i=0;i<9;i++)flat(base,leaves,-11+i*2.8,4.6,11+rand()*2,7.75,9.2,0,rand()*.4)
   // Torii at the entrance.
@@ -338,6 +365,7 @@ function build(scene){
   box(base,'#ae301e',0,5.25,8,7.98,.34,.52)
   box(base,'#282133',0,5.51,8,8.36,.21,.69)
   for(const x of [-2.4,2.4])flat(base,shadow,x,.021,8,3.8,1.88,-half)
+  const drawGroups=[]
   base.updateMatrixWorld(true)
   for(const {geo,m,list} of batches.values()){
     const mesh=new T.InstancedMesh(geo,m,list.length)
@@ -345,13 +373,53 @@ function build(scene){
       mesh.setMatrixAt(i,obj.matrixWorld)
       if(color)mesh.setColorAt(i,new T.Color(color))
     })
+    // Keep the original transforms and colours grouped by stall. Compact a
+    // batch only when a stall crosses the frustum, never per individual prop.
+    const spans=[]
+    list.forEach(({obj},i)=>{
+      let root=obj
+      while(root.parent&&root.parent!==base)root=root.parent
+      const bit=root.userData.stallBit||0
+      if(i&&spans.at(-1).bit===bit)spans.at(-1).count++
+      else spans.push({bit,start:i,count:1})
+    })
+    if(spans.some(s=>s.bit)){
+      mesh.computeBoundingSphere()
+      const matrices=mesh.instanceMatrix.array.slice(),colors=mesh.instanceColor?.array.slice()
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      mesh.instanceColor?.setUsage(T.DynamicDrawUsage)
+      drawGroups.push(mask=>{
+        let count=0
+        for(const {bit,start,count:n} of spans){
+          if(bit&&!(bit&mask))continue
+          mesh.instanceMatrix.array.set(matrices.subarray(start*16,(start+n)*16),count*16)
+          if(colors)mesh.instanceColor.array.set(colors.subarray(start*3,(start+n)*3),count*3)
+          count+=n
+        }
+        mesh.count=count
+        mesh.visible=!!count
+        mesh.instanceMatrix.needsUpdate=true
+        if(colors)mesh.instanceColor.needsUpdate=true
+      })
+    }
     scene.add(mesh)
+  }
+  const frustum=new T.Frustum(),clip=new T.Matrix4()
+  let lastMask=(1<<footprints.length)-1
+  function cull(camera){
+    camera.updateMatrixWorld()
+    frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    let mask=0
+    for(let i=0;i<footprints.length;i++)if(frustum.intersectsBox(footprints[i]))mask|=1<<i
+    if(mask===lastMask)return
+    for(const fill of drawGroups)fill(mask)
+    lastMask=mask
   }
   // Non-rendered interaction volumes are kept outside the renderer.
   const glow=new T.InstancedMesh(plane,flame,lamps.length)
   lamps.forEach((light,i)=>glow.setMatrixAt(i,light.matrixWorld))
   scene.add(glow)
-  return clickable
+  return {clickable,wind,cull}
 }
 
 export async function createWorld(canvas){
@@ -364,7 +432,7 @@ export async function createWorld(canvas){
   scene.add(new T.HemisphereLight(0xfff1db,0xb9949d,1.6))
   const sun=new T.DirectionalLight(0xffd297,2.1)
   sun.position.set(5,10,6);scene.add(sun)
-  const places=build(scene),swim=pond(scene,lookup('goldfish'))
+  const {clickable:places,wind,cull}=build(scene),swim=pond(scene,lookup('goldfish'))
   const dance=await makeDancers(scene,camera),night=createNight(scene),air=evening(scene)
   const ray=new T.Raycaster()
   let greetedAt=0,x,z,yaw,pitch,bob,walk,aim,clock=0
@@ -388,7 +456,7 @@ export async function createWorld(canvas){
     camera.position.set(x,1.56+bob,z)
     camera.rotation.set(pitch,-yaw,0,'YXZ')
     if(z>-9)swim(clock)
-    dance(clock);night(clock);air(clock);renderer.render(scene,camera)
+    dance(clock);night(clock);air(clock);wind.value=clock;cull(camera);renderer.render(scene,camera)
   }
   // Off-axis projection keeps the counter and the host in the part of the
   // screen not covered by the receipt. Never move the walking camera state.
@@ -423,7 +491,7 @@ export async function createWorld(canvas){
     camera.near=id==='bon'?2.6:.045
     camera.setViewOffset(rw,rh,-rect.left,-rect.top,width,height)
     if(id==='goldfish')swim(clock)
-    dance(t,id,clock-greetedAt);night(clock);air(clock);renderer.render(scene,camera)
+    dance(t,id,clock-greetedAt);night(clock);air(clock);wind.value=clock;cull(camera);renderer.render(scene,camera)
   }
   function visit(id){
     greetedAt=clock

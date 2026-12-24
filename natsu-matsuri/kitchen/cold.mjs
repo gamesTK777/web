@@ -1,3 +1,4 @@
+import {press,trace,wind} from './coach.mjs?v=11'
 // Two cold treats. Geometry is expressed in the festival's 960 × 600 coordinates.
 import {ink,gold,white,mint,tau,clamp,stamp,grad,side,radial,label,circle,box,path,line,star,shadow} from '../games/art.mjs'
 
@@ -386,6 +387,36 @@ export const ice={
     }
     return {
       pointer,
+      guide(){
+        if(g.step===0)return wind('ハンドルを回してね',735,298,130,130,turn,direction)
+        const level=g.order?.level
+        if(g.step===1){
+          const n=level==null?1:level===0?2:3
+          const colors=new Set(syrup.filter(Boolean).map(f=>f.id))
+          if(colors.size<n&&colors.has(choice)){
+            const i=[0,1,2].find(i=>!colors.has(i))
+            return press('別のシロップも選ぼう',140,165+i*125)
+          }
+          if(colors.size<n){
+            const i=colors.size
+            return trace('氷の上を横になぞってね',[308+i*344/n,289],[308+(i+1)*344/n,289])
+          }
+          if(coverage()<.92){
+            const start=syrup.findIndex(s=>!s)
+            const next=syrup.findIndex((s,i)=>s&&i>start)
+            return trace('まだ白いところも染めてみよう',[304+8*start,290],[304+8*(next<0?44:next),290])
+          }
+          return press('染まったら仕上げに進もう',820,451)
+        }
+        if(target()<5&&tool!==-1)return press('練乳に持ちかえよう',140,143)
+        if(target()<5)return trace('５つの星をジグザグにつなごう',...droplets)
+        const need=[0,1,3][level]||0
+        if(toppings.length<need){
+          const i=toppings.length
+          return trace('氷の上に飾りをのせよう',[140,249+106*i],[388+92*i,260])
+        }
+        return press('仕上がったらここをタップ！',820,451)
+      },
       update(){
         if(moving&&g.time-last>.44)moving=false
       },
@@ -775,6 +806,17 @@ export const drink={
     }
     return {
       pointer,update,
+      guide(){
+        const level=g.order?.level
+        if(g.step===0){
+          const x=[480,220,740][level]||480
+          return trace('ビンをつかんで上に引こう',[x,345],[x,174])
+        }
+        if(g.step<3&&level&&extra!==level)return press('注文のトッピングを選ぼう',166,level===1?289:402)
+        if(g.step===1)return trace('赤い封を右に引っ張ろう',[480,165],[724,165])
+        if(g.step===2)return press('長押しで泡が落ち着くまで待とう',480,165,1.63)
+        return press('長押しで注いで金の線で離そう',650,364,Math.max(.12,(.90-fill)/.1865))
+      },
       draw(c){
         const f=soda[index]
         if(g.step===0){

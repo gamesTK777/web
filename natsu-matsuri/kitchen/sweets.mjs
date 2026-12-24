@@ -1,3 +1,4 @@
+import {press,trace,wind as twirl} from './coach.mjs?v=11'
 import {hand,bananaPath} from './tools.mjs?v=8'
 import {ink,gold,white,mint,tau,clamp,stamp,grad,side,radial,circle,box,path,line,star,shadow,label} from '../games/art.mjs'
 import {waves,bloom} from '../games/festival-print.mjs?v=7'
@@ -394,6 +395,16 @@ export const cotton={
     }
     return {
       pointer,update(){},
+      guide(){
+        const request=g.order?.level
+        if(g.step===0){
+          const pick=request==null?flavor:[1,0,2][request]
+          return press('長押しして緑の目盛りで離そう',160,166+135*pick,1.1)
+        }
+        if(g.step===1)return twirl('指で点線をぐるっと１周しよう',480,304,300,126,angle,turn)
+        if(request!=null&&animal!==request)return press(animals[request]+'の形を選ぼう',160,166+135*request)
+        return press('耳を長押し。緑で離すよ',earX[ears[0]?1:0],177,.96)
+      },
       draw(c){
         if(g.step===0)return pour(c)
         if(g.step===1)return wrapping(c)
@@ -777,6 +788,21 @@ export const banana={
     }
     return {
       pointer,update(){},
+      guide(){
+        const request=g.order?.level
+        if(g.step===0)return trace('上の皮をつかんで下まで引こう',[515,149],[475,412])
+        if(g.step===1)return trace('串の先を上に押しこもう',[480,458],[480,282])
+        if(g.step===2){
+          if(request!=null&&flavor!==request)return press('注文のチョコを選ぼう',160,166+135*request)
+          return trace('下にひたして緑で離そう',[526,180],[526,388])
+        }
+        if(request>0&&options.size<=request&&options.has(pen)){
+          return press('次の飾りを選ぼう',160,166+135*[0,1,2].find(i=>!options.has(i)))
+        }
+        if(options.size<=(request||0)||artistry()<90)
+          return trace('てっぺんから下までなぞってね',[534,150],[487,241],[469,314],[482,451])
+        return press('できたらここをタップ！',797,434)
+      },
       draw(c){
         if(g.step<2)return prep(c)
         if(g.step===2)return glazing(c)

@@ -1,8 +1,8 @@
 import {beat,performanceMode,syncDance} from './sound.mjs?v=9'
 
 export const shows={
-  bon:{how:'「宵まつり音頭」に合わせ、金の輪が太鼓と重なったらタップ！',max:300,duration:28*beat},
-  fire:{how:'縮む金の輪が花に重なる瞬間、花の中心をタップ。全8発、3連続で追い花火！',max:400,duration:22}
+  bon:{how:'金の輪が太鼓と重なったら、どこでもタップ。音頭に合わせて手拍子をして、12個の提灯を灯そう！',max:300,duration:28*beat},
+  fire:{how:'金の輪が重なる瞬間、花の芯をタップ！ ぴったりで絵の花火、3発描けると光の滝が出るよ。全8発。',max:400,duration:22}
 }
 const tau=Math.PI*2, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x))
 function seeded(seed){
@@ -139,11 +139,97 @@ function starSprite(hex){
   oval(c,20,20,2.4,2.4,'#fffdf1')
   return c.canvas
 }
+// Shape shells use planar arrays of burning stars instead of a full sphere.
+// Points are sampled at almost constant arc length so the tips do not burn out.
+const motifs=['八重桜','蝶','金魚','ハート']
+function compileShell(id){
+  const stars=[]
+  function trace(hue,n,path,scale=1){
+    let [x,y]=path(0),carry=0
+    for(let j=1;j<=n;j++){
+      const [u,v]=path(j/n)
+      const len=Math.hypot(u-x,v-y)
+      if(!len)continue
+      while(carry<len){
+        stars.push({x:x+(u-x)*carry/len,y:y+(v-y)*carry/len,hue,scale})
+        carry+=.057*scale
+      }
+      carry-=len;x=u;y=v
+    }
+  }
+  const circle=(x,y,w,h,hue,scale)=>trace(hue,160,u=>[x+w*Math.cos(u*tau),y+h*Math.sin(u*tau)],scale)
+  const stroke=(hue,pts,scale)=>trace(hue,pts.length-1,u=>pts[Math.round(u*(pts.length-1))],scale)
+  if(id===0){
+    for(let layer=0;layer<2;layer++)trace(layer?6:5,210,u=>{
+      const a=u*tau+Math.PI*.5,petal=5*a+Math.PI*.5
+      const r=layer?.39+.16*Math.cos(petal):.69-.27*Math.cos(petal)-.10*Math.pow((1-Math.cos(petal))*.5,20)
+      return [r*Math.cos(a),r*Math.sin(a)]
+    },layer?.86:1)
+    circle(0,0,.1,.1,0,.7)
+  }else if(id===1){
+    for(const s of [-1,1]){
+      const wing=(hue,points,scale)=>stroke(hue,points.map(([x,y])=>[s*x,y]),scale)
+      wing(2,[[.02,0],[.2,-.33],[.5,-.63],[.78,-.74],[.89,-.71],[.82,-.32],[.71,-.1],[.45,.06],[.03,.09]])
+      wing(3,[[.45,.06],[.62,.25],[.61,.45],[.42,.71],[.19,.54],[.04,.14]])
+      wing(0,[[0,-.08],[.1,-.41],[.2,-.47]],.72)
+      circle(s*.53,-.31,.09,.11,6,.78)
+      circle(s*.36,.31,.084,.09,5,.78)
+    }
+    stroke(6,[[0,-.17],[0,.39]])
+  }else if(id===2){
+    circle(-.21,0,.59,.43,0)
+    circle(-.49,-.09,.095,.095,6,.78)
+    stroke(1,[[-.39,-.39],[-.22,-.17],[-.18,.05],[-.23,.24],[-.40,.40]])
+    stroke(5,[[-.33,-.44],[-.14,-.62],[.18,-.65],[.05,-.39]])
+    stroke(1,[[-.04,.43],[.24,.58],[.17,.33]])
+    stroke(1,[[.36,.04],[.52,-.3],[.77,-.53],[.91,-.55],[.73,-.13],[.72,.13],[.91,.56],[.68,.45],[.5,.29],[.36,.04]])
+    circle(-.83,-.35,.06,.06,2,.68)
+    circle(-.96,-.54,.045,.045,2,.67)
+  }else{
+    for(const s of [1,.66])trace(s===1?1:6,160,u=>{
+      const a=u*tau
+      return [s*.93*Math.sin(a)**3,s*(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a)+2)*(-.056)]
+    },s===1?1:.88)
+  }
+  return stars
+}
+const figures=motifs.map((_,i)=>compileShell(i))
+
+// A river-spanning waterfall ripples outwards from the launch point.
+// A closed-form trajectory keeps the curtain stable on a slow display.
+function waterfall(c,t,fountain){
+  const elapsed=t-19.65
+  if(elapsed<0)return
+  c.save()
+  c.globalCompositeOperation='lighter'
+  const dark=clamp((22-t)*1.9)
+  const sparks=['#ff982e','#ffeb91','#fff4ba','#ffc856']
+  for(let i=0;i<124;i++){
+    const u=(i+.5)/124,x=132+696*u
+    const y=353+26*Math.sin(Math.PI*u)
+    const at=elapsed-.84*Math.abs(u-.5),h=433-y
+    if(at<0)continue
+    c.globalAlpha=dark*clamp(at*9)
+    c.drawImage(fountain,x-10,y-9,20,20)
+    for(let j=0;j<8;j++){
+      const k=i*11.51+j*1.61,age=(at*1.18+Math.abs(Math.sin(k)))%1
+      if(age>at*1.18)continue
+      const yy=y+(age*age+.08*age)*h
+      const xx=x+Math.sin(k)*age*8
+      c.globalAlpha=dark*(1-.65*age)
+      c.fillStyle=sparks[j%4]
+      c.fillRect(xx,yy,1.5,Math.max(1,Math.min(437-yy,6+age*19)))
+      c.drawImage(fountain,xx-4,yy-5,8,11)
+    }
+  }
+  c.restore()
+}
+
 function fireworks({sfx,finish,hint}){
   const sky=surface(),water=surface(960,436),trails=surface(960,437),haze=surface(192,88),rnd=seeded(386)
   const light=colors.map(starSprite)
   const flights=[],particles=[],puffs=[]
-  let completed=false,last=0,shot=0,points=20,chain=0,best=0,perfect=0,finale=false
+  let completed=false,last=0,shot=0,points=20,chain=0,best=0,perfect=0,art=0,finale=false
   const results=[]
   backdrop(sky)
   // Hit time, centre, colour, shell type, and optional lateral drift.
@@ -154,10 +240,10 @@ function fireworks({sfx,finish,hint}){
   ].map(([at,x,y,k,pattern,drift=0],i)=>({at,x,y,k,pattern,drift,open:i?at-1.30:0}))
   const position=(cue,t)=>[cue.x+cue.drift*Math.sin(1.8*(t-cue.at)),cue.y]
   const program=[[0,157,235,102,2,1],[.13,816,254,90,1,0]]
-  function launch(t,x,y,r,k,pattern,fast=false){
+  function launch(t,x,y,r,k,pattern,fast=false,shape=-1){
     const dx=x+(rnd()-.5)*102
     const flight=fast?.49:.68+(353-y)*.0012
-    flights.push({t,x,y,r,k,pattern,dx,flight})
+    flights.push({t,x,y,r,k,pattern,dx,flight,shape})
     sfx('launch',r/200,(x-480)/710)
   }
   function fire(t,x,y,idle=false){
@@ -169,14 +255,16 @@ function fireworks({sfx,finish,hint}){
     chain=rank>=2?chain+1:0
     best=Math.max(chain,best)
     if(rank===3)perfect++
+    const shape=rank===3&&d<=32&&timing<=.12?(shot-1)%motifs.length:-1
+    if(shape!==-1)art++
     const add=[0,5,25,40][rank]+(chain>=3?10:0)
     points+=add
-    const caption=idle?'次は空の花をタップ':rank===3?'大輪！':rank===2?'お見事！':d>90?'花の中心をねらおう':error<0?'少し早い！':'少し遅い！'
+    const caption=shape>=0?'芯ぴったり！　'+motifs[shape]:idle?'次は空の花をタップ':rank===3?'大輪！':rank===2?'お見事！':d>90?'花の中心をねらおう':error<0?'少し早い！':'少し遅い！'
     x=idle?cue.x:clamp(x,38,922);y=idle?cue.y:clamp(y,74,352)
-    results.push({t,x,y,rank,caption,add})
+    results.push({t,x,y,rank,caption,add,shape})
     if(!idle)sfx(rank===3?'bell':rank===2?'pop':'tap')
     const radius=[69,91,142,183][rank]
-    launch(t,x,y,radius,cue.k,cue.pattern,true)
+    launch(t,x,y,radius,cue.k,cue.pattern,true,shape)
     if(chain>=3){
       // Fan the secondary shells away from the shot, even near the borders.
       const centre=clamp(x,280,680)
@@ -199,6 +287,20 @@ function fireworks({sfx,finish,hint}){
   }
   function flower(f,now){
     const {x,y,r,k,pattern}=f
+    if(f.shape>=0){
+      // The slow-burning contour comes into focus as the initial gold spray dies.
+      for(const p of figures[f.shape]){
+        const d=r*(.973+.038*rnd())
+        particles.push({x,y,t:now,dx:d*p.x,dy:d*p.y,hue:p.hue,pattern:6,gravity:13+rnd()*7,
+          life:1.09+rnd()*.4,spin:rnd()*tau,size:18*p.scale,px:x,py:y})
+      }
+      for(let i=0;i<26;i++){
+        const a=i*tau/26,dist=r*(.27+.25*rnd())
+        particles.push({x,y,t:now,dx:dist*Math.cos(a),dy:dist*Math.sin(a),hue:0,pattern:3,gravity:19,
+          life:.33+rnd()*.1,spin:rnd()*tau,size:11,px:x,py:y})
+      }
+      return
+    }
     const n=Math.floor(1.45*r)
     const willow=pattern===4
     // A Fibonacci sphere for the chrysanthemum, one or two staggered inner pistils.
@@ -268,13 +370,18 @@ function fireworks({sfx,finish,hint}){
       const final=p.pattern===1&&life>.59?6:p.hue
       const fade=clamp((1-life)*3.35)*((p.pattern===3||life>.68)&&blink<-.11?.19:1)
       const flare=p.size*(1+.16*blink)*(1.25-.57*life)
-      if(p.pattern!==1||life<.2){
+      if(p.pattern===6?life<.14:p.pattern!==1||life<.2){
         a.globalAlpha=fade*(willow?.82:p.pattern===3?.39:.61)
         line(a,colors[age<.092?0:final],willow?1.02:.77,p.px,p.py,x,y)
         if(willow||p.pattern===3){
           a.globalAlpha=fade
           rect(a,x+rnd()*3-1.5,y+5*rnd(),1.29,1.32,'#ffedb9')
         }
+      }
+      if(p.pattern===6&&age>.21){
+        a.globalAlpha=.55*fade
+        rect(a,x+2*blink,y+4+6*blink,1.38,2.62,colors[final])
+        rect(a,x+5*blink,y+14-6*blink,1.3,1.3,'#ffe795')
       }
       p.px=x;p.py=y
       c.globalAlpha=fade
@@ -317,6 +424,7 @@ function fireworks({sfx,finish,hint}){
     const [x,y]=position(cue,t)
     const diff=cue.at-t,ready=Math.abs(diff)<=.19
     const r=55+diff*(diff>0?69:57)
+    const precise=Math.abs(diff)<=.12
     const glowColor=ready?'#ffad37':'#f34d2a'
     c.save();c.translate(x,y)
     c.globalAlpha=clamp((t-cue.open)*8+.12)
@@ -338,7 +446,11 @@ function fireworks({sfx,finish,hint}){
       oval(c,0,-19,2,2,'#ffdd65')
     }
     c.restore()
-    oval(c,0,0,8,8,'#ffdb70');oval(c,0,0,4,4,'#fffdfb')
+    if(precise){
+      glow(c,0,0,67,'#ffb313')
+      oval(c,0,0,32,32,'#ffec85',2)
+    }
+    oval(c,0,0,10,10,'#89222f');oval(c,0,0,8,8,'#ffdb70');oval(c,0,0,5,5,'#fffdfb')
     oval(c,0,0,r,r,'#15112a',10);oval(c,0,0,r,r,'#ffc43e',6)
     oval(c,0,0,r-2,r-2,'#fff4bd',2)
     for(let i=0;i<4;i++){
@@ -347,7 +459,7 @@ function fireworks({sfx,finish,hint}){
     }
     if(ready){
       c.shadowColor='#190b19';c.shadowBlur=6
-      text(c,0,110,'今！',36,'#ffe57e')
+      text(c,0,110,precise?'芯！':'今！',36,'#ffe57e')
     }
     c.restore()
   }
@@ -355,10 +467,11 @@ function fireworks({sfx,finish,hint}){
     const cue=cues[shot]
     const current=cue&&t>=cue.open
     const prev=results[results.length-1]
-    let message='金の輪が重なったら花をタップ'
+    let message='金の輪が重なったら芯をタップ'
     let hue='#fffde8'
     if(current){
       aim(c,cue,t)
+      if(cue.drift&&cue.at-t>.19)message='動く花の芯をねらおう'
       if(cue.at-t<=.19&&cue.at-t>=-.19){message='今だ！　花の中心をタップ';hue='#ffe26d'}
     }else if(prev&&t-prev.t<1.4){
       const p=clamp((t-prev.t)*2.5)
@@ -371,7 +484,7 @@ function fireworks({sfx,finish,hint}){
       message=prev.caption+suffix
       hue=prev.rank>=2?'#ffda6d':'#ffdad3'
     }else if(!cue){
-      message=best>=5?'錦冠の大連発！':'フィナーレ　しだれ柳';hue='#ffde75'
+      message=art>=3?'フィナーレ　光の滝！':best>=5?'錦冠の大連発！':'フィナーレ　しだれ柳';hue='#ffde75'
     }
     rect(c,0,502,960,98,gradient(c,0,502,0,558,'#040d1b00','#040b20f2'))
     // Each pip is a shell in this round. Bright gold marks a precise shot.
@@ -391,10 +504,18 @@ function fireworks({sfx,finish,hint}){
       text(c,24,535,score,26,'#ffdc89',undefined,'left')
       c.restore()
     }
-    text(c,24,578,(current?shot+1:shot)+' 発目 / 全8発',28,'#ffe6b3',undefined,'left')
+    text(c,24,578,(current?shot+1:Math.max(shot,1))+' 発目 / 全8発',28,'#ffe6b3',undefined,'left')
     text(c,936,578,points+' pt',32,'#ffe4a1',undefined,'right')
-    text(c,480,578,message,30,hue)
-    hint?.(message,'大輪 '+perfect+' / 8 発　'+points+' pt')
+    text(c,480,578,message,Math.min(30,518/message.length),hue)
+    // The three slots preview the light curtain without covering the target.
+    for(let i=0;i<3;i++){
+      const x=843+36*i
+      if(art>i)glow(c,x,526,23,'#ffb62d',.7)
+      for(let j=0;j<5;j++)oval(c,x+7*Math.sin(j*tau/5),526-7*Math.cos(j*tau/5),4.5,4.5,art>i?'#ffc44c':'#aab5d575')
+      oval(c,x,526,4,4,art>i?'#fff6ce':'#080b21')
+    }
+    text(c,811,534,art>=3?'光の滝！':'絵の花火',23,'#ffd994',undefined,'right')
+    hint?.(message,'大輪 '+perfect+'　絵の花火 '+art+'　'+points+' pt')
   }
   return {
     pointer(kind,x,y,t){
@@ -410,12 +531,13 @@ function fireworks({sfx,finish,hint}){
       c.save()
       c.drawImage(sky.canvas,0,0)
       drawStars(c,t,dt)
+      if(art>=3)waterfall(c,t,light[0])
       drawWater(c,t)
       indicators(c,t)
       c.restore()
       if(t>=shows.fire.duration){
         completed=true
-        finish(points,'大輪 '+perfect+' / 8 発　最高 '+best+' 連続')
+        finish(points,'大輪 '+perfect+' / 8 発　最高 '+best+' 連続'+(art?'　絵の花火 '+art+' 発'+(art>=3?'・光の滝！':''):''))
       }
     }
   }
@@ -666,6 +788,90 @@ function dancer(c,x,y,scale,phase,idx,back,heads){
   if(!back){arm(-1);arm(1)}
   c.restore()
 }
+function fanArt(indigo){
+  const c=surface(348,286)
+  c.translate(174,246)
+  c.lineCap='round'
+  const tone=indigo?'#112756':'#7a1325'
+  const gold='#ffe39a'
+  const paint=gradient(c,0,-209,0,-65,...(indigo?['#0c1536','#2553a1','#3db4b1','#151a4c']:['#61102a','#d92e2f','#f6743e','#85212e']))
+  for(let i=0;i<16;i++){
+    const a=(i-8)*.112,b=a+.112
+    const p=(theta,r)=>[Math.sin(theta)*r,-Math.cos(theta)*r]
+    const end1=p(a,211),end2=p(b,211),root1=p(a,94),root2=p(b,94)
+    line(c,'#381125',5,0,3,...end1)
+    line(c,'#cf8539',3,0,0,...end1)
+    if(i===15)line(c,'#d49240',5,0,3,...end2)
+    poly(c,paint,...end1,...end2,...root2,...root1)
+    if(i%2)poly(c,'#190f2241',...end1,...end2,...root2,...root1)
+    line(c,gold,4,...end1,...end2)
+    line(c,'#fff7c0',1.5,...p(a,199),...p(b,199))
+    line(c,gold,4,...root1,...root2)
+    line(c,'#ffeab178',1,...root1,...end1)
+    line(c,'#ffee82',3,...p(a,108),...p(b,108))
+  }
+  for(let i=0;i<7;i++){
+    const a=(i-3)*.237,r=i%2?168:145,s=i%2?15:10
+    const x=Math.sin(a)*r,y=-Math.cos(a)*r
+    for(let j=0;j<5;j++)oval(c,x+s*Math.sin(j*tau/5),y-s*Math.cos(j*tau/5),s*.63,s*.64,i%2?'#fff0d1':'#ffcb5d')
+    oval(c,x,y,s*.62,tone);oval(c,x,y,s*.29,gold)
+  }
+  oval(c,0,0,12,12,tone);oval(c,0,0,8,8,'#ffb42e');oval(c,0,0,4,4,gold)
+  return c.canvas
+}
+function waveFans(c,fans,life,streak){
+  const arc=clamp(life/.23)*clamp((1.08-life)/.36)
+  const u=1-(1-arc)**3
+  for(const dir of [-1,1]){
+    c.save()
+    c.translate(480+dir*(517-u*99),461-99*u)
+    c.rotate(-dir*(.4+.85*(1-u)+.23*Math.sin(life*6)))
+    const size=(.27+.21*u)*(streak===12?1.10:1)
+    c.scale(size, size)
+    c.drawImage(fans[dir===1?1:0],-174,-246)
+    c.restore()
+  }
+}
+// Each bank of six cues follows its own lantern rope. Gold is on time,
+// vermilion is a successful clap, a quiet crossed lantern records a miss.
+function lamps(c,notes,t){
+  rect(c,0,0,960,113,gradient(c,0,0,0,113,'#11091ed9','#11091e00'))
+  for(let i=0;i<12;i++){
+    const x=i<6?27+i*44:933-(11-i)*44
+    const y=31+20*Math.sin((i%6+.5)*Math.PI/6)
+    const n=notes[i],life=t-n.touch
+    if(i%6===0)line(c,'#43221c',4,x-29,4,x,y-22)
+    else line(c,'#43221c',4,x-44,9+20*Math.sin((i%6-.5)*Math.PI/6),x,y-22)
+    if(i%6===5)line(c,'#43221c',4,x,y-22,x+29,4)
+    if(n.points){
+      const bump=life>=0&&life<.33?5*Math.sin(life*Math.PI/.33):0
+      lantern(c,x,y,16+bump,n.points===20)
+      if(n.points===20)text(c,x,y+7,'✦',21,'#9d441a')
+    }else{
+      const due=n.t-t,active=due<1.2&&due>=-.28
+      if(active)glow(c,x,y,38,'#ffa828',.95)
+      oval(c,x,y,15,20,'#170a24cc')
+      oval(c,x,y,15,20,active?'#ffdb77':'#d58a7f',active?3:1.6)
+      rect(c,x-8,y-21,16,3,'#d58743')
+      rect(c,x-8,y+19,16,3,'#d58743')
+      for(let k=-2;k<=2;k++)rect(c,x-13,y+k*5,26,1,'#d29c7348')
+      if(n.t<t-.28)text(c,x,y+8,'×',24,'#ff9582')
+      else if(active)text(c,x,y+6,i+1,19,'#ffdc86')
+    }
+  }
+}
+function ribbon(c,msg,color,y=31){
+  c.save()
+  const width=Math.min(352,32+msg.length*28)
+  c.translate(480,y)
+  c.beginPath()
+  if(c.roundRect)c.roundRect(-width*.5,0,width,49,24)
+  else c.rect(-width*.5,0,width,49)
+  c.fillStyle='#170c23ee';c.fill()
+  c.strokeStyle=color;c.lineWidth=1.5;c.stroke()
+  text(c,0,34,msg,Math.min(26,305/msg.length),color)
+  c.restore()
+}
 function dance({sfx,finish,hint,liveStage=false}){
   const square=liveStage?null:surface()
   if(square)yagura(square)
@@ -693,21 +899,30 @@ function dance({sfx,finish,hint,liveStage=false}){
       c.restore()
     }
   }
-  const notes=Array.from({length:12},(_,i)=>({t:beat*(4+i*2),points:0}))
-  let done=false,points=60,lastHit=-1,call='',lastTouch=-1,streak=0,high=0,previous=-2
+  const fans=[fanArt(false),fanArt(true)]
+  const notes=Array.from({length:12},(_,i)=>({t:beat*(4+i*2),points:0,touch:-1}))
+  let done=false,points=60,lastHit=-1,call='',lastTouch=-1,streak=0,high=0,previous=-2,adviceAt=-9,advice=''
   return {
     pointer(kind,x,y,t){
       if(done||kind!=='down'||t-lastTouch<.15)return
       lastTouch=t
       const n=notes.find(note=>Math.abs(note.t-t)<=.28)
-      if(!n||n.points)return
+      if(!n){
+        const nearest=notes.reduce((a,b)=>Math.abs(a.t-t)<Math.abs(b.t-t)?a:b)
+        if(!nearest.points){
+          adviceAt=t;advice=t<nearest.t?'早いよ　輪を待って':'少し遅いよ'
+        }
+        return
+      }
+      if(n.points)return
+      n.touch=t
       const exact=Math.abs(n.t-t)<.125
       n.points=exact?20:10
       const hitIndex=notes.indexOf(n)
       streak=previous===hitIndex-1?streak+1:1
       previous=hitIndex;high=Math.max(high,streak)
       points+=n.points
-      call=exact?'あっぱれ！ ＋20':'いいね！ ＋10'
+      call=exact?'ぴったり！ ＋20':t<n.t?'少し早め ＋10':'少し遅め ＋10'
       lastHit=t
       sfx('clap')
     },
@@ -719,51 +934,65 @@ function dance({sfx,finish,hint,liveStage=false}){
       else drawSquare(c,t)
       const count=notes.filter(n=>n.points>0).length
       const pulse=(t/beat)%1
-      rect(c,0,462,960,138,gradient(c,0,462,0,560,'#13092600','#0a0b27fc'))
-      line(c,'#fff5b273',1,63,507,897,507)
-      for(let j=0;j<8;j++){
-        const dx=(j+pulse)*54
-        for(const sign of [-1,1])oval(c,480+dx*sign,507,2.3,2.3,'#ffdaa3')
+      const life=Math.max(0,t-lastHit)
+      const next=notes.find(n=>n.t>=t-.28&&!n.points)
+      const left=next?next.t-t:Infinity
+      const now=Math.abs(left)<.125
+      lamps(c,notes,t)
+      // Progress pulses originate at the edges at the start of a two-beat cycle.
+      rect(c,0,422,960,178,gradient(c,0,422,0,568,'#13092600','#0a0b27fc'))
+      const cy=466
+      for(const side of [-1,1]){
+        const x=480+side*420
+        line(c,'#13091ac9',33,x,cy,480,cy)
+        for(const k of [-1,1])line(c,'#ffc85c84',1.5,x,cy+16*k,480,cy+16*k)
+        for(let j=0;j<9;j++){
+          const dx=(j+1-pulse)*38+52
+          oval(c,480+dx*side,cy,2,2,'#ffc681')
+        }
       }
-      const next=notes.find(n=>n.t>t-.28&&!n.points)
-      taiko(c,480,507,37+(1-pulse)**4*5)
       if(next){
-        const diff=clamp(next.t-t,0,1.2)
-        const r=40+58*diff
-        oval(c,480,507,r,r,'#351628',8)
-        oval(c,480,507,r,r,'#ffdf6b',5)
-        if(diff<.18)glow(c,480,507,66,'#ffce3b',.58)
+        const diff=clamp(left,0,1.2)
+        const r=40+38*diff
+        oval(c,480,cy,r,r,'#351628',8);oval(c,480,cy,r,r,'#ffdf6b',5)
+        if(now)glow(c,480,cy,103,'#ffce3b',.78)
       }
       for(const n of notes){
         const off=n.t-t
         if(off<-.28||off>3.3||n.points)continue
-        for(const sign of [-1,1]){
-          const dx=sign*(40+clamp(off,0,3.3)*118)
-          oval(c,480+dx,507,13,13,'#ffd874')
-          oval(c,480+dx,507,8,8,'#e64428')
+        for(const side of [-1,1]){
+          const dx=side*(40+clamp(off,0,3.3)*115)
+          const hot=n===next
+          const x=480+dx,r=hot?15:10
+          oval(c,x,cy,r,r,hot?'#ffe277':'#ffb963')
+          oval(c,x,cy,r-3,r-3,hot?'#dd2212':'#803822')
+          oval(c,x-3,cy-4,3,3,'#ffdd99')
         }
       }
-      if(t-lastHit<.62){
-        const e=(t-lastHit)/.62
+      taiko(c,480,cy,37+(1-pulse)**4*5+4*clamp(1-life/.12))
+      if(life<.59){
+        const e=life/.62
         c.globalAlpha=clamp((1-e)*3)
-        glow(c,480,507,133,'#ffd348',.5*(1-e))
+        glow(c,480,cy,133,'#ffd348',.5*(1-e))
         for(let j=0;j<21;j++){
           const a=tau*j/21
-          rect(c,480+Math.cos(a)*(40+103*e),507+Math.sin(a)*(40+103*e),4,5,'#ffda61')
+          rect(c,480+Math.cos(a)*(40+103*e),cy+Math.sin(a)*(40+103*e),4,5,'#ffda61')
         }
-        const y=(liveStage?91:287)-35*e
-        c.beginPath()
-        if(c.roundRect)c.roundRect(323,y,314,56,28)
-        else c.rect(323,y,314,56)
-        c.fillStyle='#190c28df';c.fill()
-        c.strokeStyle='#ffdc74af';c.lineWidth=1.6;c.stroke()
-        text(c,480,y+39,call,31,'#ffdc74')
+        ribbon(c,call,'#ffdc74',24-8*e)
         c.globalAlpha=1
+      }else if(now){
+        ribbon(c,'いま！ 手拍子','#fff8b8',23)
+      }else if(adviceAt>lastHit&&t-adviceAt<.44){
+        ribbon(c,advice,'#ffbea3',23)
+      }else if(t<2.15){
+        ribbon(c,'あと '+Math.ceil(left/beat)+' 拍','#ffe39e',23)
+      }else if(!next){
+        ribbon(c,count===12?'全灯！　お見事！':count+' 個の提灯が点灯！','#ffdc74',23)
       }
       // A pair of small paper streamers for every third consecutive clap.
       // Bounded to a single beat and away from the concentric timing cue.
-      const life=t-lastHit
       if(streak&&streak%3===0&&life<1.1){
+        waveFans(c,fans,life,streak)
         c.save()
         c.globalAlpha=clamp(2-life*1.86)
         for(let j=0;j<48;j++){
@@ -774,16 +1003,17 @@ function dance({sfx,finish,hint,liveStage=false}){
           rect(c,0,0,12*Math.cos(a+u*4),6,['#ff808b','#ffa75b','#ffe686','#8cfff2'][j%4])
           c.restore()
         }
-        text(c,480,60,streak+' 連続！',31,'#ffdf89')
+        if(life<.85)ribbon(c,streak+' 連続！','#ffdf89',76)
         c.restore()
       }
-      const caption=t<1.7?'太鼓と輪が重なったらタップ':t<15.97?'音頭に合わせて手拍子！':'ご参加ありがとう！'
-      hint?.(life<.58?call:caption,'手拍子 '+count+' / 12 回　'+points+' pt')
+      const caption=t<1.7?'太鼓と輪が重なったらタップ':!next?'ご参加ありがとう！':now?'いま！ 手拍子':'音頭に合わせて手拍子！'
+      const prompt=life<.58?call:now?caption:adviceAt>lastHit&&t-adviceAt<.44?advice:caption
+      hint?.(prompt,'手拍子 '+count+' / 12 回　'+points+' pt')
       hud(c,'成功 '+count+' / 12',points+' pt',caption)
       c.restore()
       if(t>=shows.bon.duration){
         done=true
-        finish(points,'手拍子 '+count+' / 12 回成功　最高 '+high+' 連続')
+        finish(points,(count===12?'全灯！　':'')+'手拍子 '+count+' / 12 回成功　最高 '+high+' 連続')
       }
     }
   }

@@ -12,9 +12,11 @@
   <link rel="icon" href="art/lamp.svg">
   <link rel="stylesheet" href="festival.css?v=9">
   <link rel="stylesheet" href="games/play.css?v=10">
+  <link rel="stylesheet" href="night.css?v=11">
 </head>
 <body data-screen="title">
   <svg hidden xmlns="http://www.w3.org/2000/svg">
+    <symbol id="letter" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m3 6 9 7 9-7M3 18l6-7m12 7-6-7"/></symbol>
     <symbol id="map" viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></symbol>
     <symbol id="audio" viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2zM16 8q4 4 0 8m3-11q6 7 0 14"/></symbol>
     <symbol id="muted" viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2zM16 9l6 6m0-6l-6 6"/></symbol>
@@ -31,7 +33,7 @@
       <div class="subtitle"><span>夏 の 夜 の 縁 日</span></div>
       <h1>宵<small>まつり</small></h1>
       <div class="romaji">YOI MATSURI</div>
-      <div id="best"></div>
+      <div id="titleRecords"><span id="best"></span><button data-post="" id="souvenirs"><svg><use href="#letter"/></svg>絵はがき <b></b></button></div>
       <button id="start" class="main-btn" disabled>準備中…</button>
       <button id="workBtn" class="glass"><span class="fans" aria-hidden="true"><span class="customer" style="--gx:0%;--gy:0%"></span><span class="customer" style="--gx:50%;--gy:100%"></span><span class="customer" style="--gx:50%;--gy:0%"></span></span>屋台のおしごと<span>›</span></button>
       <div class="subnav">
@@ -48,6 +50,7 @@
     <button class="glass" id="full" aria-label="全画面の切り替え"><svg><use href="#maximize"/></svg></button>
   </div>
   <canvas id="world" aria-label="お祭り会場。屋台を選ぶか道をタップして移動"></canvas>
+  <div id="festivalView">
   <header id="hud" hidden>
     <div><small>所持金</small><strong><svg><use href="#coin"/></svg><span id="yen"></span>円</strong></div>
     <div><small>体力</small><strong id="energy"></strong></div>
@@ -56,6 +59,7 @@
     <button aria-label="メニュー" class="glass" id="options"><svg><use href="#menu"/></svg></button>
   </header>
   <div id="field" hidden>
+    <button id="trail" class="glass"></button>
     <button id="guide" class="glass"><svg><use href="#map"/></svg>会場案内</button>
     <button id="rest" class="glass" hidden>休憩する</button>
     <div id="stick" aria-label="移動スティック"><i></i></div>
@@ -72,9 +76,12 @@
     <div id="stallName"></div>
     <div id="liveTip" hidden><strong></strong><span></span></div>
     <div id="playTip"></div>
+    <button class="glass" id="turnGame" aria-pressed="false" aria-label="横向きにして拡大"><svg viewBox="0 0 24 24"><path d="M8 4h11v16H8zM3 8v8m0 0 3-3m-3 3-2-3"/></svg><span>横向きにして拡大</span></button>
   </div>
   <div id="layer" hidden><section id="card" role="dialog" aria-modal="true" aria-labelledby="heading"></section></div>
+  </div>
+  <dialog id="postbox" aria-labelledby="postHeading"></dialog>
   <noscript>JavaScriptを有効にすると遊べます。</noscript>
-  <script type="module" src="main.mjs?v=10"></script>
+  <script type="module" src="main.mjs?v=11"></script>
 </body>
 </html>

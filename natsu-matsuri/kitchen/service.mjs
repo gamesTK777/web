@@ -2,8 +2,20 @@
 // Recipes own the food itself, including all placement, doneness and decoration.
 import {box,stroke,ring,line,label,shine,pose,stars,background,clamp,vert,bulb,PI} from './tools.mjs?v=8'
 
+import {demo} from './coach.mjs?v=11'
 import {trays} from './orders.mjs?v=9'
 
+let guests
+function customer(c,face,x,y,r){
+  if(!guests?.naturalWidth)return
+  const w=guests.naturalWidth/3,h=guests.naturalHeight/2
+  c.save()
+  ring(c,x,y,r+6,r+6,'#531f28')
+  ring(c,x,y,r+4,r+4,'#ffdf86')
+  ring(c,x,y,r,r,cream);c.clip()
+  c.drawImage(guests,w*(face%3),h*Math.floor(face/3),w,h,x-r,y-r,2*r,2*r)
+  c.restore()
+}
 const taste={tako:'はふっ',yaki:'つるっ',ice:'しゃりっ',cotton:'ふわっ',banana:'パリッ',drink:'ごくっ'}
 const ink='#201628',cream='#fff5d9',gold='#ffcf70'
 let counter,placemat
@@ -46,6 +58,7 @@ function table(index){
   placemat=canvas
 
 }
+const colorOf=mark=>mark>=80?gold:'#9deacb'
 function header(c,steps,step,grades,progress){
   const n=steps.length,width=912/n
   box(c,12,10,936,68,vert(c,10,68,'#342338','#130f21'),19)
@@ -58,14 +71,20 @@ function header(c,steps,step,grades,progress){
       stroke(c,'#ffc673',1.5)
       if(progress>0)line(c,x+10,70,x+10+(width-24)*clamp(progress),70,'#ffe88f',5)
     }else if(i>0&&step!==i-1)line(c,x-3,29,x-3,58,'#e3ad633f',1.5)
+    if(passed){
+      const mark=grades[i].score
+      const swatch=shine?'#602427':'#193337'
+      box(c,x+4,19,width-12,49,swatch,13)
+      const band=Math.min((width-22)/2,95)
+      label(c,steps[i],x+band*.55+9,45,Math.min(24,(band-7)/steps[i].length),cream)
+      label(c,mark+'点',x+width-band*.5-13,45,Math.min(25,(band-6)/3.54),colorOf(mark))
+      continue
+    }
     const font=Math.min(29,Math.floor((width-62)/steps[i].length))
     const start=x+(width-steps[i].length*font-45)*.5
-    const color=passed?(shine?gold:'#9deacb'):current?cream:'#c7bac8'
-    ring(c,start+18,44,16,16,passed?color:current?cream:'#665465')
-    if(passed){
-      line(c,start+10,44,start+16,51,ink,4)
-      line(c,start+16,51,start+26,37,ink,4)
-    }else label(c,i+1,start+18,45,22,current?'#9b2b22':cream)
+    const color=current?cream:'#c7bac8'
+    ring(c,start+18,44,16,16,current?cream:'#665465')
+    label(c,i+1,start+18,45,22,current?'#9b2b22':cream)
     label(c,steps[i],start+42,45,font,color,'left')
   }
 }
@@ -92,7 +111,37 @@ function burst(c,x,y,text,age){
   }
   c.restore()
 }
-function snap(c,recipe,score,guest){
+// One enamel medal per dish, with a scalloped metal edge. Its colour follows
+// the same thresholds as the result, independently of order fulfilment.
+function medal(c,x,y,score,size=1){
+  pose(c,x,y,-.115,size)
+  const paper=score>=80?'#fff6c6':'#f3fffa'
+  const trim=score>=80?'#fac261':'#81dccc'
+  const accent=score>=80?'#ac2621':'#126356'
+  ring(c,0,6,63,63,'#52203577')
+  for(let i=0;i<18;i++)ring(c,54*Math.cos(i*PI/9),54*Math.sin(i*PI/9),10,10,trim)
+  ring(c,0,0,58,58,accent);ring(c,0,0,52,52,trim,2)
+  ring(c,0,0,48,48,paper)
+  for(let i=-1;i<=1;i++)ring(c,13*i,-30+4*i*i,3,3,accent)
+  label(c,score+'点',0,-4,24,accent);label(c,score===100?'満点！':score>=80?'名 人':'手作り',0,21,18,accent)
+  c.restore()
+}
+function flourish(c,t,score){
+  const v=clamp(t/1.58)
+  if(v===1)return
+  c.save()
+  c.globalAlpha=.96*clamp(3-3*v)
+  for(let k=0;k<26;k++){
+    const side=k%2?1:-1,m=k*.681%1
+    const x=480+side*(426-200*m*Math.sqrt(v)),y=463-(432+k%7*70)*v+495*v*v-170*m
+    if(y<85||y>502)continue
+    pose(c,x,y,v*(8+m*6)+k)
+    box(c,-6,-10,12,15,[gold,cream,score>=80?'#ff473e':'#82ebc5'][k%3],2)
+    c.restore()
+  }
+  c.restore()
+}
+function snap(c,recipe,score,order){
   const photo=document.createElement('canvas')
   photo.width=960;photo.height=600
   const p=photo.getContext('2d')
@@ -103,16 +152,27 @@ function snap(c,recipe,score,guest){
   m.imageSmoothingQuality='high'
   m.drawImage(photo,0,0,384,240)
   // The downloadable postcard is never written to browser storage.
-  box(p,208,18,544,64,'#211326ef',30)
-  stroke(p,gold,2)
+  for(const [border,pigment] of [[8,'#602632'],[12,gold],[17,'#fff7cb']]){
+    p.strokeStyle=pigment;p.lineWidth=border===8?16:2
+    p.strokeRect(border,border,960-2*border,600-2*border)
+  }
+  box(p,192,20,576,60,'#211326ef',28);stroke(p,gold,2)
   label(p,'宵まつり　✦　'+recipe,480,52,32,cream)
-  box(p,310,520,340,56,'#211326e3',28)
-  label(p,(guest?guest+'のご注文':'手作り')+'　'+score+'点',480,549,27,cream)
+  const caption=order?order.guest+'からの注文':'手作りの一皿'
+  box(p,212,517,536,59,'#211326eb',26);stroke(p,gold,2)
+  label(p,caption+'　／　'+(trays[trayDesign]||trays[0]).name,480,548,26,cream)
+  if(order)customer(p,order.face,94,93,56)
+  medal(p,858,497,score)
+  for(const x of [42,918])for(const y of [42,558])shine(p,x,y,14)
   return {card:photo.toDataURL('image/jpeg',.94),thumb:thumb.toDataURL('image/jpeg',.82)}
 }
 
 export function createCooking(id,recipe,{sfx,hint,finish,name,order=null,tray=0}){
-  let detail={}
+  if(order&&!guests&&typeof Image!=='undefined'){
+    guests=new Image()
+    guests.src=new URL('../art/kitchen/guests.webp',import.meta.url).href
+  }
+  let detail={},lastInput=0
   const score=()=>Math.round(grades.reduce((sum,row)=>sum+row.score,0)/grades.length)
   const steps=recipe.steps,grades=[],effects=[]
   let then=0,pending=null,held=false,changing=false,eaten=0,lastBite=-1,done=false,shot=null
@@ -151,7 +211,7 @@ export function createCooking(id,recipe,{sfx,hint,finish,name,order=null,tray=0}
         if(g.time-pending.at>=.65){
           changing=true
           dish.pointer('cancel',0,0)
-          held=false;g.step++;g.age=0
+          held=false;g.step++;g.age=0;lastInput=g.time
           pending=null;changing=false
           if(serving())sfx('win',.55)
         }
@@ -167,6 +227,7 @@ export function createCooking(id,recipe,{sfx,hint,finish,name,order=null,tray=0}
     if(done||!Number.isFinite(x+y+t))return
     tick(t)
     if(done||pending)return
+    if(kind!=='move'||held)lastInput=g.time
     if(serving()){
       if(kind==='down'&&shot&&eaten<3&&g.time-lastBite>.26&&y>=80&&y<=600&&x>=0&&x<=960){
         lastBite=g.time
@@ -197,7 +258,10 @@ export function createCooking(id,recipe,{sfx,hint,finish,name,order=null,tray=0}
       pose(c,480,300-64*give,0,1-bounce-.35*give);c.translate(-480,-300)
       dish.serve(c,order?0:eaten)
       c.restore();c.restore()
-      if(!shot)shot=snap(c,name,score(),order?.guest)
+      if(!shot)shot=snap(c,name,score(),order)
+      flourish(c,g.age,score())
+      if(!eaten)medal(c,856,135,score(),.92+.07*Math.sin(PI*clamp(g.age/.6)))
+      if(order)customer(c,order.face,106+374*give,140+295*give,58+21*give)
       stars(c,g.time,g.time-g.age)
       const title=order&&eaten?'お待たせしました！':eaten===3?'ごちそうさま！':eaten?'あと '+(3-eaten)+' 口':'できあがり！'
       box(c,276,14,408,64,'#25182af2',32);stroke(c,gold,2)
@@ -218,9 +282,18 @@ export function createCooking(id,recipe,{sfx,hint,finish,name,order=null,tray=0}
       tag=steps[g.step]
       stat=(g.step+1)+' / '+steps.length+'　'+tag
       header(c,steps,g.step,grades,progress)
+      const idle=g.time-lastInput-(id==='tako'&&g.step===2?1.38:2.65)
+      if(!held&&!pending&&idle>0){
+        const guide=dish.guide?.()
+        if(guide){
+          demo(c,guide,idle)
+          action=guide.action
+        }
+      }
       if(pending){
         const u=(g.time-pending.at)/.65
         action=pending.comment;tag=pending.score+'点'
+        stat+='　'+tag
         c.save()
         c.globalAlpha=Math.sin(PI*u)*.7
         for(let j=0;j<22;j++){
