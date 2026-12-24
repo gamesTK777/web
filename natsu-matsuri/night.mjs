@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js'
-import {sfx} from './sound.mjs?v=12'
+import {sfx} from './sound.mjs?v=13'
 
 // Every launch, star and ember shares one static vertex buffer. The GPU evaluates
 // the ballistic curves using festival time, without uploading any new positions.

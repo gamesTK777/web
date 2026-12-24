@@ -1,4 +1,4 @@
-import {chart,selection,selectTrack,songs} from './rhythm.mjs?v=12'
+import {chart,selection,selectTrack,songs,nextSong} from './rhythm.mjs?v=13'
 let ctx,master,band,field,fx,noise,voices,clock
 let enabled=true,distanceVolume=0,show='',nextNight=0,nextVoice=0
 const rand=(a,b)=>a+Math.random()*(b-a)
@@ -56,53 +56,103 @@ function bell(to,t,f,v,pan=0) {
   for(const [n,m,d] of [[1,1,1.15],[2.06,.4,.64],[2.91,.12,.44],[4.32,.08,.245]])
     tone(to,t,'sine',n*f,d,m*v,pan)
 }
-const buffers=new Map(),pending=new Map(),failed=new Map()
-let track,round=0,origin=0,lastTime=0
+const buffers=new Map(),pending=new Map(),failed=new Map(),rounds=new Map()
+let track,origin=0,lastTime=0
+// Only the playing song and its successor need to stay decoded on mobile.
+function trimBuffers(){
+  for(const id of buffers.keys()){
+    if(id!==selection&&id!==nextSong(selection)&&id!==track?.next?.id)buffers.delete(id)
+  }
+}
 function silence(){
   if(!track)return
-  const now=ctx.currentTime,{source,level}=track
-  level.gain.cancelScheduledValues(now)
-  level.gain.setTargetAtTime(0,now,.015)
-  source.stop(now+.09)
+  const now=ctx.currentTime
+  for(const item of [track,track.next]){
+    if(!item)continue
+    item.source.onended=null
+    item.level.gain.cancelScheduledValues(now)
+    item.level.gain.setTargetAtTime(0,now,.012)
+    item.source.stop(now+.065)
+  }
   track=null
+}
+function startSource(id,at,position=0){
+  const source=ctx.createBufferSource(),level=gain(band,0)
+  source.buffer=buffers.get(id)
+  source.loop=id===nextSong(id)
+  source.loopEnd=Math.min(songs[id].duration,source.buffer.duration)
+  source.connect(level)
+  level.gain.setTargetAtTime(1,at,.004)
+  const item={id,source,level,at,end:at+source.loopEnd-position,next:null}
+  if(!source.loop){
+    level.gain.setValueAtTime(1,Math.max(at,item.end-.045))
+    level.gain.linearRampToValueAtTime(0,item.end)
+    source.onended=()=>advance(item)
+  }
+  source.start(at,position)
+  return item
+}
+// Schedule the boundary on the Web Audio clock, not a setTimeout. A manual
+// selection or a dance cancels both nodes, including an already queued start.
+function cueNext(){
+  const item=track
+  if(!item||item.next||item.source.loop||item.end-ctx.currentTime>12)return
+  let id=nextSong(item.id)
+  if(Date.now()<(failed.get(id)||0))id=nextSong(id)
+  if(!buffers.has(id)){
+    if(!pending.has(id))prepareSong(id)
+    return
+  }
+  item.next=startSource(id,Math.max(ctx.currentTime,item.end))
+}
+function advance(item){
+  if(track!==item)return
+  track=item.next
+  // Dance excerpts have a margin before the end of the file. Never change
+  // a running score chart, even after a device interruption.
+  if(show==='bon'){
+    silence()
+    return
+  }
+  const id=track?.id||nextSong(item.id)
+  selectTrack(id)
+  origin=track?.at??ctx.currentTime
+  trimBuffers()
+  if(!track&&enabled){prepareSong();playSong()}
+  window.dispatchEvent(new Event('bontrackchange'))
 }
 function playSong(){
   const song=buffers.get(selection)
   if(!ctx||!song)return
   const at=ctx.currentTime+.012
   silence()
-  const source=ctx.createBufferSource(),level=gain(band,0)
-  source.buffer=song
-  source.loop=true
-  source.loopEnd=Math.min(chart.duration,song.duration)
-  source.connect(level)
-  level.gain.setTargetAtTime(1,at,.009)
-  const phase=show==='bon'?chart.offset:0
-  const position=(phase+at-origin)%source.loopEnd
-  source.start(at,position)
-  track={source,level}
+  if(show!=='bon')origin=at
+  const position=show==='bon'?(chart.offset+at-origin)%song.duration:0
+  track=startSource(selection,at,position)
+  trimBuffers()
 }
 export function songState(){
   if(!enabled)return 'muted'
   if(!ctx)return 'unsupported'
   return buffers.has(selection)?'ready':pending.has(selection)?'loading':'missing'
 }
-export function prepareSong(){
-  const id=selection,tune=songs[id]
+export function prepareSong(id=selection){
+  const tune=songs[id]
   if(!ctx||buffers.has(id)||Date.now()<(failed.get(id)||0))return
   if(pending.has(id))return pending.get(id)
-  // Selecting a second track while the first one loads must never change
-  // the current song or clock when the older download eventually finishes.
   const req=fetch(new URL('./art/'+tune.file,import.meta.url))
     .then(response=>{if(!response.ok)throw Error('HTTP '+response.status);return response.arrayBuffer()})
     .then(data=>ctx.decodeAudioData(data))
     .then(decoded=>{
       if(Math.abs(decoded.duration-tune.duration)>.1)throw Error('音源の長さが一致しません')
+      failed.delete(id)
       buffers.set(id,decoded)
-      if(id===selection)playSong()
+      if(id===selection&&!track)playSong()
+      else if(enabled)cueNext()
+      trimBuffers()
     })
     .catch(error=>{
-      failed.set(id,Date.now()+3000)
+      failed.set(id,Date.now()+15000)
       console.warn(tune.title+'を読み込めません。光の合図で遊べます。',error)
     }).finally(()=>pending.delete(id))
   pending.set(id,req)
@@ -111,7 +161,7 @@ export function prepareSong(){
 export function switchSong(id){
   if(show||!songs[id])return
   silence()
-  selectTrack(id);round=0
+  selectTrack(id)
   if(ctx)origin=ctx.currentTime
   if(enabled){prepareSong();playSong()}
 }
@@ -154,6 +204,7 @@ export function resumeDance(elapsed){
 function tick() {
   if(!ctx||ctx.state!=='running'||!enabled||document.hidden)return
   const t=ctx.currentTime
+  cueNext()
   if(t>=nextNight){
     nextNight=t+rand(1.1,3.35)
     const p=rand(-.88,.88), f=rand(3270,4120)
@@ -240,7 +291,7 @@ export function unlock(){
 export function setAudio(value){
   enabled=!!value
   if(!ctx)return
-  if(enabled)prepareSong()
+  if(enabled){prepareSong();if(!track)playSong()}
   master.gain.setTargetAtTime(enabled?.77:0,ctx.currentTime,.025)
   if(enabled && ctx.state!=='running')ctx.resume().catch(()=>{})
 }
@@ -251,7 +302,9 @@ export function performanceMode(id) {
   }
   show=id
   if(id==='bon'){
-    selectTrack(selection,round++)
+    const round=rounds.get(selection)||0
+    selectTrack(selection,round)
+    rounds.set(selection,round+1)
     lastTime=0
     if(ctx){
       origin=ctx.currentTime

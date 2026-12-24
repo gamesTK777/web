@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.min.js'
 import {portraits} from './portraits.mjs?v=12'
 import {booths} from './festival.mjs'
-import {danceBeat,clapPulse} from './rhythm.mjs?v=12'
+import {danceBeat,clapPulse} from './rhythm.mjs?v=13'
 
 const {sin,cos,PI}=Math, tau=2*PI
 const palettes=[

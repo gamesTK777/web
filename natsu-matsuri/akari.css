@@ -31,18 +31,21 @@
 .record:before{content:'';position:absolute;width:54%;height:54%;border-radius:50%;background:radial-gradient(#100923 11%,#ffe798 13% 19%,var(--label,#fb5526) 22% 56%,#ffd678 60% 68%,#371b1b 69%)}
 #card.bonMenu{background:linear-gradient(#ffeab199,#fff8e7 38%,#fff8e7 72%,#ffe4a366),var(--wave),#fff7da}
 #card.bonMenu h2{font-family:var(--brush);letter-spacing:.08em}
-#card.bonMenu .tracks{margin:12px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#card.bonMenu .tracks{margin:10px auto 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 #card.bonMenu [data-song]{
-  position:relative;overflow:hidden;min-height:77px;display:flex;align-items:center;justify-content:center;gap:7px;
-  font-size:16px;padding:9px 2px;background:#fffaea;color:#553333;border:1px solid #c6955f;line-height:1.55
+  --label:#fb5526;--sleeve:#8e1430,#c9371c;
+  position:relative;overflow:hidden;min-height:66px;display:flex;align-items:center;justify-content:center;gap:7px;
+  font-size:16px;padding:7px 2px;background:#fffaea;color:#553333;border:1px solid #c6955f;line-height:1.45;
+  box-shadow:inset 3px 0 var(--label),0 2px 3px #62282d17
 }
-#card.bonMenu [data-song=ondo]{--label:#34a9b5}
-#card.bonMenu [data-song][aria-pressed=true]{background:var(--wave),linear-gradient(125deg,#8e1430,#c9371c);color:#fff8e4;border-color:#701222;box-shadow:inset 0 0 0 3px #ffda893b}
-#card.bonMenu [data-song=ondo][aria-pressed=true]{background:var(--wave),linear-gradient(125deg,#1b2a49,#17575c);border-color:#213453}
+#card.bonMenu [data-song=river]{--label:#34bbf8;--sleeve:#133369,#056189}
+#card.bonMenu [data-song=spark]{--label:#f260ac;--sleeve:#45205d,#ad225b}
+#card.bonMenu [data-song=ondo]{--label:#2cad97;--sleeve:#1b2a49,#17575c}
+#card.bonMenu [data-song][aria-pressed=true]{background:var(--wave),linear-gradient(125deg,var(--sleeve));color:#fff8e4;border-color:#442133;box-shadow:inset 0 0 0 3px #ffda893b}
 #card.bonMenu [aria-pressed=true] .record{animation:revolve 3s linear infinite}
 @keyframes revolve{to{transform:rotate(360deg)}}
 #card.bonMenu button:focus-visible{outline-color:#bb5526}
-.tracks .record{width:2.24em}
+.tracks .record{width:2.14em}
 .tracks b,.tracks small{display:block;white-space:nowrap}
 .tracks small{font-size:12px}
 #card .nowPlaying{display:flex;align-items:center;justify-content:center;color:#854129;font-weight:bold;font-size:14px;gap:6px;margin:6px auto}
@@ -51,31 +54,41 @@
 .bonStats{font-size:14px;color:#492e36}
 .bonStats b{color:#aa281b}
 #card.bonMenu .breakdown{margin:4px 0;padding-block:4px}
-#layer.live #card.bonMenu{max-height:70%}
-#layer.live #card.bonMenu .actions{margin-top:8px}
+#layer.live #card.bonMenu{max-height:max(72%,min(370px,100%))}
+#card.bonMenu .actions{margin-top:8px}
 #stall.live #stallName{font:700 17px/1.6 sans-serif;border-color:#eac989bf;letter-spacing:.045em;color:#ffe49f}
 #stall.live #playTip:after{display:none}
 #card.result .big:not(.replay){animation:scoreStamp .38s cubic-bezier(.16,1.6,.31,1)}
 @keyframes scoreStamp{from{opacity:0;transform:scale(.68) rotate(-6deg)}to{opacity:1;transform:none}}
 @media(orientation:portrait){.headlineShows{width:min(330px,76vw);margin-top:10px}}
-@media(min-aspect-ratio:6/5){
-  #layer.live #card.bonMenu{max-height:100%;width:min(435px,47vw)}
+@media(orientation:landscape),(min-width:900px){
+  #layer.live #card.bonMenu{max-height:100%;width:min(435px,max(47vw,325px))}
 }
-@media(max-height:650px),(max-width:415px){
+@media(max-height:725px),(max-width:415px){
   #card.bonMenu .tracks{margin-top:6px}
-  #card.bonMenu [data-song]{min-height:56px;font-size:15px;gap:5px}
+  #card.bonMenu [data-song]{min-height:54px;font-size:15px;gap:5px}
   .tracks .record{width:1.9em}
   #card.bonMenu p{margin-block:4px 7px}
   #card .nowPlaying{margin:3px auto}
 }
-@media(max-width:360px),(max-height:480px){
-  #card.bonMenu .record{display:none}
+@media(max-width:360px),(max-height:480px),(orientation:landscape) and (max-width:790px){
   #card.bonMenu .tracks{gap:4px}
-  .headlineShows :is(#workBtn,#bonBtn){font-size:13px;padding-block:5px;gap:4px}
-  #card.bonMenu [data-song]{min-height:44px;padding:4px}
+  #card.bonMenu [data-song]{min-height:44px;padding:2px;line-height:1.32}
   #card.bonMenu .nowPlaying{font-size:13px}
   #card.bonMenu .breakdown{font-size:13px;padding-block:0}
   #card.bonMenu h2{font-size:25px;line-height:1.2}
+}
+@media(max-width:360px),(orientation:landscape) and (max-width:790px){
+  #card.bonMenu .record{display:none}
+}
+@media(max-width:360px),(max-height:480px){
+  .headlineShows :is(#workBtn,#bonBtn){font-size:13px;padding-block:5px;gap:4px}
+}
+@media(orientation:portrait) and (max-height:700px){
+  #layer #card.bonMenu{padding:10px 13px}
+  #layer #card.bonMenu .actions{margin-top:5px}
+  #layer #card.bonMenu .actions button{padding-block:3px}
+  #card.bonMenu .breakdown{margin:2px 0;padding:0}
 }
 @media(orientation:landscape) and (max-height:560px){
   .headlineShows{width:clamp(237px,41vw,292px);margin-top:7px}
@@ -83,7 +96,9 @@
   .headlineShows+.subnav{margin-top:7px}
   #card.bonMenu .nowPlaying{margin:0 auto}
   #songAudio{width:34px;height:34px}
-  #card.bonMenu p{line-height:1.35;margin-block:2px}
+  #layer #card.bonMenu p{line-height:1.35;margin-block:2px}
+  #layer #card.bonMenu .actions{margin-top:4px}
+  #layer #card.bonMenu .actions button{padding-block:2px}
 }
 @media(prefers-reduced-motion:reduce){
   #card.bonMenu [aria-pressed=true] .record,#start:after,#card.result .big:not(.replay){animation:none}
@@ -132,11 +147,9 @@
   .copy{padding-top:43px;padding-bottom:4px}
   #intro h1{font-size:20svh}
   .headlineShows,.headlineShows+.subnav{margin-top:6px}
-  #layer #card.bonMenu{padding:10px 12px}
+  #layer.live #card.bonMenu,#layer #card.bonMenu{padding:8px 12px}
   #card.bonMenu h2{display:none}
   #card.bonMenu .tracks{margin-top:1px}
-  #card.bonMenu .actions{margin-top:4px}
-  #card.bonMenu .actions button{padding-block:2px}
   #card.bonMenu .breakdown{display:none}
-  #card.bonMenu .bonStats{font-size:13px}
+  #card.bonMenu .bonStats{font-size:13px;line-height:1.25}
 }

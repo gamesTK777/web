@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.min.js'
 import {texture,haze,shade} from './materials.mjs?v=12'
-import {danceBeat,clapPulse} from './rhythm.mjs?v=12'
+import {danceBeat,clapPulse} from './rhythm.mjs?v=13'
 import {booths,lane} from './festival.mjs'
 
 const {PI,sin,cos}=Math,tau=PI*2

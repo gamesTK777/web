@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createShow,shows} from '../show.mjs'
-import {selectTrack,chart,clapPulse,danceBeat} from '../rhythm.mjs?v=12'
+import {selectTrack,chart,clapPulse,danceBeat,rotation,nextSong,songs} from '../rhythm.mjs?v=13'
 
 const labels=[]
 const ctx=new Proxy({canvas:{width:960,height:600},fillText(text){labels.push(text)}},
@@ -112,3 +112,37 @@ test('連続手拍子の中間は両方とも加点せず、同じ玉を二度�
   assert.equal(s.end().n,60+15+15+8)
   assert.equal(s.effects.filter(a=>a==='clap').length,3)
 })
+
+test('夏灯り → 川風サイダー → 花火ダッシュの3曲で219秒、歌入りは別枠',()=>{
+  let id='pop'
+  const sequence=[]
+  for(let i=0;i<7;i++){
+    sequence.push(songs[id].title)
+    id=nextSong(id)
+  }
+  assert.deepEqual(sequence,['夏灯り','川風サイダー','花火ダッシュ','夏灯り','川風サイダー','花火ダッシュ','夏灯り'])
+  assert.equal(rotation.reduce((total,key)=>total+songs[key].duration,0),219)
+  assert.equal(nextSong('ondo'),'ondo')
+})
+
+for(const id of rotation){
+  const tune=songs[id]
+  test(tune.title+'は全区間で手拍子を最後まで遊べ、提灯16個で300点',()=>{
+    selectTrack(id)
+    for(let i=0;i<tune.starts.length;i++){
+      const scene=show('bon')
+      assert.equal(chart.times.length,16)
+      assert(chart.offset>=0&&chart.offset+chart.seconds<=chart.duration)
+      assert(chart.times.at(-1)<chart.seconds-1)
+      for(const [j,t] of chart.times.entries()){
+        assert.equal(Math.round(danceBeat(t)),tune.cues[j])
+        assert(clapPulse(t)>.999)
+        assert(j===0||t-chart.times[j-1]>.42)
+        scene.draw(t-.2)
+        scene.tap(t)
+        scene.draw(t+.1)
+      }
+      assert.equal(scene.end().n,300)
+    }
+  })
+}
