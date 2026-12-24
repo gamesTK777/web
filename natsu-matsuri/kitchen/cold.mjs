@@ -51,6 +51,59 @@ function arc(c,x,y,r,a,b,col,size){
   c.beginPath();c.arc(x,y,r,a,b);c.strokeStyle=col;c.lineWidth=size;c.stroke()
 }
 
+// Chilled fruit and cream are drawn at both prep and table scale.
+function fruit(c,i,x,y,tilt=0,size=1){
+  stamp(c,x,y,()=>{
+    shadow(c,3,12,35,19)
+    if(i===0){
+      path(c,[[-7,-10],[-3,-26,15,-25,10,-46]],null,'#423413',5,false)
+      path(c,[[6,-33],[14,-54,34,-48],[22,-34,6,-33]],grad(c,-50,-27,'#d2fc49','#347537'),'#265a24',2)
+      line(c,7,-34,26,-45,'#98d840',1.4)
+      circle(c,0,0,24,radial(c,-9,-10,34,'#ffcabf','#ff4551','#dc0933','#810f3a'),'#6d1437',1.6,22)
+      circle(c,-10,-10,7,'#fff9e1dd',null,0,4)
+      circle(c,-2,-12,2,white)
+      arc(c,0,0,18,.22,1.35,'#ff967ea8',2.5)
+    }else if(i===1){
+      circle(c,0,0,29,grad(c,-27,22,'#ffe341','#ff8c17','#d84810'),'#bf491f',2)
+      circle(c,0,0,25,'#fff8cc')
+      for(let j=0;j<9;j++){
+        c.rotate(tau/9)
+        path(c,[[0,-2],[-6,-17,-6,-20],[0,-24,6,-20],[5,-16,0,-2]],grad(c,-22,-3,'#ff8826','#ffda4a'))
+        line(c,3,-17,2,-12,'#fff4c7ce',2)
+      }
+    }else{
+      // Fluted whipped cream, piped in three overlapping whorls.
+      for(let j=0;j<3;j++){
+        const w=31-j*7,y=8-j*13
+        path(c,[[-w,y],[-w,y-11,-4,y-9,7,y-21],[18,y-10,w,y-6,w,y],[w,y+14,-w,y+15,-w,y]],
+          grad(c,y-14,y+12,'#fffef7','#fffdf3','#f5dfab','#d19262'),'#f6cb8a',1.4)
+        path(c,[[-w*.76,y+2],[-w*.44,y+3,12,y+1,9,y-10]],null,'#fff',4,false)
+      }
+    }
+  },tilt,size)
+}
+const fruitNames=['チェリー','みかん','ホイップ']
+function fruitPick(c,x,y,i,active){
+  box(c,x-104,y-43,208,86,18,active?'#fff7df':'#17233bed',active?gold:'#e7deb0',active?5:2)
+  fruit(c,i,x-64,y+4,-.23,.85)
+  label(c,fruitNames[i],x+30,y+2,26,active?navy:white)
+}
+function spoon(c,s,t){
+  stamp(c,0,0,()=>{
+    stamp(c,83,-53,()=>{
+      circle(c,0,0,23,steel(c,-25,25),navy,2,37)
+      circle(c,0,3,17,steel(c,19,-21),'#e5f6ff',2,30)
+    },.62)
+    line(c,97,-63,207,-223,'#38516b',19)
+    line(c,97,-63,207,-223,'#a2cfd7',15)
+    line(c,94,-62,205,-223,'#f1ffff',4)
+    line(c,174,-177,215,-234,s.deep,22)
+    line(c,175,-179,215,-234,s.color,15)
+    line(c,172,-177,213,-234,s.light,4)
+    star(c,213,-234,8,white,t*.35)
+  },0,.9)
+}
+
 // A porcelain cup with painted waves and the enamel 氷 sign. All ice,
 // absorbed syrup, condensed milk and flakes use the same local profile.
 function cup(c,last){
@@ -106,6 +159,18 @@ function snow(c,fill,syrup,milk,eaten=0){
     c.fillRect(x,y+(42-y)*a,r*1.65,r)
   }
   c.globalAlpha=1
+  if(syrup){
+    // A cold, semi-gloss band between the ice and the glazed rim.
+    box(c,-181,-210,362,264,0,radial(c,-38,-127,213,'#ffffff21','#e8fbff00','#1f236829'))
+    for(let j=0;j<45;j++){
+      const f=syrup[j]
+      if(!f||j%3)continue
+      const x=j*8-176,y=topAt(x,h)
+      const length=(20-y)*(.35+.35*f.amount)
+      line(c,x,y+8,x+3,y+length,'#ffffff4d',3.4)
+      circle(c,x+3,y+length+3,3.6,'#fffff68c',null,0,5)
+    }
+  }
   if(milk){
     for(const layer of [0,1]){
       c.beginPath()
@@ -192,11 +257,29 @@ function flavorButton(c,id,selected){
 const droplets=[[342,295],[407,230],[480,295],[553,230],[618,295]]
 export const ice={
   steps:['氷削り','シロップ','練乳'],
-  how:'ハンドルを回して氷を削ろう。3色のシロップを選び、氷をなぞって好きな柄に。星を結ぶように練乳をかけたら完成！',
+  how:'氷を削り、3色のシロップで好きな柄に。練乳で星を結んだら、果物やホイップを好きなところにのせよう！',
   make(g){
     const rev=2.5*tau, syrup=Array(45).fill(null),milk=[],hit=droplets.map(()=>false)
     let held=false,moving=false,turn=0,radians=0,backtrack=0,direction=0,last=-9,angle=null
     let choice=0,point=null,tip=null,spritz=false
+    let tool=-1,carried=null
+    const toppings=[]
+    function garnish(x,y){
+      const dx=clamp(x-480,-148,148)
+      if(x<279||x>681||y<112||y>382)return
+      const dy=clamp(y-338,topAt(dx,197)+5,9)
+      if(toppings.length>=9)toppings.shift()
+      toppings.push({dx,dy,tool,at:g.time,tilt:sin(dx+dy)*.34})
+      g.sfx('pop',.65)
+    }
+    function decorated(c,eaten=0){
+      snow(c,1,syrup,milk)
+      for(const p of toppings){
+        if(eaten&&p.dy<eaten*63-185)continue
+        const u=clamp((g.time-p.at)/.24)
+        fruit(c,p.tool,p.dx,p.dy-39*(1-u)**2,p.tilt,.91+.24*sin(PI*u))
+      }
+    }
     const target=()=>hit.filter(Boolean).length
     const coverage=()=>syrup.filter(Boolean).length/45
     // The crank responds to azimuth changes. Travel through the axle and
@@ -217,7 +300,7 @@ export const ice={
           if(!direction)direction=Math.sign(delta)
           if(direction*delta<0)backtrack+=abs(delta)
           radians+=abs(delta);moving=true
-          if(g.time-last>.36){g.sfx('cook',.4);last=g.time}
+          if(g.time-last>.36){g.sfx('scrape',.4);last=g.time}
           // Allow subpixel rounding on the final half turn of the handle.
           if(radians>=rev-.08){
             radians=rev
@@ -251,7 +334,7 @@ export const ice={
       if(!spritz){g.sfx('water',.6);spritz=true}
       tip=[dx+480,dy+338]
     }
-    function reset(){held=moving=spritz=false;angle=point=tip=null}
+    function reset(){held=moving=spritz=false;angle=point=tip=carried=null}
     function pointer(kind,x,y){
       if(kind==='cancel'){reset();return}
       if(g.step===0){
@@ -265,16 +348,33 @@ export const ice={
             const n=new Set(syrup.filter(Boolean).map(f=>f.id)).size
             g.next(Math.min(100,Math.round(35+coverage()*70)),n===3?'虹色のお山！':'シロップが染みた！')
           }else if(g.step===2&&milk.length){
+            g.note?.({colors:new Set(syrup.filter(Boolean).map(f=>f.id)).size,toppings:toppings.length})
             g.next(25+15*target(),target()===5?'星空ミルク！':'自分だけの模様！')
-          }else g.fx(812,431,'氷をなぞろう')
+          }else if(g.step===2){tool=-1;g.fx(812,431,'練乳をかけよう')}
+          else g.fx(812,431,'氷をなぞろう')
           return
         }
         if(g.step===1&&x<=250){
           choice=clamp(Math.round((y-165)/125),0,2);g.sfx('tap')
         }
+        if(g.step===2){
+          if(x<=254){
+            tool=clamp(Math.round((y-143)/106)-1,-1,2)
+            g.sfx('tap')
+          }else if(x>712&&y>=235&&y<375){
+            if(toppings.length)toppings.pop()
+            else{milk.length=0;hit.fill(false)}
+            g.sfx('tap');return
+          }
+        }
         held=true;point=null;spritz=false
       }
       if(!held)return
+      if(g.step===2&&tool>=0){
+        carried=[x,y]
+        if(kind==='up'){garnish(x,y);reset()}
+        return
+      }
       const inside=x>254&&x<707&&y>115&&y<394
       if(inside){
         const [a,b]=point||[x,y]
@@ -296,7 +396,7 @@ export const ice={
           return ['同じ向きにくるくる回して削ろう',amount]
         }
         const topping=g.step===2
-        stamp(c,480,338,()=>{cup(c,false);snow(c,1,syrup,milk)})
+        stamp(c,480,338,()=>{cup(c,false);decorated(c)})
         if(!topping){
           for(let j=0;j<3;j++)flavorButton(c,j,j===choice)
           note(c,'染まり '+Math.round(coverage()*100)+'％',813,205)
@@ -304,20 +404,23 @@ export const ice={
           if(!coverage())arrow(c,450,264,g.time)
           action(c,'仕上げへ',coverage()>0,g.time)
         }else{
-          note(c,'星 '+target()+' / 5',815,206,177)
+          note(c,'星 '+target()+' / 5',815,164,181)
           droplets.forEach(([x,y],j)=>{
-            if(!hit[j]){
+            if(!hit[j]&&tool===-1){
               circle(c,x,y,26,'#15296099',gold,3)
               star(c,x,y,22+3*sin(5*g.time),gold,0,5)
             }
           })
-          const X=133,Y=227
-          box(c,X-41,Y-69,82,146,27,side(c,X-41,X+41,'#c8aa6a','#fffde5','#ffed9d','#e29f30'),navy,3)
-          box(c,X-18,Y-96,36,33,8,'#e53140',navy,3)
-          box(c,X-41,Y-25,82,57,3,ruby)
-          label(c,'練乳',X,Y+3,32)
-          note(c,'星をなぞろう',X,355)
-          action(c,'完成！',milk.length>0,g.time)
+          box(c,36,100,208,86,18,tool<0?'#fff7df':'#17233bed',tool<0?gold:'#e7deb0',tool<0?5:2)
+          box(c,57,124,39,52,10,side(c,57,96,'#c8aa6a','#fffde5','#ffed9d','#e29f30'),navy,2)
+          box(c,66,111,20,13,2,'#e53140',navy,2)
+          box(c,57,141,39,20,3,ruby)
+          label(c,'練乳',166,144,29,tool<0?navy:white)
+          for(let i=0;i<3;i++)fruitPick(c,140,249+i*106,i,tool===i)
+          box(c,724,257,192,86,20,'#122344ee','#ffd8a8',2)
+          label(c,toppings.length?'１つ戻す':'練乳を消す',820,301,26,white)
+          action(c,milk.length?'完成！':tool<0?'完成！':'練乳を選ぶ',milk.length>0||tool>=0,g.time)
+          if(carried)fruit(c,tool,carried[0],carried[1]-28,-.23,1.1)
         }
         if(tip){
           const [x,y]=tip,col=topping?'#ffefbd':flavors[choice].color
@@ -329,15 +432,18 @@ export const ice={
             box(c,-17,-108,8,58,4,'#ffffffbc')
           },x>480?-.9:.9)
         }
-        return [topping?'星をなぞって練乳を描き、完成を押そう':'色を選び氷をなぞろう。できたら仕上げへ',topping?target()/5:coverage()]
+        const help=tool>=0?'氷をタップして飾ろう。最大9個まで！':target()===5?'左のトッピングを選んで飾ってみよう！':'星をつないで練乳をかけよう'
+        return [topping?help:'色を選び氷をなぞろう。できたら仕上げへ',topping?target()/5:coverage()]
       },
       serve(c,eaten){
         const fill=1-eaten/3
         stamp(c,480,326,()=>{
           cup(c,eaten===3)
+          if(fill)spoon(c,flavors[choice],g.time)
+          else stamp(c,-70,4,()=>spoon(c,flavors[choice],g.time),.6,.7)
           if(fill){
             // Sink the player's own toppings into the cup with every bite.
-            c.save();c.scale(1,fill);snow(c,1,syrup,milk);c.restore()
+            c.save();c.scale(1,fill);decorated(c,eaten);c.restore()
           }
         },0,1.1)
         if(fill)sparkles(c,g.time,480,281,259,157)
@@ -399,7 +505,29 @@ function bottle(c,f,t,open,tilt=0,volume=1,spot=false){
     label(c,'あけくち',0,-191,20)
   }
 }
-function tumbler(c,f,t,liquid,foam,guides,flow=0){
+function float(c,x,y,t,size=1){
+  stamp(c,x,y,()=>{
+    shadow(c,0,22,93,22)
+    circle(c,0,3,61,radial(c,-25,-26,85,'#fffdf9','#fff5c9','#ffe8a3','#e2a45d','#d2764a'),null,0,48)
+    for(let j=0;j<15;j++){
+      const v=j*8-56
+      circle(c,v,27+8*cos(j)+.2*v,11,grad(c,22,42,'#ffedb8','#ffe5a1','#e2935a'))
+    }
+    for(let j=0;j<96;j++){
+      const r=noise(4*j+3)**.6
+      circle(c,53*cos(j*7)*r,39*sin(j*7)*r,1.1+noise(j+7)*1.8,j%4?'#fffbee77':'#a65d291e')
+    }
+    fruit(c,0,30,-37,.24,.9)
+    star(c,-34,-28,7+sin(t*5)*3,white)
+  },0,size)
+}
+function sodaPick(c,x,y,i,selected){
+  box(c,x-116,y-43,232,86,19,selected?'#fff7db':'#112845ea',selected?gold:'#dfa877',selected?5:2)
+  if(i===1)fruit(c,1,x-75,y,0,.96)
+  else float(c,x-75,y+9,0,.52)
+  label(c,i===1?'みかん':'フロート',x+33,y+3,28,selected?navy:white)
+}
+function tumbler(c,f,t,liquid,foam,guides,flow=0,add=0){
   const w=138,top=-104,low=115,h=low-top
   const glass=side(c,-w,w,'#207088','#caffff','#73d7eb','#8ce9f3','#e5ffff','#488bb1')
   shadow(c,0,147,178,32)
@@ -441,6 +569,27 @@ function tumbler(c,f,t,liquid,foam,guides,flow=0){
   }
   circle(c,0,50,49,'#fff9e5ed',f.deep,4)
   label(c,'涼',0,52,73,f.deep)
+  for(let i=0;i<36;i++){
+    const x=(noise(i+11)-.5)*210,y=noise(i)*187-74
+    if(hypot(x,y-50)<54)continue
+    const r=1+3*noise(i+22)
+    circle(c,x,y,r,'#112a553d',null,0,r*1.4)
+    circle(c,x-.3*r,y-.5*r,r*.58,'#ffffffb4')
+  }
+  if(!guides){
+    line(c,66,-110,114,-170,'#651531',16)
+    line(c,66,-110,114,-170,'#ffeeca',13)
+    for(let j=0;j<5;j++)line(c,64+10*j,-116-12*j,76+10*j,-115-12*j,'#f13d4e',5)
+    line(c,114,-170,163,-177,'#ba1641',16)
+    line(c,114,-170,163,-177,'#ff6e83',7)
+    line(c,66,-110,12,85,'#e974905a',10)
+    if(add===2&&liquid)float(c,-26,y-7+2*sin(3*t),t,clamp(liquid*1.6))
+    if(add===1){
+      fruit(c,1,-108,-107,0,1.61)
+      path(c,[[-110,-101],[-109,-59]],null,'#fdefbe',3)
+      fruit(c,0,-67,-87,-.31,1)
+    }
+  }
 }
 function rightMeter(c,x,y,title,amount,goal=1){
   box(c,x-124,y-45,248,90,19,'#10243cef',gold,2)
@@ -542,10 +691,11 @@ function capView(c,f,t,strip,pressed){
 }
 export const drink={
   steps:['取り出し','封切り','開栓','注ぐ'],
-  how:'氷水から好きなビンを引き上げて、封を右へ。玉押しでビー玉を落とし、泡が引いたらグラスの金の線まで静かに注ごう。',
+  how:'好きなビンを引き上げて封を右へ。玉押しを長押しし、泡が引いたら金の線まで注ごう。みかんやフロートも選べるよ！',
   make(g){
     let burst=-1,index=-1,pull=0,strip=0,pressed=0,held=false,start=0,drift=0
     let speed=0,fill=0,foam=0,spilled=false,tilt=0
+    let extra=0
     function reset(){
       held=false;speed=0
       if(g.step===0&&pull<1){index=-1;pull=0}
@@ -554,11 +704,18 @@ export const drink={
     }
     function finish(){
       const quality=Math.round(100-abs(fill-.9)*218-(spilled?34:0))
+      g.note?.({flavor:index,extra})
       g.next(quality,spilled?'次はゆっくり！':quality>94?'ぴったりの一杯！':'冷え冷えの一杯！')
     }
     function pointer(kind,x,y){
       if(kind==='cancel'){reset();return}
       if(kind==='down'){
+        if((g.step===1||g.step===2)&&x>37&&x<295&&(abs(y-289)<52||abs(y-402)<52)){
+          const option=y<345?1:2
+          extra=extra===option?0:option
+          g.sfx('tap')
+          return
+        }
         if(g.step===0){
           const j=clamp(Math.round((x-220)/260),0,2)
           if(abs(x-(220+j*260))>111||y<142||y>506)return
@@ -603,7 +760,7 @@ export const drink={
       if(g.step===2&&held){
         const before=pressed
         pressed+=dt
-        if(before<.48&&pressed>=.48){g.fx(480,224,'ポン！');g.sfx('pop')}
+        if(before<.48&&pressed>=.48){g.fx(480,224,'ポン！');g.sfx('pop');g.sfx('fizz',.5)}
         if(before<1.5&&pressed>=1.5)g.sfx('bell',.45)
       }
       if(g.step!==3)return
@@ -626,6 +783,10 @@ export const drink={
         }
         if(g.step<3){
           capView(c,f,g.time,g.step===1?strip:null,pressed)
+          note(c,'トッピング',166,204,222)
+          sodaPick(c,166,289,1,extra===1)
+          sodaPick(c,166,402,2,extra===2)
+          if(extra)note(c,'もう一度で外す',166,484,226)
           if(burst>=0){
             const life=clamp((g.time-burst)/.64)
             for(let i=0;i<34;i++){
@@ -645,7 +806,7 @@ export const drink={
         shadow(c,350,461,127,22)
         stamp(c,340,312,()=>bottle(c,f,g.time,1,0,0),0,.772)
         const left=1-eaten/3
-        stamp(c,565,300,()=>tumbler(c,f,g.time,fill*left,Math.min(.07,foam)*left,false),0,1.17)
+        stamp(c,568,311,()=>tumbler(c,f,g.time,fill*left,Math.min(.07,foam)*left,false,0,extra),0,1.13)
         if(left)sparkles(c,g.time,536,300,210,142)
       }
     }

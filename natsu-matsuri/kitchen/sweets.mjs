@@ -144,9 +144,36 @@ function puff(c,image,x,y,rx,ry=rx){
   c.drawImage(image,x-rx,y-ry,2*rx,2*ry)
 }
 const earX=[388,572]
-function face(c,y,smile){
+const animals=['くま','ねこ','うさぎ']
+function animalPick(c,animal,y,on,color){
+  button(c,144,y,224,'',on)
+  const [light,mid,dark]=color
+  stamp(c,90,y+3,()=>{
+    for(const d of [-1,1]){
+      if(animal===1)path(c,[[d*30,-5],[d*27,-32],[d*6,-14]],light,dark,2)
+      else circle(c,d*18,-16,animal?8:13,mid,dark,2,animal?22:13)
+    }
+    circle(c,0,0,30,grad(c,-14,22,light,mid),dark,2,22)
+    for(const d of [-1,1])circle(c,d*11,-2,3,ink,null,0,4)
+    circle(c,0,4,3,dark,null,0,2)
+  })
+  label(c,animals[animal],187,y+2,28,on?white:ink)
+}
+function ribbon(c,x,y,shade){
+  stamp(c,x,y,()=>{
+    for(const d of [-1,1]){
+      path(c,[[0,0],[d*14,6],[d*44,36],[d*24,33],[d*19,47]],grad(c,3,48,shade,'#ad2547'),'#85274a',2)
+      path(c,[[0,0],[d*32,-29,d*49,-26,d*42,5],[d*49,34,d*19,15,0,0]],grad(c,-17,18,'#fff0b5',shade,'#9b2143'),'#92224f',2)
+      path(c,[[d*12,1],[d*33,-8,d*27,5]],null,'#85224588',4,false)
+    }
+    circle(c,0,0,14,radial(c,-5,-7,23,white,gold,'#b75733'),ink,2)
+    star(c,-5,-6,8,white)
+  },-.1)
+}
+function face(c,y,smile,animal){
   for(const d of [-1,1]){
     const x=480+d*57
+    if(animal===1)for(let i=0;i<3;i++)line(c,x+d*38,y+i*10,x+d*80,y-9+i*18,'#5a2737',3.5)
     circle(c,x+d*11,y+30,30,radial(c,x+d*11,y+29,30,'#ff4962bb','#ff899800'),null,0,18)
     if(smile){
       path(c,[[x-14,y+5],[x,y-16,x+14,y+4]],null,'#401b30',7,false)
@@ -157,17 +184,18 @@ function face(c,y,smile){
     }
     for(let i=0;i<3;i++)line(c,x+d*11+i*8-4,y+27,x+d*11+i*8-8,y+35,'#eb537d',2)
   }
-  circle(c,480,y+13,8,'#5a2336',null,0,5)
+  if(animal===0)circle(c,480,y+20,40,'#fff6d9b9',null,0,27)
+  circle(c,480,y+13,8,animal?'#d34667':'#5a2336',null,0,5)
   for(const d of [-1,1])path(c,[[480,y+13],[480+d*9,y+34,480+d*21,y+18]],null,'#4a1629',4,false)
 }
 export const cotton={
   steps:['ざらめ','巻き取り','耳づくり'],
-  how:'好きな味を長押しして量を決めよう。釜のふちをぐるぐる回して糸を巻き、両耳を作るとどうぶつわたあめに！',
+  how:'味を長押しで選んで、釜のふちを2周しよう。くま・ねこ・うさぎから好きな形を選んで、左右の耳を仕上げよう！',
   make(g){
     let flavor=0,dose=0,presstime=null,cloudImage
     let last=null,angle=PI*1.25,turn=0,effort=0,outside=-1,lap=0
     const ears=[0,0]
-    let ear=-1
+    let ear=-1,animal=0
     const seconds=()=>g.time-presstime
     function wind(x,y){
       const dx=(x-480)/300,dy=(y-304)/126
@@ -204,6 +232,11 @@ export const cotton={
         }else if(g.step===1){
           held=true;last=null;wind(x,y);g.sfx('cook',.45)
         }else{
+          if(x>=25&&x<=265){
+            const selected=choice(x,y)
+            if(selected>=0){animal=selected;g.sfx('tap')}
+            return
+          }
           ear=earX.findIndex((ax,i)=>!ears[i]&&hypot(x-ax,y-177)<91)
           if(ear>=0){presstime=g.time;g.sfx('tap')}
         }
@@ -223,6 +256,7 @@ export const cotton={
           ears[ear]=clamp(dt/1.36)
           if(ears.every(Boolean)){
             const score=(quality(ears[0]-.7,.13)+quality(ears[1]-.7,.13))/2
+            g.note?.({flavor,animal})
             g.next(Math.round(score),score>80?'お耳がそろった！':'かわいくできた！')
           }else{g.sfx('pop');g.fx(earX[ear],165,'ふわっ')}
           ear=-1
@@ -292,8 +326,11 @@ export const cotton={
     }
     function cottonArt(c,eaten,active){
       const t=g.time,fluff=.91+dose*.12,shade=flavors[flavor][3]
+      const colors=flavors[flavor].slice(1)
       shadow(c,478,468,161,27)
       bamboo(c,480,305,480,476,16)
+      if(active&&ear<0)for(let i=0;i<3;i++)animalPick(c,i,166+i*135,i===animal,colors)
+      if(!active)ribbon(c,480,440,flavors[(flavor+1)%3][2])
       if(eaten===3)return
       if(!active&&eaten===0)glisten(c,t)
       c.save()
@@ -305,15 +342,30 @@ export const cotton={
       }
       const current=ear>=0?clamp(seconds()/1.36):0
       for(let j=0;j<2;j++){
-        const u=j===ear?current:ears[j],x=earX[j],y=189
+        const u=j===ear?current:ears[j],x=earX[j],y=201
         if(u){
-          const h=29+64*u
-          puff(c,cloudImage,x,y,76,h)
-          circle(c,x,y,29,shade+'77',null,0,h*.52)
+          const h=29+64*u,d=j?1:-1
+          if(animal===1){
+            stamp(c,x,y+10,()=>{
+              path(c,[[-68,68],[-44,6,-24,-h+8,7,-h-20],[15,-h-30,27,-h-26,30,-h+4],[48,16,40,55,32,75]],
+                grad(c,-h,58,colors[0],colors[1],shade),colors[1],4)
+              path(c,[[-30,26],[13,-h,25,-h-4,20,25]],grad(c,-h,34,'#ff8999','#ffddca'))
+              for(let k=0;k<65;k++)circle(c,15+noise(k+7)*18-k*.65,-h+1.4*k,noise(k)*2.7,'#ffffff6b')
+            },d*.16)
+          }else if(animal===2){
+            stamp(c,x+d*4,y,()=>{
+              puff(c,cloudImage,0,0,54,h+33)
+              circle(c,0,0,22,'#ff9ba8cc',null,0,h*.83)
+              circle(c,-7,-16,6,'#fff6',null,0,h*.38)
+            },d*.32)
+          }else{
+            puff(c,cloudImage,x,y,76,h)
+            circle(c,x,y,29,shade+'77',null,0,h*.52)
+          }
         }
       }
       puff(c,cloudImage,480,316,170*fluff,148*fluff)
-      face(c,316,eaten||ears.every(Boolean))
+      face(c,316,eaten||ears.every(Boolean),animal)
       bloom(c,579,260,25,shade,.33)
       bloom(c,553,239,13,white,.74)
       c.restore()
@@ -334,7 +386,9 @@ export const cotton={
           target(c,x,321,220,current,.57,.83)
           caption(c,x+110,238,current<.57?'そのまま':current>.83?'大きめ！':'離そう！',current>.57?mint:gold)
         }else{
-          for(const j of [0,1])if(!ears[j])arrow(c,j?706:254,174,PI*j,t)
+          caption(c,792,220,'耳のかたち',white,185)
+          caption(c,792,285,animals[animal],gold,171)
+          for(const j of [0,1])if(!ears[j])arrow(c,j?677:285,174,PI*j,t)
         }
       }
     }
@@ -344,7 +398,7 @@ export const cotton={
         if(g.step===0)return pour(c)
         if(g.step===1)return wrapping(c)
         cottonArt(c,0,true)
-        return [ear<0?'左右の耳を１つずつ長押し。緑で離そう':seconds()>.77?'指を離して耳をつけよう！':'緑までそのまま！',ears.filter(Boolean).length/2]
+        return [ear<0?'動物を選んで左右の耳を１つずつ長押し！':seconds()>.77?'指を離して耳をつけよう！':'緑までそのまま！',ears.filter(Boolean).length/2]
       },
       serve(c,eaten){cottonArt(c,eaten,false)}
     }
@@ -416,10 +470,20 @@ function skin(c,s,u){
 }
 function platter(c){
   shadow(c,480,327,306,209)
+  stamp(c,480,300,()=>{
+    box(c,-197,-181,394,362,14,grad(c,-174,174,'#102547','#205879','#143355'),gold,4)
+    waves(c,-191,-175,382,350,'#faf2c047',30)
+  },.21)
   box(c,281,105,398,394,64,grad(c,105,500,'#fffff8','#dfbc89','#ffa969'),ink,5)
   box(c,293,118,374,367,55,'#fff0be','#be7645',3)
   box(c,299,124,362,355,53,'#fff7da','#d39e6d',2)
-  for(let i=0;i<4;i++)bloom(c,i<2?349:608,i%2?430:174,23,'#ffc6a8',i)
+  box(c,316,138,328,327,43,radial(c,444,239,240,'#fffef3','#fff8e5','#fff2d4','#f2dcb1'),'#f5d7a3',2)
+  for(let i=0;i<4;i++){
+    const x=i<2?348:612,y=i%2?430:174
+    bloom(c,x,y,23,'#ffa9a0',i)
+    bloom(c,x+(i<2?32:-32),y-14,11,'#ffc382',i)
+    bloom(c,x+7,y+(i%2?-38:38),14,'#ffc7af',i)
+  }
 }
 export const banana={
   steps:['皮むき','竹ぐし','ひたす','飾り'],
@@ -434,6 +498,24 @@ export const banana={
     const mask=document.createElement('canvas').getContext('2d')
     mask.translate(100,170);bananaPath(mask)
     const painted=new Set(),options=new Set()
+    // Keep a short stroke history, never a bitmap for every pointer move.
+    const history=[]
+    let dirty=false
+    function remember(){
+      if(history.length===6)history.shift()
+      const image=document.createElement('canvas')
+      image.width=sheet.width;image.height=sheet.height
+      image.getContext('2d').drawImage(sheet,0,0)
+      history.push({image,marks:[...painted],pens:[...options]})
+    }
+    function undo(){
+      const last=history.pop()
+      if(!last)return
+      clear()
+      paint.drawImage(last.image,-100,-170)
+      for(const n of last.marks)painted.add(n)
+      for(const n of last.pens)options.add(n)
+    }
     const clear=()=>{
       paint.clearRect(-100,-170,230,400)
       painted.clear();options.clear();brush=null
@@ -445,6 +527,7 @@ export const banana={
       const dx=brush?u-brush.x:0,dy=brush?v-brush.y:0
       const distance=hypot(dx,dy),spacing=[4,26,8][pen]
       if(brush&&distance<spacing)return
+      if(!dirty){remember();dirty=true}
       const count=1+Math.floor(distance/spacing)
       for(let i=0;i<count;i++){
         const ax=u-dx*i/count,ay=v-dy*i/count
@@ -492,11 +575,17 @@ export const banana={
           if(i>=0){pen=i;g.sfx('tap');return}
           if(x>=690&&x<=915&&abs(y-434)<51){
             if(!painted.size){g.fx(484,253,'先に飾ろう');return}
+            g.note?.({flavor,pens:options.size})
             g.next(artistry(),artistry()>=80?'デコの名人！':'おいしくできた！')
             return
           }
-          if(x>=690&&x<=915&&abs(y-321)<50){clear();g.sfx('tap');return}
-          start={x,y};brush=null;decorate(x,y);g.sfx('pop',.65)
+          if(x>=690&&x<=915&&abs(y-321)<50){undo();g.sfx('tap');return}
+          if(x>=690&&x<=915&&abs(y-207)<44){
+            if(painted.size){remember();clear();g.sfx('tap')}
+            return
+          }
+          if(x<303||x>665)return
+          start={x,y};brush=null;dirty=false;decorate(x,y);g.sfx('pop',.65)
         }
       }else if(start){
         const up=kind==='up'
@@ -583,6 +672,12 @@ export const banana={
       const Y=341,x=553,r=235,u=submerged?depth:0
       kettle(c,x,Y,r,85,radial(c,-43,-30,255,shine,mid,dark))
       spiral(c,x,Y,202,56,0,6.2,shine+'b3',4)
+      for(let j=0;j<28;j++){
+        const dy=(noise(j)-.5)*109
+        const dx=sin(j*11+t*.48)*Math.sqrt(1-(dy/56)**2)*183
+        const v=(t*.9+noise(j+21))%1
+        circle(c,x+dx,Y+dy,1+v*7,dark+'88',shine+'90',1,1+v*3)
+      }
       c.save()
       c.beginPath();c.rect(300,0,620,Y);c.clip()
       stamp(c,x,214+239*u,()=>{
@@ -592,6 +687,11 @@ export const banana={
       if(u>.27)hand(c,x-22,65+u*206,-.28,.9)
       c.restore()
       if(u>.08){
+        for(let j=0;j<16;j++){
+          const k=(t*2+noise(j))%1
+          const h=89*u*noise(j+15)
+          circle(c,x+(j%2?1:-1)*(30+k*(60+noise(j+26)*39)),Y-4*h*k*(1-k),2+5*noise(j+9),mid,shine,1.3)
+        }
         for(let j=0;j<3;j++){
           const p=(t*1.4+j*.33)%1
           c.globalAlpha=1-p
@@ -612,7 +712,22 @@ export const banana={
       }
       shadow(c,478,468,134,25)
       bamboo(c,480+offset,430,480+offset,483,18)
+      if(!editing){
+        for(let j=0;j<22;j++){
+          const dir=j%2?1:-1,x=480+dir*(82+noise(j+3)*43),y=201+noise(j+21)*207
+          if(options.has(2))sprinkle(c,x,y,j)
+          else circle(c,x,y,noise(j)*4+2,chocolate[flavor][2],chocolate[flavor][1],1)
+        }
+      }
       if(eaten===3)return
+      // Follow the bend of the fruit with a soft contact shadow.
+      c.save();c.globalAlpha=.55
+      for(let j=0;j<24;j++){
+        if(j<eaten*8)continue
+        const y=143+j*13.4
+        shadow(c,495+.0017*(y-331)**2,y,75,34)
+      }
+      c.restore()
       stamp(c,480,270,()=>{
         if(eaten){
           const edge=-148+eaten*116
@@ -639,12 +754,25 @@ export const banana={
         }else if(i===1)heart(c,96,y)
         else for(let j=0;j<12;j++)sprinkle(c,89+14*cos(j*7.67),y+25*sin(j*4.23),j)
       }
-      caption(c,797,151,'飾ったところ',white,209)
-      caption(c,797,215,painted.size+' / 6',painted.size===6?mint:gold,147)
-      for(let i=0;i<6;i++)star(c,688+i*43,261,13,painted.has(i)?gold:'#301b25a1')
-      button(c,797,326,205,'消す',false)
+      for(let i=0;i<6;i++){
+        star(c,694+i*42,121,21,ink)
+        star(c,694+i*42,121,16,painted.has(i)?gold:'#886c60')
+      }
+      button(c,797,207,205,'全て消す',false,painted.size>0)
+      button(c,797,326,205,'１つ戻す',false,history.length>0)
       button(c,797,434,205,'できあがり',painted.size>0,painted.size>0)
-      if(brush)embers(c,480+brush.x,270+brush.y,g.time,white)
+      if(brush){
+        const x=480+brush.x*1.075,y=270+brush.y*1.075
+        embers(c,x,y,g.time,white)
+        if(pen===0){
+          const sauce=flavor===2?'#7d341e':'#fff9dd'
+          stamp(c,x,y,()=>{
+            path(c,[[0,0],[-32,-100],[31,-100]],side(c,-30,30,'#ac6c52',sauce,'#febe97'),ink,2)
+            box(c,-36,-115,72,19,7,'#e74949',ink,2)
+            path(c,[[-4,-26],[0,-9],[4,-26]],null,white,3)
+          },y<205?2.18:.81,.79)
+        }
+      }
       return [painted.size?'色を変えて飾ろう。できたら右下へ！':'左で飾りを選び、上から下まで描こう',artistry()/100]
     }
     return {

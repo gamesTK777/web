@@ -1,4 +1,4 @@
-import {beat,performanceMode,syncDance} from './sound.mjs?v=5'
+import {beat,performanceMode,syncDance} from './sound.mjs?v=9'
 
 export const shows={
   bon:{how:'「宵まつり音頭」に合わせ、金の輪が太鼓と重なったらタップ！',max:300,duration:28*beat},

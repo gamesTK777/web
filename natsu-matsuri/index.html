@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b142c">
   <title>宵まつり｜TK777 ARCADE</title>
-  <meta name="description" content="2,000円を手に、提灯の灯る3Dの夏祭りへ。金魚すくい、射的、屋台グルメ、盆踊りに花火。今夜のお祭りを遊び尽くそう！">
+  <meta name="description" content="2,000円を手に、提灯の灯る3Dの夏祭りへ。金魚すくい、射的、手作りグルメや屋台のおしごと、盆踊りに花火。今夜のお祭りを遊び尽くそう！">
   <link rel="preload" href="art/cover.webp?v=4" as="image">
   <link rel="preload" href="art/brush.woff2?v=3" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="kitchen/shop.css?v=9">
   <link rel="icon" href="art/lamp.svg">
-  <link rel="stylesheet" href="festival.css?v=8">
+  <link rel="stylesheet" href="festival.css?v=9">
 </head>
 <body data-screen="title">
   <svg hidden xmlns="http://www.w3.org/2000/svg">
@@ -31,6 +32,7 @@
       <div class="romaji">YOI MATSURI</div>
       <div id="best"></div>
       <button id="start" class="main-btn" disabled>準備中…</button>
+      <button id="workBtn" class="glass"><span class="fans" aria-hidden="true"><span class="customer" style="--gx:0%;--gy:0%"></span><span class="customer" style="--gx:50%;--gy:100%"></span><span class="customer" style="--gx:50%;--gy:0%"></span></span>屋台のおしごと<span>›</span></button>
       <div class="subnav">
         <button id="kitchenBtn" class="glass"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h20a10 11 0 0 1-20 0M8 22h8M7 9c-3-3 3-4 0-7M12 9c-3-3 3-4 0-7M17 9c-3-3 3-4 0-7"/></svg>屋台で料理</button>
         <button data-cmd="help" id="help">遊び方</button>
@@ -71,6 +73,6 @@
   </div>
   <div id="layer" hidden><section id="card" role="dialog" aria-modal="true" aria-labelledby="heading"></section></div>
   <noscript>JavaScriptを有効にすると遊べます。</noscript>
-  <script type="module" src="main.mjs?v=8"></script>
+  <script type="module" src="main.mjs?v=9"></script>
 </body>
 </html>

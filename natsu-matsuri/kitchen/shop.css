@@ -1,0 +1,173 @@
+/* The stall's order book is independent of the 3D view and the festival HUD. */
+.customer{display:block;position:relative;background:#231636 url(../art/kitchen/guests.webp?v=9) var(--gx) var(--gy)/300% 200% no-repeat;aspect-ratio:1;flex:none;border-radius:50%;box-shadow:0 0 0 2px #ffe7a6,0 0 0 3px #913522a1,0 4px 9px #39191c38}
+#card .jobs{display:flex;align-items:center;justify-content:center;gap:28px;width:100%;padding:12px 20px;margin:6px 0 15px;border-radius:12px;color:#fff4d9;border:1px solid #862e28;outline:1px solid #f6c27c99;outline-offset:-5px;box-shadow:0 3px 5px #65251d38;background:radial-gradient(circle at 10% 120%,#ffb63955,transparent 40%),repeating-radial-gradient(circle at 80% 210%,transparent 0 10px,#fff0bb12 11px,transparent 12px),linear-gradient(117deg,#831427,#ce4024 62%,#771129);font:bold 21px/1.35 "Yu Gothic UI",sans-serif;letter-spacing:.07em}
+#card .jobs b{font:700 17px Georgia,sans-serif;background:#32142961;border-radius:25px;padding:7px 13px;white-space:nowrap}
+.jobs small{display:block;color:#ffdf91;font-size:14px;letter-spacing:.02em}
+.fans{display:flex;margin-left:8px}
+.fans .customer{width:54px;margin-left:-10px}
+.fans .customer:nth-child(2){scale:1.1;z-index:1}
+.menuFoot,.jobTrack,.changeTray,.gift{display:flex;align-items:center;gap:8px;justify-content:center}
+.menuFoot{justify-content:space-between;font-size:14px;color:#795139;margin-top:12px}
+#card .changeTray{color:#712c27;background:#fff7d8;border:1px solid #bc8662;padding:5px 14px;font-weight:700;border-radius:24px;min-height:42px}
+.dishColor{display:block;width:30px;aspect-ratio:1.45;transform:rotate(-8deg);border:2px solid var(--rim);outline:1px solid #f9de8e;outline-offset:-4px;background:var(--color);box-shadow:0 2px 4px #320d2155;border-radius:15%}
+#card.cabinet{width:min(620px,100%)}
+.patterns{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:14px 0 20px}
+#card .patterns button{display:grid;justify-items:center;flex:1 1 28%;font-size:15px;padding:12px 5px 6px;min-width:105px;color:#422239;border:1px solid #cfaa77;background:#fffbf1}
+.patterns .dishColor{width:min(85%,104px);margin:5px 0 13px;background:repeating-radial-gradient(circle at 50% 125%,var(--color) 0 6px,var(--rim) 7px 9px)}
+.patterns .pat1,.patterns .pat4{background:repeating-conic-gradient(var(--color) 0 9deg,var(--rim) 10deg 15deg)}
+.patterns .pat2{background:radial-gradient(#ffe1d7 18%,transparent 19%) 2px 2px /14px 14px var(--color)}
+.patterns .pat3{background:repeating-linear-gradient(60deg,var(--color) 0 6px,var(--rim) 7px 9px)}
+.patterns button:disabled{opacity:.72}
+#card .patterns [aria-pressed=true],#card .ticketTabs [aria-pressed=true]{color:white;background:#a73120;border-color:#82301b}
+.jobTrack{padding:8px 4px;margin:0 0 12px;background:#f0d29955;border-block:1px solid #c1965c77;font-size:15px;color:#893621;gap:14px}
+.jobTrack meter{width:24%;accent-color:#ce4223}
+.jobTrack meter::-webkit-meter-optimum-value{background:#b63420}
+.customers{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}
+#card .job{display:flex;position:relative;align-items:center;gap:12px;background:linear-gradient(125deg,#fff3d3,#fffdf6 62%);border:1px solid #ce9f71;padding:13px;box-shadow:0 3px 8px #4f0b2520;color:#412032;text-align:left;line-height:1.4}
+#card .job:hover{color:#8c2d1c;transform:translateY(-1px)}
+.job .customer{width:45%;border-radius:11px}
+.jobLabel{flex:1}
+.jobLabel b{display:block;font-size:clamp(15px,2.1vw,18px);margin-bottom:10px}
+.jobLabel small{font-size:14px;color:#9e4528}
+.stampLine{display:flex;gap:5px}
+.stampLine i{display:grid;place-items:center;font:bold 13px/1 Georgia,serif;background:#f4e6cc;color:#98704d;width:24px;aspect-ratio:1;border:1px dashed #c29964;border-radius:50%}
+.stampLine .inked,.allDone{background:#bf3d21;color:#fff0b7;border:1px solid #a53e26;transform:rotate(-10deg)}
+.allDone{position:absolute;font-size:12px;top:3px;left:2px;border-radius:4px;padding:1px 6px}
+#card.jobMenu p{margin-bottom:0}
+.ticketGrid,.response{display:flex;gap:18px;align-items:center;text-align:left;margin:12px 0 16px}
+#card.ticket,#card.orderResult{width:min(540px,100%)}
+.ticketGrid .customer{width:34%;border-radius:20px;overflow:hidden}
+.ticketGrid .customer span{position:absolute;bottom:0;width:100%;text-align:center;padding:19px 0 4px;font-size:15px;color:#ffe7ad;font-weight:bold;background:linear-gradient(transparent,#240e21ed)}
+.bubble{position:relative;background:#fffefa;border:1px solid #e2be8a;border-radius:17px;padding:15px;flex:1;line-height:1.55;font-weight:600;text-wrap:pretty}
+.bubble:before{content:"";position:absolute;left:-8px;top:42%;width:13px;height:13px;background:#fffefa;border:1px solid #e2be8a;border-width:0 0 1px 1px;transform:rotate(45deg)}
+.request{display:flex;align-items:center;justify-content:space-evenly;gap:6px;color:#fff9e6;border-radius:9px;padding:10px 8px;background:#2c233c;font-size:18px}
+.request strong{color:#ffce7b;font-size:16px}
+#card .serveHelp{font-size:15px;color:#724331;margin:9px 0 15px;text-wrap:balance}
+.ticketTabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#card .ticketTabs button{padding:6px;color:#67261d;background:#fff9e7;border:1px solid #ca9a5d;line-height:1.4}
+.ticketTabs button small{display:block}
+.ticketTabs button:disabled{opacity:.65}
+.servingOrder #kitchenNav strong{display:flex;align-items:center;gap:10px;letter-spacing:0;line-height:1.26;text-align:center;font-size:18px}
+.servingOrder #kitchenNav small{display:block;color:var(--gold);font-size:14px}
+.servingOrder #kitchenNav .customer{width:42px}
+.response .customer{width:20%}
+.receipt{display:flex;align-items:center;gap:14px;margin:14px 0;justify-content:center;text-align:left}
+.receipt img{width:49%;box-shadow:0 2px 10px #31212033;transform:rotate(-3deg);border:4px solid white}
+.receipt b,.receipt span{display:block}
+.receipt span{font-size:14px;color:#7e4737}
+.receipt a{font-size:14px;color:#9f261b!important;text-decoration:underline;font-weight:bold;padding:6px 0;display:inline-block}
+.gift{background:#ffdf92;padding:8px 5px;border-radius:9px;font-size:14px;font-weight:bold;color:#832e19}
+@media(prefers-reduced-motion:no-preference){
+ .celebrate .response .customer{animation:glad .56s ease-in-out 2}
+ .ticketGrid .customer{animation:appear .32s ease-out}
+ .jobMenu .job{animation:appear .25s ease-out both}
+ .jobMenu .job:nth-child(n+4){animation-delay:.09s}
+ .gift .dishColor{animation:press .45s ease-out}
+ @keyframes glad{50%{transform:translateY(-7px) rotate(5deg)}}
+ @keyframes appear{from{transform:translateY(7px);opacity:.1}}
+}
+@media(max-width:710px){
+ #card .jobs{padding:10px 8px;gap:10px;letter-spacing:0;font-size:17px;margin:0 0 9px}
+ .jobs small{font-size:12px}
+ #card .jobs b{font-size:13px;padding:6px}
+ .fans .customer{width:36px}
+ .fans .customer:last-child{display:none}
+ .menuFoot{margin:8px 0 0;font-size:12px;gap:2px}
+ #card .changeTray{padding:4px 8px}
+ .customers{grid-template-columns:repeat(2,1fr);gap:7px}
+ #card .job{padding:9px;gap:7px}
+ .job .customer{width:42%;border-radius:50%}
+ .jobLabel b{font-size:14px;margin-bottom:5px}
+ .stampLine{gap:3px}
+ .stampLine i{width:19px;font-size:12px}
+ .jobTrack{gap:7px;font-size:13px;margin-bottom:8px}
+ .jobTrack meter{width:15%}
+ .ticketGrid,.response{gap:12px}
+ .request{font-size:16px}
+ .bubble{font-size:15px;padding:10px}
+ #card .actions button{padding-inline:10px}
+ .servingOrder #kitchenNav strong{font-size:15px;gap:6px}
+ .servingOrder #kitchenNav .customer{width:35px}
+ .servingOrder #kitchenNav small{font-size:13px}
+ .receipt{gap:7px;font-size:14px}
+}
+@media(max-width:370px){
+ .jobTrack meter,.servingOrder #kitchenNav .customer,.fans .customer:nth-child(2){display:none}
+ .menuFoot{font-size:11px}
+ #card .job{flex-direction:column;text-align:center}
+ .stampLine{justify-content:center}
+}
+@media(max-height:560px) and (orientation:landscape){
+ #card .jobs{margin:0 0 6px;padding:5px;gap:16px;font-size:15px}
+ .jobs small,.menuFoot>span,#card.jobMenu p{display:none}
+ .fans .customer{width:30px}
+ #card .jobs b{font-size:13px;padding:4px 10px}
+ .kitchenMenu .dir-top{padding-right:136px}
+ #card .menuFoot{position:absolute;top:14px;right:14px;margin:0}
+ #card .changeTray{font-size:13px}
+ #card .dish img{height:19dvh}
+ .customers{grid-template-columns:repeat(3,1fr);gap:7px}
+ #card .job{padding:9px}
+ .job .customer{width:min(35%,21dvh)}
+ .jobTrack{padding:3px;margin-bottom:8px}
+ #card.jobMenu{width:min(760px,100%);padding:10px 14px}
+ #card.ticket,#card.orderResult{width:min(680px,100%);display:grid;grid-template-columns:45% 1fr;gap:6px 14px;align-items:center}
+ #card.ticket .eyebrow,#card.orderResult .eyebrow{display:none}
+ .ticketGrid,.response{flex-direction:column;grid-column:1;grid-row:1/6;gap:7px;margin:5px 0;align-self:center}
+ .ticketGrid .customer,.response .customer{width:min(49%,34dvh)}
+ .bubble{padding:9px;font-size:14px}
+ .bubble:before{display:none}
+ .request{padding:6px 4px;font-size:15px}
+ .servingOrder #kitchenNav .customer{width:35px}
+ .servingOrder #kitchenNav strong{font-size:16px}
+ #card .serveHelp{margin:2px 0}
+ #card .ticketTabs button{font-size:14px;padding:3px}
+ .receipt{margin:4px auto}
+ #card.orderResult .actions,#card.ticket .actions{flex-wrap:nowrap;margin-top:5px}
+ #card.orderResult .actions button,#card.ticket .actions button{padding-inline:6px;font-size:14px;min-height:40px}
+}
+.foodModes{display:flex;gap:8px;margin-top:9px;align-items:stretch}
+.foodModes .minor{padding:7px;flex:1;font-size:14px;line-height:1.35}
+#card .foodModes .orderHere{display:flex;align-items:center;justify-content:center;gap:10px;line-height:1.3;background:#3b2741;color:#ffefd3;flex:1;padding:7px;font-size:15px}
+.foodModes .customer{width:33px}
+.orderHere small{display:block;color:#ffc47b}
+#card .orderInfo{margin:8px 0;font-size:13px;color:#923327}
+#card.orderResult #jobsBack{min-height:38px;margin-top:8px;padding:5px 12px;font-size:14px}
+#hud:not([hidden])~#layer #card.ticket,#hud:not([hidden])~#layer #card.orderResult{padding-block:16px}
+body.servingOrder #hud:not([hidden])~#stall #stallName{order:-1;font:700 15px sans-serif;letter-spacing:.02em;padding:8px 18px;border-color:var(--line);color:var(--gold)}
+@media(max-height:560px) and (orientation:landscape){
+ body.servingOrder #hud:not([hidden])~#stall #stallName{display:block;padding:3px 10px;font-size:13px}
+ body.servingOrder #hud:not([hidden])~#stall{gap:4px;--space:calc(100dvh - var(--top) - var(--bar) - var(--bottom) - 39px)}
+ .foodModes{margin-top:6px}
+ #card .foodModes .orderHere{font-size:13px}
+ #card .orderInfo{font-size:12px;margin:0}
+ #card.orderResult #jobsBack{margin:0;min-height:30px}
+}
+#workBtn{width:clamp(275px,24vw,445px);border:1px solid #ffd884ad;background:linear-gradient(115deg,#122138e6,#3a2037f7);margin:13px auto 0;gap:13px;padding:10px 9px;font-weight:bold;font-size:clamp(16px,1.34vw,23px);text-shadow:0 1px 3px #290f0b}
+#workBtn .customer{width:clamp(32px,2.45vw,40px)}
+#workBtn>span:last-child{color:var(--gold);font-size:21px}
+#workBtn+.subnav{margin-top:10px}
+.ribbon{margin-top:12px;padding:10px 3px;color:#ffedba;text-align:center;font-weight:bold;border-radius:7px;background:linear-gradient(110deg,#551529,#c04825,#571532);outline:1px solid #eeb857;outline-offset:-4px}
+#card.allOrders{background:radial-gradient(ellipse at top,#fffdf0 20%,#ffedb3 75%,#e8ad42);box-shadow:0 0 60px #ffba5388,inset 0 0 0 5px #fffbeb,inset 0 0 0 6px #d2752f}
+#card.allOrders h2{color:#a23018}
+@media(orientation:portrait){
+ #workBtn{width:min(330px,76vw);margin-top:9px}
+ .copy{padding-bottom:max(3svh,env(safe-area-inset-bottom))}
+}
+@media(orientation:landscape) and (max-height:560px){
+ #workBtn{margin-top:7px;width:220px;padding:6px 0;gap:8px;font-size:15px}
+ #workBtn .customer{width:25px}
+ #workBtn+.subnav{margin-top:7px}
+ .copy{padding-top:26px}
+ #best:empty{height:4vh}
+ .ribbon{margin:4px 0 0;font-size:13px;padding:6px}
+}
+@media(max-height:360px) and (orientation:landscape){
+ #best:empty{height:5px}
+ .copy{padding-top:12px}
+ .subtitle{display:none}
+}
+@media(max-height:700px) and (orientation:portrait){
+ #best:empty{height:2svh}
+ #workBtn{padding-block:6px}
+}

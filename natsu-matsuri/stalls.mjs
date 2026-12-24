@@ -1,11 +1,10 @@
 import * as T from './vendor/three.module.min.js'
-import {texture,haze,shade} from './materials.mjs'
+import {texture,haze,shade} from './materials.mjs?v=9'
 
 // Fittings are in stall-local coordinates. The serving edge is at z=.84,
 // the host stands at -.26, and the rear display shelves end at -1.5.
 export function stockroom({part,box,flat,light,bulb,rod,timber,ivory,gold,shadow}){
   const band=new T.TorusGeometry(.5,.048,5,24)
-  const noodle=new T.TorusGeometry(.5,.022,5,30)
   const row=['#fc5449','#ffb852','#61d797','#57abeb','#fc82a7','#f8ecd3']
   const amber=shade(null,{color:'#f08a35'})
   const panel=shade(texture(768,384,c=>{
@@ -100,37 +99,8 @@ export function stockroom({part,box,flat,light,bulb,rod,timber,ivory,gold,shadow
         part(g,band,row[j],x-.036,1.515,.314-j*.05,.212,.212,.216)
       }
     }
-    if(b.id==='banana'||b.id==='cotton'){
-      const banana=b.id==='banana'
-      for(let j of [-3,-2,2,3]){
-        const x=j*.34
-        if(banana){
-          for(let r=0;r<21;r++){
-            const a=2.37*r,y=.14*Math.sin(r*3.57),radius=.061*Math.sqrt(1-(y/.205)**2)
-            box(g,row[r%6],x+radius*Math.cos(a)-.15*y,1.48+y,.1+radius*Math.sin(a)+.13*y,.012,.024,.009,0,a,r)
-          }
-        }else{
-          for(let i=0;i<7;i++)part(g,bulb,['#ffbccc','#fff1ce','#bdf2ff'][Math.abs(j%3)],x+Math.cos(i*3)*.068,1.48+.099*Math.sin(i*2),.092+.076*Math.sin(i*3),.244,.234,.222)
-        }
-      }
-    }
     if(b.id==='ring'){
       for(let j=0;j<5;j++)part(g,band,row[j],-.88,1.045+j*.043,.32,.392,.392,.392,Math.PI/2)
-    }
-    if(b.id==='ice'){
-      for(let j=-1;j<=1;j++){
-        const x=j*.57
-        part(g,rod,'#faffec',x,1.104,.38,.315,.17,.315)
-        part(g,bulb,'#e4fdff',x,1.235,.38,.376,.328,.376)
-        part(g,bulb,row[j+1],x,1.308,.38,.327,.19,.31)
-        part(g,rod,'#fffddd',x+.139,1.376,.39,.018,.274,.018,0,0,-.42)
-      }
-    }
-    if(b.id==='yaki'){
-      for(let j=0;j<30;j++){
-        const x=.34*Math.cos(j*2.8)-.23+j*.001
-        part(g,noodle,j%6?(j%2?'#d98238':'#f1ad64'):'#8acf52',x,1.134+j*.002,.18+Math.sin(j)*.165,.523,.383,.394,Math.PI/2,.04*Math.sin(j),j*.4)
-      }
     }
   }
 }

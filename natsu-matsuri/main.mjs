@@ -1,14 +1,15 @@
-import {tako,yaki} from './kitchen/hot.mjs?v=8'
-import {cotton,banana} from './kitchen/sweets.mjs?v=8'
-import {ice,drink} from './kitchen/cold.mjs?v=8'
-import {createCooking} from './kitchen/service.mjs?v=8'
+import {openCounter} from './kitchen/counter.mjs?v=9'
+import {tako,yaki} from './kitchen/hot.mjs?v=9'
+import {cotton,banana} from './kitchen/sweets.mjs?v=9'
+import {ice,drink} from './kitchen/cold.mjs?v=9'
+import {createCooking} from './kitchen/service.mjs?v=9'
 import {loadEntry,updateEntry} from './kitchen/notebook.mjs?v=8'
 import {readAlbum,medal,register,maximum} from './album.mjs?v=7'
 import {booths,lookup,minimum,reason,pay,finish,timeBonus,newTrip} from './festival.mjs'
 import {createGame,rules} from './games.mjs?v=7'
 import {createFood,foods} from './food.mjs?v=8'
-import {createShow,shows} from './show.mjs?v=7'
-import {unlock,setAudio,sfx,ambience,prepareSong} from './sound.mjs?v=5'
+import {createShow,shows} from './show.mjs?v=9'
+import {unlock,setAudio,sfx,ambience,prepareSong} from './sound.mjs?v=9'
 
 const $=q=>document.querySelector(q), hud=$('#hud'), map=$('#world'), pad=$('#stick')
 const layer=$('#layer'), card=$('#card'), canvas=$('#activity'), ctx=canvas.getContext('2d')
@@ -53,7 +54,7 @@ function change(name){
   if(name==='event')hint('','')
   hud.hidden=name==='title'||!trip
   $('#kitchenNav').hidden=true
-  document.body.classList.remove('cooking')
+  document.body.classList.remove('cooking','servingOrder')
   layer.hidden=true;card.replaceChildren()
   layer.classList.remove('live');$('#stall').classList.remove('live')
   clearControls()
@@ -79,7 +80,7 @@ async function start(){
   loading=true;$('#start').disabled=true;$('#start').textContent='提灯を灯しています…'
   try{
     if(!world){
-      const [,module]=await Promise.all([document.fonts.load('32px Matsuri'),import('./world.mjs?v=7')])
+      const [,module]=await Promise.all([document.fonts.load('32px Matsuri'),import('./world.mjs?v=9')])
       world=await module.createWorld(map)
     }
     world.reset();world.render()
@@ -101,14 +102,14 @@ function help(){
   panel('','遊び方',`<div class="instructions"><p><em>所持金2,000円、体力はハート3個。</em><br>屋台を選んで遊び、ポイントを集めよう。残金が100円を下回ると、最後の体験が終わった時点で集計します。</p>
     <p>左下の丸かWASD・矢印キーで歩き、画面をドラッグして見回します。右上のメニューの「操作設定」で左右・上下の視点移動を別々に反転できます。道をタップして移動したり、屋台を直接選んだりできます。「会場案内」からは全店へひとっ飛び。</p>
     <p><em>お腹がすいたら</em><br>料理を作り、3口食べると体力が回復します。「店主におまかせ」では手伝うほど調理が早くなります。体力ゼロのときは無料で15秒休んでハートを1個戻せます。</p>
-    <p><em>屋台で料理</em><br>タイトルから6品を無料で練習できます。工程ごとの平均点で採点し、80点以上で名人です。練習中は所持金や体力が変わらず、縁日手帖の訪問数にも入りません。</p>
+    <p><em>屋台で料理</em><br>タイトルから6品を無料で練習できます。工程ごとの平均点で採点し、80点以上で名人です。練習や「屋台のおしごと」は所持金・体力・縁日手帖の訪問数に影響しません。</p><p><em>屋台のおしごと</em><br>「屋台で料理」や会場の食べ物屋台から注文を選び、指定の味や飾りと目標点を両方満たしたら成功。完成した料理をタップして手渡そう。注文を1・6・12・18件達成すると新しいお盆が使えるようになります。</p>
     <p><em>やぐらと川辺</em><br>盆踊りは太鼓に合わせて手拍子。花火は金の輪が重なる瞬間、花の中心をタップ。どちらも何度でも無料で楽しめます。ポイントが入るのはそれぞれ初回だけです。</p>
     <p><em>縁日手帖</em><br>会場案内から開くと、訪れた屋台の写真と自己ベストを見返せます。全16か所の名人を目指そう。</p>
     <p><em>時間ボーナス</em><br>入場から終了までが短いほど、最大1,200ポイントが加わります。メニューを見ている時間や調理時間も含まれます。</p></div>`+button('cancel','閉じる',true),'宵まつり')
 }
 function options(){
   panel('','ひといき',`<div class="option">
-   ${button('cancel','会場に戻る',true)+button('guideBtn','会場案内')+button('book','縁日手帖')+button('controls','操作設定')+button('more','遊び方')+
+   ${button('cancel','会場に戻る',true)+button('guideBtn','会場案内')+button('book','縁日手帖')+button('jobs','屋台のおしごと')+button('controls','操作設定')+button('more','遊び方')+
    button('mute',sound?'音を消す':'音を出す')+(document.fullscreenEnabled?button('fullBtn',document.fullscreenElement?'全画面を終了':'全画面にする'):'')+
    button('exit','タイトルへ')}</div><p class="detail">メニュー中も時計は進みます。</p>`,'宵まつり')
 }
@@ -204,18 +205,22 @@ const advice={
 const dishes=booths.filter(b=>b.kind==='food')
 const journal=Object.fromEntries(dishes.map(b=>[b.id,loadEntry(read('chef.'+b.id))]))
 let cooking=null
+const shop=openCounter({read,store,panel,sfx,inField:()=>!!trip,
+  enter:()=>trip?change('jobs'):title(),menu:()=>trip?returnField():kitchenMenu(),
+  play:o=>beginCooking(lookup(o.id),true,o)})
 function kitchenMenu(){
   title()
   const menu=dishes.map(({id,name})=>{
     const {thumb,best}=journal[id]
     return `<button class="dish" data-recipe="${id}">
-      <img src="${thumb||'art/kitchen/'+id+'.webp?v=8'}" alt="">
+      <img src="${thumb||'art/kitchen/'+id+'.webp?v=9'}" alt="">
       <strong>${name}</strong><small>${best===null?recipes[id].steps.length+' 工程':'ベスト '+best+' 点'}</small>
     </button>`
   }).join('')
   panel('directory kitchenMenu','屋台で料理',`<div class="dir-top">${button('cancel','閉じる')}</div>
+    ${shop.banner()}
     <div class="recipes">${menu}</div>
-    <p class="detail">どれでも無料で練習できます。いちばん上手に作れた一皿を、このブラウザに記録します。</p>`)
+    <div class="menuFoot"><span>好きな料理を選んで無料で練習</span>${shop.palette()}</div>`)
 }
 function cookingResult(b,dish,practice){
   const {score,grades,shot}=dish
@@ -247,24 +252,32 @@ function cookingResult(b,dish,practice){
     <p class="detail">${practice?'練習の記録　／　ベスト '+entry.best+' 点':'体力 ＋'+result.recovery+'　残り '+num(trip.yen)+'円　／　体力 '+trip.energy+' / 3'}</p>
     ${warning}${action(back,next)}`,'ごちそうさま！')
 }
-function beginCooking(b,practice){
+function beginCooking(b,practice,order=null){
   if(session||!b||b.kind!=='food'||!practice&&(!trip||!pay(trip,b)))return
   attraction=b
   change('event')
   if(trip)status()
   updateSound()
-  cooking={practice,paused:false}
+  cooking={practice,paused:false,order}
   $('#stallName').textContent=b.name
   $('#playTip').textContent=recipes[b.id].how
   document.body.classList.add('cooking')
+  if(order){
+    document.body.classList.add('servingOrder')
+    $('#playTip').textContent=order.tip
+    $('#stallName').textContent=order.short+'　／　'+order.goal+'点以上'
+  }
   if(!trip){
     $('#kitchenNav').hidden=false
-    $('#kitchenNav strong').textContent=b.name+'　練習'
+    if(order){
+      $('#kitchenNav strong').innerHTML=shop.portrait(order)+'<span>'+order.short+'<small>'+order.guest+'の注文　'+order.goal+'点以上</small></span>'
+    }else $('#kitchenNav strong').textContent=b.name+'　練習'
   }
-  const thisSession=createCooking(b.id,recipes[b.id],{sfx,hint,name:b.name,finish:dish=>{
+  const thisSession=createCooking(b.id,recipes[b.id],{sfx,hint,name:b.name,order,tray:shop.tray,finish:dish=>{
     if(session!==thisSession)return
     session=null;cooking=null
-    cookingResult(b,dish,practice)
+    if(order){change('result');shop.report(order,dish)}
+    else cookingResult(b,dish,practice)
   }})
   session=thisSession
   started=performance.now()
@@ -274,11 +287,11 @@ function pauseCooking(){
   if(!cooking||cooking.paused)return
   cooking.paused=true
   cooking.at=performance.now()
-  panel('cookingPause',attraction.name,`<p>${recipes[attraction.id].how}</p>
+  panel('cookingPause',attraction.name,`${cooking.order?shop.ticket(cooking.order)+'<p>'+cooking.order.tip+'</p>':''}<p>${recipes[attraction.id].how}</p>
     <div class="option">${button('resumeCooking','調理を続ける',true)}
     ${button('soundInKitchen',sound?'音を消す':'音を出す')}
-    ${cooking.practice?button('endPractice','練習をやめる'):button('switchToChef','店主に作り直してもらう')}</div>
-    ${cooking.practice?'':'<p class="detail">店主に頼んでも追加料金はかかりません。<br>調理を止めてもお祭りの時計は進みます。</p>'}`,'調理を中断中')
+    ${cooking.practice?button('endPractice',cooking.order?'注文に戻る':'練習をやめる'):button('switchToChef','店主に作り直してもらう')}</div>
+    ${cooking.practice?trip?'<p class="detail">お祭りの時計は進みます。</p>':'':'<p class="detail">店主に頼んでも追加料金はかかりません。<br>調理を止めてもお祭りの時計は進みます。</p>'}`,'調理を中断中')
 }
 function resumeCooking(){
   if(!cooking?.paused)return
@@ -288,8 +301,9 @@ function resumeCooking(){
 }
 function retire(){
   if(!cooking?.paused)return
-  const {practice}=cooking
+  const {practice,order}=cooking
   session.dispose();session=null;cooking=null
+  if(order)return shop.select(order)
   if(!practice)return begin(true)
   if(trip)returnField()
   else kitchenMenu()
@@ -299,7 +313,7 @@ function hint(text,count){
   if(live.firstChild.textContent!==text)live.firstChild.textContent=text
   if(live.lastChild.textContent!==count){
     live.lastChild.textContent=count
-    if(cooking&&count==='できあがり！')$('#playTip').textContent='3口でごちそうさま！　食べ終わったら、記念写真を保存できるよ。'
+    if(cooking&&count==='できあがり！')$('#playTip').textContent=cooking.order?'ひと皿できあがり！　タップしてお客さんに渡そう。':'3口でごちそうさま！　食べ終わったら、記念写真を保存できるよ。'
   }
 }
 function visit(id){
@@ -318,7 +332,7 @@ function visit(id){
     panel('welcome foodWelcome',b.name,`<div class="perk">手作り ${recipe.steps.length}工程　／　${best==null?'80点で名人':'ベスト '+best+'点'}</div>
       <p>${recipe.how}</p>
       <div class="breakdown"><strong>${b.cost}円</strong><span>体力 ${trip.energy} → ${Math.min(3,trip.energy+b.energy)}</span></div>
-      ${tip}${action(button('cancel','戻る'),main)}${alt}`,'屋台ごはん')
+      ${tip}${action(button('cancel','戻る'),main)}<div class="foodModes">${alt}${shop.offer(id)}</div>`,'屋台ごはん')
     return
   }
   const cost=b.cost?b.cost+'円':'無料'
@@ -468,6 +482,7 @@ document.addEventListener('visibilitychange',()=>{
 })
 function close(){
   if(cooking?.paused)return resumeCooking()
+  if(shop.back(card))return
   if(!trip&&mode==='result')return kitchenMenu()
   if(mode==='title'){layer.hidden=true;card.replaceChildren();return}
   if(!ended&&mode!=='event')returnField()
@@ -498,6 +513,7 @@ document.addEventListener('click',async e=>{
   if(!b||b.disabled||loading||!layer.hidden&&!layer.contains(b))return
   unlock()
   if(mode!=='title')sfx('tap')
+  if(!session&&!ended&&shop.handle(b))return
   if(b.dataset.recipe)return beginCooking(lookup(b.dataset.recipe),true)
   if(b.dataset.place)return visit(b.dataset.place)
   if(b.dataset.axis)return setDirection(b.dataset.axis,b.dataset.dir==='reverse')

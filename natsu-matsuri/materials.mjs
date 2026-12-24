@@ -126,6 +126,19 @@ export function sky(){
       c.fillStyle='rgba(210,233,255,'+rand()*.84+')'
       c.fillRect(rand()*w,rand()*500,rand()*2+.4,1.5)
     }
+    // Compensate for the cylindrical panorama's uneven X/Y density.
+    c.save()
+    c.translate(1001,232);c.scale(1,1.66)
+    haze(c,0,0,122,122,'#5484f960')
+    haze(c,0,0,39,39,'#ffeca777')
+    haze(c,0,0,18,18,'#fff1bccc')
+    c.fillStyle='#fffdeb'
+    c.beginPath();c.arc(0,0,8.6,0,tau);c.fill()
+    c.restore()
+    for(let k=0;k<16;k++){
+      const x=842+k*21,y=272+19*Math.sin(k*.53)
+      haze(c,x,y,49,6+k%5,'#a6affc24')
+    }
     for(let j=0;j<3;j++){
       c.fillStyle=['#222952','#141d36','#0b132a'][j]
       for(let x=0;x<w;x++){
@@ -172,15 +185,28 @@ export function pavement(){
   const m=shade(tex)
   // View-dependent broken specular streaks on the damp paving stones.
   m.onBeforeCompile=shader=>{
-    shader.vertexShader='varying vec3 pavement;\n'+shader.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\n pavement=(modelMatrix*vec4(position,1.)).xyz;')
+    shader.vertexShader='varying vec3 pavement;\n'+shader.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
+      vec4 stone=vec4(position,1.);
+      #ifdef USE_INSTANCING
+        stone=instanceMatrix*stone;
+      #endif
+      pavement=(modelMatrix*stone).xyz;`)
     shader.fragmentShader='varying vec3 pavement;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 eye=normalize(cameraPosition-pavement);
-      vec2 reflected=pavement.xz-eye.xz*1.95/max(eye.y,.04);
+      // Sample the awnings and the two rows of overhead lanterns at
+      // their reflected elevations. Broken surface grain blurs the image.
+      vec2 reflected=pavement.xz-eye.xz*2.06/max(eye.y,.04);
       float col=min(abs(reflected.x-3.95),abs(reflected.x+3.95));
       float row=abs(mod(reflected.y+${lane*.5},${lane})-${lane*.5});
       float roughness=clamp((diffuseColor.r*5.0+diffuseColor.b*6.-.19),0.,1.);
       float shine=(1.-smoothstep(.12,2.85,col))*(1.-smoothstep(.0,2.37,row));
-      outgoingLight+=vec3(.34,.142,.036)*shine*roughness*(1.-eye.y);
+      vec2 lamps=pavement.xz-eye.xz*4.15/max(eye.y,.04);
+      float wave=abs(mod(lamps.y-2.21+4.45,8.9)-4.45);
+      float bulb=abs(mod(lamps.x+.304,.608)-.304);
+      float lightrow=(1.-smoothstep(2.85,3.55,abs(lamps.x)))
+          *(1.-smoothstep(.0,.29,bulb))*(1.-smoothstep(.0,1.76,wave));
+      float shineWeight=clamp((diffuseColor.r+diffuseColor.b)*10.-.29,0.,1.);
+      outgoingLight+=vec3(.32,.132,.045)*(shine*roughness+.62*lightrow*shineWeight)*(1.-eye.y);
       #include <opaque_fragment>`)
   }
   return m

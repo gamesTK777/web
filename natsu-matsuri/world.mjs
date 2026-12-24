@@ -1,11 +1,12 @@
 import * as T from './vendor/three.module.min.js'
 import {booths,lane,lookup} from './festival.mjs'
-import {rand,texture,shade,haze,lamp,wood,sign,runner,ticket,sky,pavement,tree} from './materials.mjs'
+import {rand,texture,shade,haze,lamp,wood,sign,runner,ticket,sky,pavement,tree} from './materials.mjs?v=9'
 import {makeDancers} from './dance.mjs?v=7'
 import {pond} from './shoal.mjs?v=7'
 import {evening} from './evening.mjs?v=7'
-import {stockroom} from './stalls.mjs'
-import {createNight} from './night.mjs?v=5'
+import {stockroom} from './stalls.mjs?v=9'
+import {kitchenDisplay} from './market.mjs?v=9'
+import {createNight} from './night.mjs?v=9'
 
 const PI=Math.PI,half=PI/2,tau=2*PI
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -90,6 +91,7 @@ function build(scene){
   const shadow=shade(texture(128,128,c=>haze(c,64,64,64,64,'#100813ff')),{transparent:true,depthWrite:false})
   const gold=shade(null,{color:'#ffce69'}),ivory=shade(null,{color:'#fff0ad'})
   const stock=stockroom({part,box,flat,light,bulb,rod,timber,ivory,gold,shadow})
+  const meals=kitchenDisplay({box,flat,part,rod,bulb,ivory,gold,shadow})
   function stall(b,index){
     const g=new T.Group()
     g.position.set(b.x,0,b.z);g.rotation.y=-b.side*half
@@ -123,7 +125,7 @@ function build(scene){
       light(g,f*1.77,1.88,1.16,.412,!red)
       box(g,ivory,f*1.14,2.22,.49,.53,.058,.066)
     }
-    flat(g,ticket(b.cost),b.side*1.24,1.19,.694,.565,.32,-.18)
+    flat(g,ticket(b.cost),b.side*(b.kind==='food'?1.64:1.24),1.19,.694,.565,.32,-.18)
     const fx=-b.side*1.993
     box(g,timber,fx,1.54,1.276,.04,3.15,.04)
     const pennant=sign(b,true)
@@ -135,6 +137,7 @@ function build(scene){
     target(g,b,0,1.47,.3,4.26,2.93,1.63)
     target(g,b,fx,2.11,1.55,.13,1.92,.60)
     // Stall-specific merchandise and cooking tools at the near edge.
+    if(b.kind==='food')meals(g,b.id)
     if(b.id==='goldfish'){
       box(g,'#107f94',0,1.029,.214,3.16,.158,.94)
       for(const s of [-1,1]){
@@ -144,15 +147,6 @@ function build(scene){
       }
     } else if(b.id==='tako'||b.id==='yaki'){
       box(g,'#272334',-.28,1.043,.206,2.16,.102,.86)
-      if(b.id==='tako')for(let i=0;i<4;i++)for(let j=0;j<12;j++){
-        const x=j*.17-1.21,z=.51-i*.2
-        part(g,bulb,(i*j)%3?'#ed942a':'#ecae53',x,1.106,z,.16,.14,.16)
-        if(i<2){
-          part(g,bulb,'#8e321c',x,1.143,z,.142,.074,.142)
-          for(const d of [-1,0,1])part(g,bulb,ivory,x+.034*d,1.179-.006*Math.abs(d),z,.012,.009,.095,0,.49,d*.24)
-          for(let d=0;d<5;d++)box(g,d%3?'#498b36':'#d29259',x+.037*Math.sin(d*1.8),1.182-.011*(Math.sin(d*1.8)**2+Math.cos(d*7)**2),z+.04*Math.cos(d*7),.008,.004,.017,0,d,d*.1)
-        }
-      }
       for(let i=0;i<3;i++){
         part(g,rod,['#e7b952','#964537','#c5b298'][i],1.06+i*.17,1.2,.01,.141,.36,.141)
         part(g,rod,'#fee9cf',1.06+i*.17,1.42,.01,.05,.11,.05)
@@ -166,13 +160,6 @@ function build(scene){
         part(g,bulb,'#d52718',x,y,.2,.067,.067,.027)
       }
       for(let j=0;j<3;j++)part(g,bulb,['#ea4441','#eeb551','#eacda2'][j],.32+j*.201,1.114,.26,.194,.194,.194)
-    } else if(b.id==='banana'||b.id==='cotton'){
-      for(let j=-3;j<=3;j++){
-        if(Math.abs(j)<2)continue
-        const y=b.id==='banana'
-        part(g,rod,'#deb66a',j*.34,1.2,.1,.024,.35,.024)
-        part(g,bulb,(y?['#642e21','#ffa1b3','#884326']:['#ffbccc','#fff1ce','#bdf2ff'])[Math.abs(j%3)],j*.34,1.48,.1,y?.114:.35,.42,y?.12:.34,.13,0,.15)
-      }
     } else if(b.id==='pong'){
       for(let j=-3;j<=3;j++){
         const x=j*.29
@@ -217,16 +204,6 @@ function build(scene){
         box(g,ivory,x,1.205,.09,.035,.012,.306)
         connect(g,'#ffcf77',[x,1.211,.077],[x*.6,1.025,.694],.012)
         part(g,bulb,'#bf4031',x*.6,1.055,.694,.049,.065,.053)
-      }
-    }else if(b.id==='drink'){
-      for(let j=-2;j<3;j++){
-        const x=j*.269
-        part(g,rod,'#44b7b7',x,1.138,.166,.174,.24,.174)
-        part(g,bulb,'#55d1cd',x,1.243,.166,.174,.152,.174)
-        part(g,rod,'#3ebbc7',x,1.318,.166,.085,.1,.085)
-        part(g,rod,'#205faf',x,1.378,.166,.103,.057,.103)
-        part(g,rod,ivory,x,1.15,.166,.176,.112,.176)
-        part(g,bulb,'#1a4993',x,1.15,.251,.092,.098,.02)
       }
     }else if(b.id==='ring'){
       for(let i=0;i<6;i++){
@@ -323,7 +300,7 @@ export async function createWorld(canvas){
   if(!context)throw Error('3D描画に対応していません')
   const renderer=new T.WebGLRenderer({canvas,context,antialias:true})
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(65,1,.045,140)
-  scene.background=new T.Color('#172d5b')
+  scene.background=new T.Color('#030724')
   scene.fog=new T.FogExp2('#283054',.018)
   scene.add(new T.HemisphereLight(0xfff1db,0xb9949d,1.6))
   const sun=new T.DirectionalLight(0xffd297,2.1)
@@ -375,7 +352,9 @@ export async function createWorld(canvas){
       field=Math.max(49,53*Math.min(1.45,rh/rw))
     }else{
       const pan=.19*Math.sin(t*.5)
-      camera.position.set(b.x-b.side*1.83,1.59,b.z+pan+.072)
+      // Pull back enough to keep both the chef and counter in the frame.
+      if(b.kind==='food')camera.position.set(b.x-b.side*2.46,1.90,b.z+pan*.75)
+      else camera.position.set(b.x-b.side*1.83,1.59,b.z+pan+.072)
       camera.lookAt(b.x,1.435,b.z)
       const visible=Math.max(1.14,1.35*rh/rw)
       field=2*Math.atan(visible/(2*2.29))*180/PI

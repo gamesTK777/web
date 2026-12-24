@@ -149,10 +149,23 @@ export function ambience(volume){
   distanceVolume=v
   mix()
 }
+// Tiny local kitchen recordings. Reuse the festival mixer and avoid piling up
+// multiple crank strokes when a touchscreen sends a burst of pointer events.
+const samplesByName=new Map()
+function loadCookSounds(audio){
+  for(const [name,gap] of [['sizzle',.21],['scrape',.7],['fizz',.45]]){
+    fetch(new URL('./art/kitchen/'+name+'.mp3',import.meta.url))
+      .then(response=>{if(!response.ok)throw Error(response.status);return response.arrayBuffer()})
+      .then(data=>audio.decodeAudioData(data))
+      .then(buffer=>samplesByName.set(name,{buffer,gap,last:-Infinity}))
+      .catch(()=>{/* A missing optional recording falls back to an existing effect. */})
+  }
+}
 function init(){
   const Audio=window.AudioContext||window.webkitAudioContext
   if(!Audio)return
   ctx=new Audio()
+  loadCookSounds(ctx)
   const final=ctx.createDynamicsCompressor()
   final.threshold.value=-11;final.ratio.value=6;final.knee.value=6;final.connect(ctx.destination)
   master=gain(final,enabled?.77:0)
@@ -228,7 +241,19 @@ function boom(t,v,p) {
 export function sfx(name,amount=1,pan=0) {
   if(!enabled||!ctx||!fx||document.hidden)return
   const t=ctx.currentTime, p=Math.max(-1,Math.min(1,pan)), v=clamp(amount)
+  const sample=samplesByName.get(name)
+  if(sample){
+    if(t-sample.last<sample.gap)return
+    sample.last=t
+    const player=ctx.createBufferSource()
+    player.buffer=sample.buffer
+    player.connect(gain(fx,v,p))
+    player.start(t)
+    return
+  }
   switch(name){
+    case 'scrape':case 'sizzle':return sfx('cook',v,p)
+    case 'fizz':return sfx('water',v,p)
     case 'tap':
       tone(fx,t,'skin',660,.091,.14,p,510)
       break
