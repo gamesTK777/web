@@ -232,6 +232,20 @@
       height: 100%;
       object-fit: cover;
     }
+    .game-icon--jigsaw { position: relative; }
+    .game-icon--jigsaw::after {
+      content: "";
+      position: absolute;
+      right: 5px;
+      bottom: 5px;
+      width: 25px;
+      height: 25px;
+      border: 2px solid white;
+      border-radius: 9px;
+      background: white url("jigsaw/mark.svg") center / contain no-repeat;
+      box-shadow: 0 2px 5px #10251f66;
+      transform: rotate(9deg);
+    }
 
     .game-card:hover .game-icon { transform: scale(1.1) rotate(-3deg); }
     .game-icon--uno { position: relative; }
@@ -341,6 +355,13 @@
     </header>
 
     <div class="games">
+      <a href="jigsaw/" class="game-card">
+        <div class="game-icon game-icon--image game-icon--jigsaw" aria-hidden="true"><img src="jigsaw/art/thumb/amalfi.webp" alt="" width="80" height="80" style="object-position:18% center"></div>
+        <div class="game-title">旅するジグソー</div>
+        <p class="game-desc">猫のいる港町から、世界をめぐるパズルの旅へ。お気に入りの写真も6〜384ピースのジグソーに！</p>
+        <div class="play-btn">PLAY →</div>
+      </a>
+
       <a href="natsu-matsuri/" class="game-card">
         <div class="game-icon game-icon--image" aria-hidden="true"><img src="natsu-matsuri/art/cover.webp?v=4" alt="" width="80" height="80" style="object-position:100% center"></div>
         <div class="game-title">宵まつり</div>

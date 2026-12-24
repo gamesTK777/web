@@ -1,0 +1,107 @@
+.jig-desk {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  color: #075953;
+  background-color: #dbe6e2;
+  background-image:
+    radial-gradient(ellipse at 34% 20%, #fffffb61, transparent 70%),
+    repeating-linear-gradient(38deg, #43685a07, #43685a07 1px, transparent 1px, transparent 4px),
+    repeating-linear-gradient(125deg, #ffffff22, #ffffff22 1px, transparent 1px, transparent 5px);
+}
+.jig-desk *, .jig-desk *::before {box-sizing: border-box}
+.jig-desk canvas {
+  display: block;
+  position: absolute;
+  touch-action: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.jig-board {inset: 0 auto auto 0}
+.jig-lift {inset: 0; pointer-events: none}
+.jig-shelf {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 17px;
+  background: linear-gradient(160deg, #fffffaf5, #f6f6eff5);
+  box-shadow: 0 1px 1px #254b4526, 0 3px 14px #254b451a, inset 0 0 0 1px #ffffffcf;
+}
+.jig-tray {bottom: 0; left: 0; cursor: grab}
+.jig-shelf-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 6px 0 14px;
+  width: 100%;
+  height: 40px;
+  color: #306661;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+.jig-shelf-head strong {
+  font: inherit;
+  font-size: 14px;
+  color: #075953;
+  font-variant-numeric: tabular-nums;
+}
+.jig-shelf-head button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  color: #075953;
+  background: transparent;
+  margin: 0 -3px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.jig-shelf-head button::before, .jig-shelf-head svg {grid-area: 1 / 1}
+.jig-shelf-head button::before {content: ""; width: 29px; height: 29px; border-radius: 50%; background: #e3efea}
+.jig-shelf-head button:active::before {background: #c2dfd4}
+.jig-shelf-head button:disabled {opacity: .38; cursor: default}
+.jig-shelf-head svg {width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round}
+.jig-next svg {transform: rotate(180deg)}
+.jig-side .jig-back svg {transform: rotate(90deg)}
+.jig-side .jig-next svg {transform: rotate(-90deg)}
+.jig-side .jig-shelf-head {gap: 4px; padding-left: 10px; font-size: 11px}
+.jig-shelf-head input {
+  flex: 1;
+  margin: 0;
+  width: 0;
+  min-width: 0;
+  height: 26px;
+  accent-color: #27867a;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+}
+.jig-shelf-head input::-webkit-slider-runnable-track {height: 4px; border-radius: 6px; background: #d8e5df}
+.jig-shelf-head input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  border-radius: 6px;
+  background: #38887e;
+  width: 28px;
+  height: 8px;
+  margin-top: -2px;
+}
+.jig-shelf-head input:disabled, .jig-narrow input {visibility: hidden}
+.jig-desk :focus-visible {outline: 2px solid #098980; outline-offset: -3px}
+.jig-desk[data-drag] canvas {cursor: grabbing}
+.jig-desk[data-select] .jig-board {cursor: crosshair}
