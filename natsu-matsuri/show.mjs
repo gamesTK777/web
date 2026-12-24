@@ -1,8 +1,8 @@
-import {performanceMode} from './sound.mjs?v=13'
-import {chart,danceBeat} from './rhythm.mjs?v=13'
+import {performanceMode} from './sound.mjs?v=14'
+import {chart,danceBeat} from './rhythm.mjs?v=14'
 
 export const shows={
-  bon:{get how(){return '輪と太鼓が重なったらタップ。'+(chart.cues.some((beat,i)=>beat-chart.cues[i-1]===1)?'水色の玉は続けて手拍子！':'音頭に合わせて提灯を灯そう！')},max:300,get duration(){return chart.seconds}},
+  bon:{get how(){return '輪と太鼓が重なったらタップ。'+(chart.cues.some((beat,i)=>beat-chart.cues[i-1]===1)?'水色の玉は続けて手拍子！':'歌に合わせて提灯を灯そう！')},max:300,get duration(){return chart.seconds}},
   fire:{how:'金の輪が重なる瞬間、花の芯をタップ！ ぴったりで絵の花火、3発描けると光の滝が出るよ。全8発。',max:400,duration:22}
 }
 const tau=Math.PI*2, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x))

@@ -2,14 +2,14 @@ import * as T from './vendor/three.module.min.js'
 import {approach,illumination,river,drapes,taiko} from './approach.mjs?v=12'
 import {booths,lane,lookup} from './festival.mjs'
 import {rand,texture,shade,haze,lamp,wood,sign,ticket,sky,pavement,tree} from './materials.mjs?v=12'
-import {aprons,danceLights,lattice,sidePanel} from './miyabi.mjs?v=13'
-import {makeDancers} from './dance.mjs?v=13'
+import {aprons,danceLights,lattice,sidePanel} from './miyabi.mjs?v=14'
+import {makeDancers} from './dance.mjs?v=14'
 import {pond} from './shoal.mjs?v=7'
 import {evening} from './evening.mjs?v=7'
 import {stockroom} from './stalls.mjs?v=9'
 import {kitchenDisplay} from './market.mjs?v=9'
-import {createNight} from './night.mjs?v=13'
-import {fieldDanceTime} from './sound.mjs?v=13'
+import {createNight} from './night.mjs?v=14'
+import {fieldDanceTime} from './sound.mjs?v=14'
 
 const PI=Math.PI,half=PI/2,tau=2*PI
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))

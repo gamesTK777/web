@@ -10,9 +10,9 @@ import {booths,lookup,minimum,reason,pay,finish,timeBonus,newTrip} from './festi
 import {createGame,rules} from './games.mjs?v=12'
 import {courses,trials,records,countWins,record,hosts,comment} from './games/challenges.mjs?v=10'
 import {createFood,foods} from './food.mjs?v=8'
-import {createShow,shows} from './show.mjs?v=13'
-import {unlock,setAudio,sfx,ambience,prepareSong,songState,switchSong,danceTime,resumeDance} from './sound.mjs?v=13'
-import {chart,selection,songs,selectTrack,rotation,nextSong} from './rhythm.mjs?v=13'
+import {createShow,shows} from './show.mjs?v=14'
+import {unlock,setAudio,sfx,ambience,prepareSong,songState,switchSong,danceTime,resumeDance} from './sound.mjs?v=14'
+import {chart,selection,songs,selectTrack,rotation,nextSong} from './rhythm.mjs?v=14'
 
 const $=q=>document.querySelector(q), hud=$('#hud'), map=$('#world'), pad=$('#stick')
 const layer=$('#layer'), card=$('#card'), canvas=$('#activity'), ctx=canvas.getContext('2d')
@@ -102,7 +102,7 @@ async function start(goDance=false){
   loading=true;$('#start').disabled=true;$('#start').textContent='提灯を灯しています…'
   try{
     if(!world){
-      const [,module]=await Promise.all([document.fonts.load('32px Matsuri'),import('./world.mjs?v=13')])
+      const [,module]=await Promise.all([document.fonts.load('32px Matsuri'),import('./world.mjs?v=14')])
       world=await module.createWorld(map)
     }
     world.reset();world.render()
@@ -129,7 +129,7 @@ function help(){
     <p><em>絵はがき集め</em><br>お祭りで4か所を体験するごとに、その組の絵はがきが完成します。左上の封筒から次の店を選べます。訪問は別の日に分けても大丈夫。4か所とも名人になったら金の絵はがきに！ タイトルの「絵はがき」で見返したり、画像を保存したりできます。</p>
     <p><em>屋台で遊ぶ</em><br>タイトルから遊びの8店に無料で挑戦できます。「お手軽」「腕試し」「達人」で仕掛けと目標が変わります。目標点に届くと星を獲得！ 会場と無料練習のベストは共通です。練習ではお祭りの得点や縁日手帖の記録は変わりません。</p>
     <p><em>屋台で料理</em><br>タイトルから6品を無料で練習できます。工程ごとの平均点で採点し、80点以上で名人です。練習や「屋台のおしごと」は所持金・体力・縁日手帖の訪問数に影響しません。</p><p><em>屋台のおしごと</em><br>「屋台で料理」や会場の食べ物屋台から注文を選び、指定の味や飾りと目標点を両方満たしたら成功。完成した料理をタップして手渡そう。注文を1・6・12・18件達成すると新しいお盆が使えるようになります。</p>
-    <p><em>やぐらと川辺</em><br>盆踊りでは「夏灯り」「川風サイダー」「花火ダッシュ」の順で3曲が繰り返し流れます。歌入りの「宵まつり音頭」も単独で選べます。曲を選び、太鼓と輪が重なるときにタップかスペースキーで手拍子。水色の玉は間を空けずに続けて叩こう。花火は金の輪が重なる瞬間、花の中心をタップ。どちらも何度でも無料で楽しめます。ポイントが入るのはそれぞれ初回だけです。</p>
+    <p><em>やぐらと川辺</em><br>盆踊りでは、歌入りのJ-POPが「夏灯り」「川風サイダー」「花火ダッシュ」の順に流れます。「宵まつり音頭」を選ぶと、その1曲を繰り返します。曲を選び、太鼓と輪が重なるときにタップかスペースキーで手拍子。水色の玉は間を空けずに続けて叩こう。花火は金の輪が重なる瞬間、花の中心をタップ。どちらも何度でも無料で楽しめます。ポイントが入るのはそれぞれ初回だけです。</p>
     <p><em>縁日手帖</em><br>会場案内から開くと、訪れた屋台の写真と自己ベストを見返せます。全16か所の名人を目指そう。</p>
     <p><em>時間ボーナス</em><br>入場から終了までが短いほど、最大1,200ポイントが加わります。メニューを見ている時間や調理時間も含まれます。</p></div>`+button('cancel','閉じる',true),'宵まつり')
 }
@@ -471,7 +471,7 @@ function resumePlay(){
 function songPanel(b,note){
   const choices=Object.entries(songs).map(([id,tune])=>
     `<button data-song="${id}" aria-pressed="${selection===id}"><i class="record" aria-hidden="true"></i>
-      <span><b>${tune.title}</b><small>${id==='ondo'?'歌入り':'J-POP'} ・ ${tune.bpm} BPM</small></span></button>`).join('')
+      <span><b>${tune.title}</b><small>歌入り ・ ${tune.bpm} BPM</small></span></button>`).join('')
   const record=album.bon!==undefined?'自己ベスト '+album.bon+' pt':'名人の目標 240 pt'
   panel('welcome bonMenu',b.name,`<div class="tracks" role="group" aria-label="踊る曲を選ぶ">${choices}</div>
    <div class="nowPlaying"><button id="songAudio" aria-label="${sound?'音を消す':'音を出す'}"><svg><use href="#${sound?'audio':'muted'}"/></svg></button><span id="playingSong" role="status"></span></div>
@@ -487,7 +487,7 @@ function reflectSong(){
   if(!el)return
   const status={muted:'消音中 ・ 光に合わせて遊べます',unsupported:'音声非対応 ・ 光に合わせて遊べます',
     loading:'曲を読み込み中…',missing:'音源未取得 ・ 光に合わせて遊べます',
-    ready:(selection==='ondo'?'歌入り':'3曲ループ '+(rotation.indexOf(selection)+1)+'/3')+'　'+chart.title}
+    ready:(selection==='ondo'?'1曲リピート':'3曲ループ '+(rotation.indexOf(selection)+1)+'/3')+'　'+chart.title}
   el.textContent=status[songState()]
 }
 // Track changes also update the preview without rebuilding the panel or

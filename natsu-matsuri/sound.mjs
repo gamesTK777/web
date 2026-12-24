@@ -1,4 +1,4 @@
-import {chart,selection,selectTrack,songs,nextSong} from './rhythm.mjs?v=13'
+import {chart,selection,selectTrack,songs,nextSong,rotation} from './rhythm.mjs?v=14'
 let ctx,master,band,field,fx,noise,voices,clock
 let enabled=true,distanceVolume=0,show='',nextNight=0,nextVoice=0
 const rand=(a,b)=>a+Math.random()*(b-a)
@@ -140,7 +140,9 @@ export function prepareSong(id=selection){
   const tune=songs[id]
   if(!ctx||buffers.has(id)||Date.now()<(failed.get(id)||0))return
   if(pending.has(id))return pending.get(id)
-  const req=fetch(new URL('./art/'+tune.file,import.meta.url))
+  const url=new URL('./art/'+tune.file,import.meta.url)
+  if(rotation.includes(id))url.searchParams.set('v','vocal14')
+  const req=fetch(url)
     .then(response=>{if(!response.ok)throw Error('HTTP '+response.status);return response.arrayBuffer()})
     .then(data=>ctx.decodeAudioData(data))
     .then(decoded=>{
