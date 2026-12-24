@@ -1,0 +1,93 @@
+#playBtn{border-radius:30px;font:bold clamp(15px,1.15vw,20px) sans-serif;letter-spacing:.04em;min-height:45px;padding:8px 15px;white-space:nowrap}
+#playBtn svg{color:#ffd581}
+body.playing #options{display:inline-flex}
+body.playing #kitchenNav strong{letter-spacing:0;text-align:center;line-height:1.25}
+body.playing #liveTip strong{height:auto;min-height:2.8em}
+body.playing #activity{outline:none;touch-action:none;border:0}
+body.playing #stall{background:radial-gradient(ellipse at top,#32172dcc,#080c22fa)}
+#card.arcadeMenu{width:min(100%,1000px);padding:20px 26px}
+.arcadeMenu .tally{border-radius:25px;background:#3a2134;padding:7px 17px;color:#ffdc8a;font-weight:bold;white-space:nowrap}
+#card.arcadeMenu .detail{margin:12px auto 0}
+.gameTiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+#card .playTile{min-width:0;padding:5px;background:linear-gradient(#fff,#fff9ea);border:1px solid #cda47a;box-shadow:0 3px 5px #53152422;color:#381b31;display:flex;flex-direction:column;gap:4px;align-items:center;line-height:1.35;overflow:hidden}
+#card .playTile.master{background:linear-gradient(135deg,#e39c2b,#fffada 54%,#ffc75e)}
+#card .playTile:hover{background-color:#fff6d5;color:#983420;transform:translateY(-1px)}
+.playTile img,.playEntry img.sample{width:100%;aspect-ratio:2;object-fit:cover;border-radius:5px;background:#261631}
+.playTile strong{font-size:clamp(14px,1.66vw,18px)}
+.marks{display:flex;justify-content:center;gap:7px;line-height:1.2}
+.marks i{font:normal 20px/1.08 sans-serif;color:#d9c9b5}
+.marks .won{color:#ffba2d;text-shadow:0 1px 1px #a33d00;-webkit-text-stroke:.7px #c5680b}
+#card.playEntry .levels{display:flex;gap:6px;margin:9px 0;justify-content:center}
+#card .levels button{flex:1;padding:5px 1px;min-height:42px;color:#692c27;border:1px solid #d0a971;background:#fff9e9;font-size:15px}
+#card .levels [aria-pressed=true]{background:linear-gradient(#cc411f,#a42113);color:white;border-color:#902a1d;box-shadow:inset 0 0 0 2px #faf2ddaa}
+#card .levels button:focus-visible,#card .playTile:focus-visible{outline-color:#d97a37}
+.playEntry .target,.gameResult .scoreStamp span{font-size:15px;font-weight:bold;color:#9a311e}
+#card.playEntry p{margin:10px 0;line-height:1.52}
+#courseTip{color:#195656;font-weight:700}
+#card.playEntry .actions,#card.gameResult .actions{margin:11px auto 0;flex-wrap:nowrap}
+#card.playEntry .actions button,#card.gameResult .actions button{padding-inline:6px;font-size:16px}
+#card.playEntry .warning{margin:3px 0;font-weight:700}
+#card.playEntry #guideBtn{margin-top:6px;padding:4px 12px}
+#card.gameResult{width:min(100%,530px)}
+#card.gameResult h2{font-size:clamp(23px,3.2vw,34px);margin:5px 0}
+#card.gameResult .scoreStamp{background:linear-gradient(110deg,#f9e2bd,#fffdfa,#f9e2bd);padding:10px 2px 9px;border-block:1px solid #c89560}
+#card.gameResult.cleared .scoreStamp{background:repeating-conic-gradient(from 0deg at 50% 72%,#fff7bc6b 0 6deg,transparent 6deg 12deg),linear-gradient(115deg,#fac948,#fffae2 50%,#fac948)}
+.gameResult .marks i{font-size:26px}
+#card.gameResult p{margin:8px auto}
+@media(prefers-reduced-motion:no-preference){
+ .cleared .won{animation:earned .55s ease-out backwards}
+ .cleared .won:nth-child(2){animation-delay:.1s}
+ .cleared .won:nth-child(3){animation-delay:.2s}
+ @keyframes earned{0%{opacity:0;transform:rotate(-35deg) scale(2)}60%{transform:scale(.7)}}
+}
+@media(max-width:990px){
+ .subnav{gap:6px}
+ #playBtn,.subnav #help,#kitchenBtn{padding-inline:9px;font-size:14px;letter-spacing:0}
+ #playBtn svg,#kitchenBtn svg{width:19px}
+ #card.arcadeMenu{padding:15px}
+ .gameTiles{gap:8px}
+}
+@media(max-width:680px) and (orientation:portrait){
+ .gameTiles{grid-template-columns:1fr 1fr}
+ .arcadeMenu .tally{font-size:13px;padding:6px 9px}
+ #card .playTile{gap:3px}
+ .playTile img{height:min(10.1dvh,114px)}
+ .playTile strong{font-size:clamp(12px,3.55vw,16px)}
+ #card.arcadeMenu .detail{font-size:13px;margin:6px auto}
+ #card.playEntry .levels{margin:5px 0}
+ #layer.live #card.playEntry{padding:11px 15px;max-height:61%}
+ #card.playEntry p{margin:6px 0;font-size:14px}
+ #card.playEntry .actions{margin-top:5px}
+}
+@media(max-height:570px) and (orientation:landscape){
+ #playBtn{min-height:36px}
+ .subnav{gap:5px}
+ #playBtn,.subnav #help,#kitchenBtn{min-height:36px;font-size:14px;padding-inline:8px}
+ #card.arcadeMenu{padding:10px 14px;width:min(100%,202dvh)}
+ #card.arcadeMenu .dir-top{margin-bottom:6px}
+ #card.arcadeMenu .detail,#card.playEntry .eyebrow{display:none}
+ .playTile img{height:16dvh}
+ .playTile strong{font-size:13px}
+ #card .playTile{gap:1px;padding:3px}
+ #card.playEntry.practice{width:min(720px,100%);display:grid;grid-template-columns:40% 1fr;column-gap:14px;padding:12px 15px;align-items:center}
+ #card.playEntry img.sample{grid-column:1;grid-row:1/6;aspect-ratio:1.5}
+ #card.playEntry h2{font-size:24px}
+ #card .levels button{min-height:35px;font-size:14px}
+ #card.playEntry .levels,#card.playEntry .actions,#card.playEntry p{margin:4px 0}
+ #card.playEntry p{line-height:1.4;font-size:14px}
+ #card.playEntry .actions button{min-height:38px}
+}
+@media(max-width:710px) and (orientation:landscape),(max-width:350px){
+ #playBtn svg,#kitchenBtn svg{display:none}
+ #playBtn,.subnav #help,#kitchenBtn{font-size:13px;padding-inline:7px}
+}
+.advice{display:flex;align-items:center;justify-content:center;gap:9px}
+.advice i{display:block;flex-shrink:0;background-size:300% 200%;width:66px;height:66px;filter:drop-shadow(0 2px 2px #25061c33)}
+.advice span{position:relative;display:block;font:bold 15px/1.5 sans-serif;padding:9px 13px;border-radius:13px;background:#fffcf0;text-wrap:balance;text-align:left;color:#432836;box-shadow:0 1px 3px #58202c33}
+.advice span:before{content:"";position:absolute;right:99%;top:calc(50% - 7px);border:7px solid transparent;border-right-color:#fffcf0}
+.gameResult .advice{margin:4px auto}
+#playTip .advice span{text-shadow:none;font-size:14px}
+@media(max-height:560px){
+ .gameResult .advice i{width:46px;height:46px}
+ .gameResult .advice span{font-size:14px;padding:4px 8px}
+}

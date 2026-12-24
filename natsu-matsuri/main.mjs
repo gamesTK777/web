@@ -6,7 +6,8 @@ import {createCooking} from './kitchen/service.mjs?v=9'
 import {loadEntry,updateEntry} from './kitchen/notebook.mjs?v=8'
 import {readAlbum,medal,register,maximum} from './album.mjs?v=7'
 import {booths,lookup,minimum,reason,pay,finish,timeBonus,newTrip} from './festival.mjs'
-import {createGame,rules} from './games.mjs?v=7'
+import {createGame,rules} from './games.mjs?v=10'
+import {courses,trials,records,countWins,record,hosts,comment} from './games/challenges.mjs?v=10'
 import {createFood,foods} from './food.mjs?v=8'
 import {createShow,shows} from './show.mjs?v=9'
 import {unlock,setAudio,sfx,ambience,prepareSong} from './sound.mjs?v=9'
@@ -54,7 +55,7 @@ function change(name){
   if(name==='event')hint('','')
   hud.hidden=name==='title'||!trip
   $('#kitchenNav').hidden=true
-  document.body.classList.remove('cooking','servingOrder')
+  document.body.classList.remove('cooking','servingOrder','playing')
   layer.hidden=true;card.replaceChildren()
   layer.classList.remove('live');$('#stall').classList.remove('live')
   clearControls()
@@ -80,7 +81,7 @@ async function start(){
   loading=true;$('#start').disabled=true;$('#start').textContent='提灯を灯しています…'
   try{
     if(!world){
-      const [,module]=await Promise.all([document.fonts.load('32px Matsuri'),import('./world.mjs?v=9')])
+      const [,module]=await Promise.all([document.fonts.load('32px Matsuri'),import('./world.mjs?v=10')])
       world=await module.createWorld(map)
     }
     world.reset();world.render()
@@ -102,6 +103,7 @@ function help(){
   panel('','遊び方',`<div class="instructions"><p><em>所持金2,000円、体力はハート3個。</em><br>屋台を選んで遊び、ポイントを集めよう。残金が100円を下回ると、最後の体験が終わった時点で集計します。</p>
     <p>左下の丸かWASD・矢印キーで歩き、画面をドラッグして見回します。右上のメニューの「操作設定」で左右・上下の視点移動を別々に反転できます。道をタップして移動したり、屋台を直接選んだりできます。「会場案内」からは全店へひとっ飛び。</p>
     <p><em>お腹がすいたら</em><br>料理を作り、3口食べると体力が回復します。「店主におまかせ」では手伝うほど調理が早くなります。体力ゼロのときは無料で15秒休んでハートを1個戻せます。</p>
+    <p><em>屋台で遊ぶ</em><br>タイトルから遊びの8店に無料で挑戦できます。「お手軽」「腕試し」「達人」で仕掛けと目標が変わります。目標点に届くと星を獲得！ 会場と無料練習のベストは共通です。練習ではお祭りの得点や縁日手帖の記録は変わりません。</p>
     <p><em>屋台で料理</em><br>タイトルから6品を無料で練習できます。工程ごとの平均点で採点し、80点以上で名人です。練習や「屋台のおしごと」は所持金・体力・縁日手帖の訪問数に影響しません。</p><p><em>屋台のおしごと</em><br>「屋台で料理」や会場の食べ物屋台から注文を選び、指定の味や飾りと目標点を両方満たしたら成功。完成した料理をタップして手渡そう。注文を1・6・12・18件達成すると新しいお盆が使えるようになります。</p>
     <p><em>やぐらと川辺</em><br>盆踊りは太鼓に合わせて手拍子。花火は金の輪が重なる瞬間、花の中心をタップ。どちらも何度でも無料で楽しめます。ポイントが入るのはそれぞれ初回だけです。</p>
     <p><em>縁日手帖</em><br>会場案内から開くと、訪れた屋台の写真と自己ベストを見返せます。全16か所の名人を目指そう。</p>
@@ -316,6 +318,118 @@ function hint(text,count){
     if(cooking&&count==='できあがり！')$('#playTip').textContent=cooking.order?'ひと皿できあがり！　タップしてお客さんに渡そう。':'3口でごちそうさま！　食べ終わったら、記念写真を保存できるよ。'
   }
 }
+const games=booths.filter(b=>b.kind==='game')
+const scores=records(read('challenges'),rules)
+let level=0,playing=null
+function wins(){
+  return games.reduce((n,{id})=>n+countWins(scores,id),0)
+}
+function hostAdvice(b,text){
+  const tile=hosts[booths.indexOf(b)]
+  return `<span class="advice"><i aria-hidden="true" style="background-image:url(art/hosts-${tile>=6?'b':'a'}.webp);background-position:${tile%3*50}% ${tile%6<3?0:100}%"></i><span>${text}</span></span>`
+}
+function challengeMenu(){
+  title()
+  const tally=wins()
+  const tiles=games.map(({name,id})=>{
+    const count=countWins(scores,id)
+    return `<button data-game="${id}" class="playTile ${count===3?'master':''}">
+      <img src="art/play/${id}.webp?v=10" alt="">
+      <strong>${name}</strong>${marks(id)}</button>`
+  }).join('')
+  panel('directory arcadeMenu','屋台で遊ぶ',`<div class="dir-top"><span class="tally">達成　${tally} / 24</span>${button('cancel','閉じる')}</div>
+    <div class="gameTiles">${tiles}</div>
+    <p class="detail">${tally===24?'全店制覇！　縁日の大名人': 'お金も体力も使わず、好きな屋台で何度でも挑戦！'}</p>`)
+}
+function marks(id){
+  return '<span class="marks">'+courses.map((s,i)=>`<i aria-label="${s} ${scores[id][i]>=trials[id].goals[i]?'達成':'未達成'}" class="${scores[id][i]>=trials[id].goals[i]?'won':''}">★</i>`).join('')+'</span>'
+}
+function chooseGame(b,startLevel=0){
+  if(session||trip?.playing||ended||b?.kind!=='game')return
+  attraction=b
+  level=courses[startLevel]?startLevel:0
+  const {id,name,cost,energy}=b, note=trip?reason(trip,b):null
+  const price=trip?`<div class="breakdown"><strong>${cost}円</strong><span>体力 −${-energy}　最大 ${rules[id].max} pt</span></div>`:''
+  const warning=note||((trip&&trip.yen-cost<minimum)?'この体験が終わると最終集計です。':'')
+  panel((trip?'welcome':'practice')+' playEntry',name,`
+    ${trip?'':'<img class="sample" src="art/play/'+id+'.webp?v=10" alt="">'}
+    <div class="levels" role="group" aria-label="コース">${courses.map((title,i)=>`<button data-level="${i}">${scores[id][i]>=trials[id].goals[i]?'★ ':''}${title}</button>`).join('')}</div>
+    <div class="target" aria-live="polite"></div>
+    <p>${rules[id].how}<br><b id="courseTip"></b></p>
+    ${price}${warning?'<p class="warning">'+warning+'</p>':''}
+    ${action(trip?button('cancel','戻る'):button('arcade','ほかの屋台'),button('begin',trip?'遊ぶ':'挑戦する',true,!!note))}
+    ${note?button('guideBtn','ほかの屋台へ'):''}`,trip?'縁日の遊び':'屋台で遊ぶ　・　無料')
+  selectLevel(level)
+}
+function selectLevel(i){
+  if(!courses[i])return
+  level=i
+  const {id}=attraction,high=scores[id][level]
+  for(const b of card.querySelectorAll('[data-level]'))b.setAttribute('aria-pressed',String(+b.dataset.level===i))
+  card.querySelector('.target').textContent='目標 '+trials[id].goals[i]+' 点　／　'+(high?'ベスト '+high+' 点':'初挑戦')
+  $('#courseTip').textContent=trials[id].tips[i]
+}
+function playGame(){
+  const b=attraction
+  if(session||ended||b?.kind!=='game'||(trip&&!pay(trip,b)))return
+  const {name,id}=b
+  change('event');updateSound()
+  document.body.classList.add('playing')
+  const label=name+'　'+courses[level]
+  if(trip)status()
+  else{
+    $('#kitchenNav').hidden=false
+    $('#kitchenNav strong').textContent=label
+  }
+  $('#stallName').textContent=label
+  $('#playTip').innerHTML=hostAdvice(b,trials[id].tips[level])
+  const current=createGame(id,{sfx,level,hint,finish:(points,line)=>{
+    if(session!==current)return
+    session=null;playing=null
+    const result=trip&&finish(trip,b,points)
+    const entry=record(scores,id,level,points)
+    const saved=store('challenges',JSON.stringify(scores))
+    let memory=''
+    if(trip){
+      const page=register(album,b,info,points)
+      if(page.high)canSave=store('album',JSON.stringify(album))
+      status();memory=award(b,page)
+    }
+    sfx('win')
+    const caption=entry.first&&wins()===24?'全店制覇！　縁日の大名人':entry.first?'初めての目標達成！':entry.cleared?'目標達成！':'目標まで あと'+(entry.goal-points)+'点'
+    if(result?.ended)return summary(name+'　＋'+points+' pt　'+caption,memory)
+    change('result')
+    const canPlay=!trip||!reason(trip,b)
+    const next=entry.cleared&&level<2&&canPlay?button('nextLevel',courses[level+1]+'に進む　›'):''
+    const back=trip?action(button('leave','会場に戻る'),button('guideBtn','会場案内')):action(button('arcade','ほかの屋台'),button('levels','コース選択'))
+    panel('result gameResult'+(entry.cleared?' cleared':''),caption,`
+      <div class="scoreStamp">${marks(id)}<div class="big">${trip?'＋':''}${points} <small>pt</small></div>
+      <span>目標 ${entry.goal} 点　／　${entry.high?'新記録！':'ベスト '}${entry.best} 点</span></div>
+      <p>${line}</p>${hostAdvice(b,comment(id,level,entry))}
+      ${trip?memory+'<span class="detail">残り '+num(trip.yen)+'円　／　体力 '+trip.energy+' / 3</span>':''}
+      ${saved&&canSave?'':'<p class="warning">この端末に記録を保存できませんでした。</p>'}
+      ${canPlay?action(button('retry',trip?'もう一度　'+b.cost+'円':'もう一度遊ぶ',true),next):''}
+      ${back}`,name+'　・　'+courses[level])
+  }})
+  playing={paused:false}
+  session=current;started=performance.now();session.draw(ctx,0,0)
+}
+function pausePlay(){
+  if(!playing||playing.paused)return
+  playing.paused=true;playing.at=performance.now()
+  const {id,name}=attraction
+  panel('playPause',name,`<p>${rules[id].how}</p><p><em>${trials[id].tips[level]}</em></p>
+    <div class="option">${button('resumePlay','続きを遊ぶ',true)+button('soundInKitchen',sound?'音を消す':'音を出す')}
+    ${!trip?button('stopPlay','屋台を選び直す'):''}</div>
+    ${trip?'<p class="detail">お祭り全体の時計は進みます。</p>':''}`,courses[level]+'　・　中断中')
+}
+function resumePlay(){
+  if(!playing?.paused)return
+  started+=performance.now()-playing.at
+  previous=performance.now()
+  layer.hidden=true;card.replaceChildren();playing.paused=false
+  updateSound()
+}
 function visit(id){
   const b=lookup(id)
   if(!b||!trip||trip.playing||ended)return
@@ -335,14 +449,15 @@ function visit(id){
       ${tip}${action(button('cancel','戻る'),main)}<div class="foodModes">${alt}${shop.offer(id)}</div>`,'屋台ごはん')
     return
   }
+  if(b.kind==='game')return chooseGame(b)
   const cost=b.cost?b.cost+'円':'無料'
-  const prompt=b.kind==='game'?'遊ぶ':b.id==='bon'?'踊る':'打ち上げる'
-  const text=b.kind==='game'?'縁日の遊び':'夏の催し'
-  const perk=b.kind==='game'?`最大 ${info[id].max} pt`:benefit(b)
+  const prompt=b.id==='bon'?'踊る':'打ち上げる'
+  const text='夏の催し'
+  const perk=benefit(b)
   panel('welcome',b.name,`${world?'<div class="perk">'+perk+'</div>':'<div class="preview">'+photo(b)+'<b>'+perk+'</b></div>'}
    <p>${info[id].how}</p>
    <div class="goal">${album[id]!==undefined?'自己ベスト '+recordText(b,album[id])+'　':''}名人の目標　${recordText(b,Math.ceil(maximum(b,info)*.8))}</div>
-   <div class="breakdown"><strong>${cost}</strong><span>${b.kind==='show'?'約'+Math.round(time)+'秒 ・ 得点は初回のみ':'体力 −'+(-b.energy)}</span></div>
+   <div class="breakdown"><strong>${cost}</strong><span>約${Math.round(time)}秒 ・ 得点は初回のみ</span></div>
    ${note?'<p class="warning">'+note+'</p>':trip.yen-b.cost<minimum?'<p class="warning">この体験が終わると最終集計です。</p>':''}
    ${action(button('cancel','戻る'),button('begin',prompt,true,!!note))}
    ${note?button('guideBtn','ほかの屋台へ'):''}`,text)
@@ -353,7 +468,7 @@ function begin(paid=false){
   change('event');status()
   $('#stallName').textContent=b.name
   $('#playTip').textContent=info[b.id].how
-  const fn={game:createGame,food:createFood,show:createShow}[b.kind]
+  const fn={food:createFood,show:createShow}[b.kind]
   const liveStage=b.id==='bon'&&!!world
   $('#stall').classList.toggle('live',liveStage)
   const thisSession=fn(b.id,{sfx,liveStage,hint,finish:(points,line,assists)=>{
@@ -444,7 +559,7 @@ map.onpointerup=e=>{
 }
 map.onpointercancel=map.onlostpointercapture=e=>{if(look?.id===e.pointerId)look=null}
 function gameInput(type,e){
-  if(!session?.pointer||mode!=='event'||cooking?.paused||active!==null&&active!==e.pointerId)return
+  if(!session?.pointer||mode!=='event'||cooking?.paused||playing?.paused||active!==null&&active!==e.pointerId)return
   if(type==='down'){
     if(e.button!==0)return
     active=e.pointerId;canvas.setPointerCapture(active)
@@ -461,7 +576,7 @@ $('#stall').addEventListener('pointerdown',e=>{
 })
 canvas.onlostpointercapture=e=>gameInput('cancel',e)
 map.oncontextmenu=canvas.oncontextmenu=pad.oncontextmenu=e=>e.preventDefault()
-window.addEventListener('blur',()=>{clearControls();pauseCooking()})
+window.addEventListener('blur',()=>{clearControls();pauseCooking();pausePlay()})
 window.addEventListener('resize',()=>{
   clearControls()
   if(world&&mode!=='title')world.render()
@@ -473,14 +588,16 @@ map.addEventListener('webglcontextlost',e=>{
 })
 document.addEventListener('visibilitychange',()=>{
   clearControls()
-  if(document.hidden){pauseCooking();hiddenAt=performance.now();setAudio(false)}
+  if(document.hidden){pauseCooking();pausePlay();hiddenAt=performance.now();setAudio(false)}
   else{
-    if(session&&!cooking?.paused&&hiddenAt!=null)started+=performance.now()-hiddenAt
-    if(trip||cooking){unlock();updateSound()}
+    if(session&&!cooking?.paused&&!playing?.paused&&hiddenAt!=null)started+=performance.now()-hiddenAt
+    if(trip||cooking||playing){unlock();updateSound()}
     hiddenAt=null;previous=0
   }
 })
 function close(){
+  if(playing?.paused)return resumePlay()
+  if(!trip&&card.matches('.practice,.gameResult'))return challengeMenu()
   if(cooking?.paused)return resumeCooking()
   if(shop.back(card))return
   if(!trip&&mode==='result')return kitchenMenu()
@@ -492,6 +609,7 @@ window.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&!e.repeat)close()
     return
   }
+  if(playing&&e.key==='Escape'&&!e.repeat)return pausePlay()
   if(cooking&&e.key==='Escape'&&!e.repeat)return pauseCooking()
   if(mode!=='field')return
   if(e.key.startsWith('Arrow'))e.preventDefault()
@@ -514,11 +632,20 @@ document.addEventListener('click',async e=>{
   unlock()
   if(mode!=='title')sfx('tap')
   if(!session&&!ended&&shop.handle(b))return
+  if(b.dataset.game)return chooseGame(lookup(b.dataset.game))
+  if(b.dataset.level!==undefined)return selectLevel(+b.dataset.level)
   if(b.dataset.recipe)return beginCooking(lookup(b.dataset.recipe),true)
   if(b.dataset.place)return visit(b.dataset.place)
   if(b.dataset.axis)return setDirection(b.dataset.axis,b.dataset.dir==='reverse')
   if(b.dataset.cmd==='help')return help()
   switch(b.id){
+    case 'playBtn':case 'arcade':return challengeMenu()
+    case 'levels':return chooseGame(attraction,level)
+    case 'nextLevel':return chooseGame(attraction,level+1)
+    case 'resumePlay':return resumePlay()
+    case 'stopPlay':
+      if(playing?.paused&&!trip){session=playing=null;challengeMenu()}
+      return
     case 'start':case 'again':return start()
     case 'otherDish':case 'kitchenBtn':return kitchenMenu()
     case 'tryFood':case 'makeAgain':return beginCooking(attraction,true)
@@ -528,17 +655,17 @@ document.addEventListener('click',async e=>{
       sound=!sound;store('sound',sound?'on':'off');updateSound()
       if($('#soundInKitchen'))$('#soundInKitchen').textContent=sound?'音を消す':'音を出す'
       return
-    case 'cookingPause':case 'options':case 'menuBtn':return cooking?pauseCooking():options()
+    case 'cookingPause':case 'options':case 'menuBtn':return playing?pausePlay():cooking?pauseCooking():options()
     case 'controlsBtn':case 'controls':return controls()
     case 'resetLook':return setDirection()
     case 'rest':case 'sit':return rest()
     case 'visit':if(near)visit(near.id);return
     case 'guide':case 'guideBtn':return directory()
     case 'book':return collection()
-    case 'retry':return visit(attraction.id)
+    case 'retry':return attraction.kind==='game'?(trip?chooseGame(attraction,level):playGame()):visit(attraction.id)
     case 'more':return help()
     case 'cancel':case 'leave':return close()
-    case 'begin':return attraction.kind==='food'?beginCooking(attraction,false):begin()
+    case 'begin':return attraction.kind==='game'?playGame():attraction.kind==='food'?beginCooking(attraction,false):begin()
     case 'chef':return begin()
     case 'mute':case 'audioBtn':
       sound=!sound;store('sound',sound?'on':'off');updateSound()
@@ -556,16 +683,16 @@ document.addEventListener('click',async e=>{
 const key=(a,b)=>Number(keys.has(a)||keys.has(b))
 function loop(now){
   requestAnimationFrame(loop)
-  if((!trip&&!cooking)||document.hidden||ended)return
+  if((!trip&&!cooking&&!playing)||document.hidden||ended)return
   const dt=Math.max(0,Math.min(.05,(now-previous)/1000));previous=now
-  if(cooking&&!trip){
-    if(!cooking.paused)session.draw(ctx,Math.max(0,(now-started)/1000))
+  if(!trip){
+    if(!cooking?.paused&&!playing?.paused)session.draw(ctx,Math.max(0,(now-started)/1000),dt)
     return
   }
   elapsed=Math.max(0,(now-from)/1000)
   const stampNow=stamp(elapsed)
   if($('#time').textContent!==stampNow)$('#time').textContent=stampNow
-  if(cooking?.paused)return
+  if(cooking?.paused||playing?.paused)return
   if(mode==='event'&&session){
     const t=Math.max(0,(now-started)/1000)
     if(world&&attraction.id==='bon')world.stage('bon',canvas.getBoundingClientRect(),dt,t)

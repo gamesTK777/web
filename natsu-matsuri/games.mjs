@@ -1,27 +1,30 @@
-import { lottery, mole } from './games/tap.mjs?v=7'
-import { goldfish } from './games/scoop.mjs?v=7'
-import { shoot } from './games/range.mjs?v=7'
-import { ring, cans, pong, smart } from './games/throw.mjs?v=7'
+import {trials} from './games/challenges.mjs?v=10'
+import { lottery, mole } from './games/tap.mjs?v=10'
+import { goldfish } from './games/scoop.mjs?v=10'
+import { shoot } from './games/range.mjs?v=10'
+import { ring, cans, pong, smart } from './games/throw.mjs?v=10'
 import { label, box, ink, gold, white, clamp, star, rand, grad, circle } from './games/art.mjs'
 
 export const rules={
-  goldfish:{how:'金魚の上で長押し、輪が緑になったら離そう。中央でそっとすくうと紙が長持ち。ポイ2枚で30秒、6匹が目標。赤・黒・金がそろうたびに＋30点！',max:500},
-  shoot:{how:'コルクは6発。押したまま拡大して、頭に緑の照準を合わせて離そう。上段はゆっくり動くよ。中・下段の光る景品と6個撃破で各＋30点！',max:720},
-  lottery:{how:'金の招き猫のひもをたどって、番号札で指を離すか札をタップ！ 3回引けるよ。迷ったら光を待とう。',max:300},
-  ring:{how:'長押しで奥行きを調整。左右に動かし、棒が光ったら離そう。全5投、ど真ん中は＋20点！',max:600},
-  cans:{how:'缶を長押しして狙い、ゲージが満ちたら離そう。全4球で土台を崩して連鎖を狙え！',max:850},
-  pong:{how:'狙いが合ったらタップ！ 球が手前で跳ねる瞬間にもう一度タップすると、入りやすくなって＋20点。全5球。',max:650},
-  smart:{how:'長押しして離すと発射。落ちる途中で画面の左か右をタップすると、1球につき2回までその方向へ押せるよ。全3球。',max:480},
-  mole:{how:'光る穴から顔を出したらタップ！ 5匹ずつ全3組。連続で当てると点数が上がるよ。金のモグラを逃さないで！',max:900},
+  goldfish:{how:'金魚の上で長押し、輪が緑になったら離そう。ポイ2枚で30秒。赤・黒・金の3色で＋30点！',max:500},
+  shoot:{how:'コルクは6発。押したまま照準を合わせて、威力が緑のときに離そう。',max:720},
+  lottery:{how:'景品から鈴を順になぞり、札で離すと＋20点（1回100点まで）。札を押すだけでも引けるよ。全3回。',max:300},
+  ring:{how:'押し続けて奥行きを調整し、左右に動かして棒が光ったら離そう。全5投。',max:600},
+  cans:{how:'狙う缶を長押し。ゲージがたまったら指を離して投げよう。全4球。',max:850},
+  pong:{how:'タイミングよくタップして投げ、球が手前で跳ねる瞬間にもう一度タップ。全5球。',max:650},
+  smart:{how:'長押しして離すと発射。落ちる途中で画面の左か右を押して、1球につき2回動かせるよ。全3球。',max:480},
+  mole:{how:'穴から顔を出したらタップ。5匹ずつ全3組。連続で当てて金のモグラも仕留めよう！',max:900},
 }
 const factory={goldfish,shoot,lottery,ring,cans,pong,smart,mole}
 
 // Each game owns its clock and effects. The host supplies elapsed seconds
 // and all pointer coordinates in the same 960 x 600 virtual space.
-export function createGame(id,{sfx,finish,hint}){
+export function createGame(id,{sfx,finish,hint,level=0}){
+  if(level!==1&&level!==2)level=0
+  const goal=trials[id].goals[level]
   const effects=[]
   let score=0, result='', until=Infinity, finished=false
-  const g={sfx,
+  const g={sfx,level,
     gain(x,y,n,t,word=null){
       n=Math.min(rules[id].max-score,n)
       score+=n
@@ -56,14 +59,14 @@ export function createGame(id,{sfx,finish,hint}){
       box(c,x,10,w,51,15,grad(c,10,61,'#3e233a','#17142bef'),'#f8ce81',2)
       for(const end of [x+10,x+w-10])circle(c,end,35,2.5,'#ffd38a')
     }
-    // Marks correspond to the silver and gold festival seals.
+    // The right-hand lozenge always reports the same goal as the course ticket.
     box(c,755,56,172,6,3,'#694351')
-    if(score)box(c,755,56,172*score/rules[id].max,6,3,gold)
-    for(const m of [.5,.8])circle(c,755+172*m,59,3,white)
-    label(c,count,123,37,26,white)
-    label(c,score+' pt',841,37,30,gold)
+    if(score)box(c,755,56,172*clamp(score/goal),6,3,score>=goal?'#91ffcf':gold)
+    label(c,count,123,37,Math.min(26,193/count.length),white)
+    label(c,score+'',792,36,30,gold)
+    label(c,score>=goal?'達成！':'/ '+goal,881,36,23,score>=goal?'#91ffcf':white)
     const text=result||tip
-    hint?.(text,count+'　'+score+' pt')
+    hint?.(text,count+'　'+score+' / '+goal+'点'+(score>=goal?'　達成！':''))
     const w=Math.min(942,56+text.length*28)
     box(c,480-w/2,537,w,54,27,'#151028ed','#ffdfa680',2)
     label(c,text,480,565,Math.min(27,870/text.length),white)

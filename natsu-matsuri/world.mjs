@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.min.js'
 import {booths,lane,lookup} from './festival.mjs'
 import {rand,texture,shade,haze,lamp,wood,sign,runner,ticket,sky,pavement,tree} from './materials.mjs?v=9'
-import {makeDancers} from './dance.mjs?v=7'
+import {makeDancers} from './dance.mjs?v=10'
 import {pond} from './shoal.mjs?v=7'
 import {evening} from './evening.mjs?v=7'
 import {stockroom} from './stalls.mjs?v=9'
@@ -88,6 +88,26 @@ function build(scene){
     g.add(obj);obj.position.set(x,y,z);obj.scale.set(w,h,d)
     obj.userData.id=b.id;obj.visible=false;clickable.push(obj)
   }
+  const hoop=new T.TorusGeometry(.1,.011,6,28)
+  const inlay=shade(texture(480,540,c=>{
+    const ink=c.createLinearGradient(0,0,0,540)
+    ink.addColorStop(0,'#432047');ink.addColorStop(.42,'#183054');ink.addColorStop(1,'#0e6268')
+    c.fillStyle=ink;c.fillRect(0,0,480,540)
+    c.strokeStyle='#ffd783';c.lineWidth=4;c.strokeRect(4,4,472,532)
+    c.strokeStyle='#ffec9a';c.lineWidth=1;c.strokeRect(12,12,456,516)
+    for(let i=0;i<3;i++)for(let j=0;j<24;j++){
+      const a=j*PI/12,x=[91,377,223][i],y=[116,181,330][i]
+      c.strokeStyle=['#fa9188','#ffc366','#8ee9de'][i]
+      c.beginPath();c.moveTo(x+22*Math.sin(a),y+22*Math.cos(a))
+      c.lineTo(x+(j%2?58:75)*Math.sin(a),y+(j%2?58:75)*Math.cos(a));c.stroke()
+    }
+    for(let j=0;j<4;j++)for(let i=0;i<8;i++)for(let r=12;r<=31;r+=6){
+      c.strokeStyle='#93ffff55';c.beginPath()
+      c.arc((i+(j%2)*.5)*64,433+j*28,r,PI,2*PI);c.stroke()
+    }
+    c.textAlign='center';c.fillStyle='#ffedb1';c.font='bold 36px Matsuri,serif'
+    c.fillText('宵 ま つ り',240,68)
+  }))
   const shadow=shade(texture(128,128,c=>haze(c,64,64,64,64,'#100813ff')),{transparent:true,depthWrite:false})
   const gold=shade(null,{color:'#ffce69'}),ivory=shade(null,{color:'#fff0ad'})
   const stock=stockroom({part,box,flat,light,bulb,rod,timber,ivory,gold,shadow})
@@ -100,8 +120,10 @@ function build(scene){
     // The back wall, stock, staff and counter occupy different depth planes.
     box(g,'#3c1525',0,1.4,-1.55,4.3,2.8,.12)
     stock(g,b,index)
-    box(g,'#28131e',0,.42,.42,4.12,.85,.70)
-    flat(g,cloth[[1,0,2,1,0][index%5]],0,.448,.77,4.12,.84)
+    // Cloth clears the fascia (front z=.77) and the post collars (.7755).
+    // Keeping the hem off the paving also avoids flicker at glancing angles.
+    box(g,'#28131e',0,.432,.42,4.12,.828,.70)
+    flat(g,cloth[[1,0,2,1,0][index%5]],0,.432,.79,4.1,.814)
     box(g,timber,0,.908,.25,4.24,.13,1.19)
     box(g,'#df8e50',0,.947,.84,4.19,.026,.032)
     box(g,'#451726',0,.985,.233,4.16,.06,1.14)
@@ -163,7 +185,10 @@ function build(scene){
     } else if(b.id==='pong'){
       for(let j=-3;j<=3;j++){
         const x=j*.29
-        part(g,rod,j%2?'#cf2027':'#f7eedb',x,1.117,.035,.245,.222,.245)
+        part(g,rod,j===0?'#ea9816':j%2?'#bf2a31':'#0d7483',x,1.117,.035,.245,.222,.245)
+        for(const y of [1.044,1.188])part(g,rod,gold,x,y,.035,.249,.009,.249)
+        for(let k=0;k<5;k++)part(g,bulb,ivory,x+.03*Math.sin(k*tau/5),1.117+.03*Math.cos(k*tau/5),.156,.027,.051,.01,0,0,-k*tau/5)
+        part(g,bulb,gold,x,1.117,.162,.023,.023,.01)
         part(g,rod,ivory,x,1.222,.035,.259,.018,.259)
         part(g,rod,'#421822',x,1.232,.035,.229,.004,.229)
         if(j%3===1)part(g,bulb,'#ffbc4d',x,1.241,.035,.156,.156,.156)
@@ -188,13 +213,40 @@ function build(scene){
       for(let i=-1;i<=1;i++){
         box(g,timber,i*.86,1.081,.37,.104,.114,.687,0,.25)
         box(g,gold,i*.86-.052,1.098,.167,.11,.119,.098,0,.25)
+        box(g,'#411e22',i*.86+.086,1.082,.701,.115,.123,.028,0,.25)
+        for(let k=0;k<2;k++)box(g,gold,i*.86+.04+k*.028,1.082,.53+.108*k,.107,.118,.016,0,.25)
+        for(let j=-1;j<=1;j++){
+          part(g,rod,'#d79349',i*.86+.261+j*.059,1.052,.28,.049,.074,.048)
+          part(g,rod,'#ecba70',i*.86+.261+j*.059,1.09,.28,.052,.013,.052)
+        }
         part(g,rod,'#291c27',i*.86-.132,1.098,-.136,.06,.558,.06,half,.25)
       }
     } else if(b.id==='smart'){
       for(let i=-1;i<=1;i++){
-        box(g,timber,i*.88,1.148,.145,.83,.16,.93,.21)
-        box(g,'#dea45b',i*.88,1.23,.145,.734,.02,.818,.21)
-        for(let j=0;j<11;j++)part(g,bulb,ivory,i*.88+rand()*.59-.3,1.249+j*.014,.5-j*.07,.047,.047,.047)
+        // All pins, rails and cups share the inclination of the board.
+        const table=new T.Group()
+        g.add(table);table.position.set(.88*i,1.168,.149);table.rotation.x=.205
+        box(table,timber,0,0,0,.83,.15,.916)
+        flat(table,inlay,0,.079,0,.737,.818,-half)
+        for(const d of [-1,1]){
+          box(table,'#942e21',d*.387,.086,0,.044,.069,.916)
+          box(table,gold,d*.387,.123,0,.018,.008,.909)
+        }
+        for(let j=0;j<5;j++)for(let k=0;k<4-(j%2);k++){
+          const x=.16*(k-1.5+.5*(j%2)),z=-.224+j*.118
+          part(table,rod,'#c88d4f',x,.103,z,.019,.054,.019)
+          part(table,bulb,ivory,x,.129,z,.029,.015,.029)
+        }
+        for(const d of [-1,1]){
+          part(table,rod,'#d9382d',d*.224,.104,-.05,.106,.046,.106)
+          part(table,rod,gold,d*.224,.129,-.05,.086,.006,.086)
+          part(table,rod,'#d83120',d*.224,.134,-.05,.054,.008,.054)
+          part(table,bulb,'#effdff',.052*d,.108,.192*d,.061,.061,.061)
+        }
+        for(let j=-2;j<=2;j++){
+          part(table,rod,gold,j*.138,.084,.326,.1,.006,.1)
+          part(table,rod,'#130d2a',j*.138,.089,.326,.085,.007,.085)
+        }
       }
     }else if(b.id==='lottery'){
       for(let j=-2;j<3;j++){
@@ -202,6 +254,9 @@ function build(scene){
         box(g,['#bf3740','#14315c','#22736b'][Math.abs(j)],x,1.112,.09,.246,.18,.294)
         box(g,gold,x,1.114,.24,.036,.184,.01)
         box(g,ivory,x,1.205,.09,.035,.012,.306)
+        box(g,gold,x,1.206,.088,.252,.015,.029)
+        for(const d of [-1,1])part(g,bulb,'#ffb224',x+.046*d,1.235,.084,.116,.048,.045,0,0,d*.46)
+        part(g,bulb,gold,x,1.23,.09,.044,.042,.052)
         connect(g,'#ffcf77',[x,1.211,.077],[x*.6,1.025,.694],.012)
         part(g,bulb,'#bf4031',x*.6,1.055,.694,.049,.065,.053)
       }
@@ -210,6 +265,10 @@ function build(scene){
         const x=i*.23-.63,h=.14+.24*rand()
         part(g,rod,[main,'#ffcb52','#fde0cf','#3ca6b6'][i%4],x,1.013+h*.5,0,.145,h,.145)
         part(g,rod,gold,x,1.03+h,0,.09,.035,.09)
+        part(g,rod,'#f4c974',x,1.014+h-.026,0,.148,.015,.148)
+        for(const d of [-1,1])part(g,bulb,'#301731',x+d*.031,1.014+h-.071,.066,.015,.026,.012)
+        part(g,bulb,'#dc3520',x,1.014+h-.095,.072,.037,.013,.012)
+        if(i%2===1)part(g,hoop,i===3?'#eb342a':ivory,x,1.032,.303,1,1,1,half)
       }
     }
   }
@@ -306,7 +365,7 @@ export async function createWorld(canvas){
   const sun=new T.DirectionalLight(0xffd297,2.1)
   sun.position.set(5,10,6);scene.add(sun)
   const places=build(scene),swim=pond(scene,lookup('goldfish'))
-  const dance=makeDancers(scene,camera),night=createNight(scene),air=evening(scene)
+  const dance=await makeDancers(scene,camera),night=createNight(scene),air=evening(scene)
   const ray=new T.Raycaster()
   let greetedAt=0,x,z,yaw,pitch,bob,walk,aim,clock=0
   function reset(){x=0;z=6.25;yaw=0;pitch=.037;walk=0;bob=0;aim=null}
@@ -353,7 +412,8 @@ export async function createWorld(canvas){
     }else{
       const pan=.19*Math.sin(t*.5)
       // Pull back enough to keep both the chef and counter in the frame.
-      if(b.kind==='food')camera.position.set(b.x-b.side*2.46,1.90,b.z+pan*.75)
+      if(b.id==='smart')camera.position.set(b.x-b.side*2.26,2.05,b.z+pan*.62)
+      else if(b.kind==='food')camera.position.set(b.x-b.side*2.46,1.90,b.z+pan*.75)
       else camera.position.set(b.x-b.side*1.83,1.59,b.z+pan+.072)
       camera.lookAt(b.x,1.435,b.z)
       const visible=Math.max(1.14,1.35*rh/rw)

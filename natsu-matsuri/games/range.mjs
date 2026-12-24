@@ -1,4 +1,5 @@
 import {ink,white,gold,mint,tau,clamp,stamp,grad,side,radial,circle,box,path,line,star,ball,shadow,cache,label,wood,booth,crosshair} from './art.mjs'
+import {waves,lantern,bloom,glints,brass} from './festival-print.mjs?v=10'
 
 // A rigid toy is a set of local ellipsoids. Its lower front and rear edges
 // alternate as the support pivot while it rocks. All distances are scene units.
@@ -27,6 +28,8 @@ function sculpt(kind,suit){
   const fur=bear?'chestnut':frog?'lime':tanuki?'apricot':'cream'
   function eye(x,y,z,w,h){
     add(x,y,z,w,h,3,'ebony')
+    add(x+.04*w,y-.32*h,z+1,.68*w,.58*h,1,'#8c443a')
+    add(x,y+.09*h,z+1.8,.74*w,.71*h,1,'#261423')
     add(x-.26*w,y+.4*h,z+3,.37*w,.29*h,1,'#fffef4')
     add(x+.4*w,y-.42*h,z+3,.18*w,.17*h,.5,'#ffd893')
   }
@@ -106,6 +109,10 @@ function sculpt(kind,suit){
     }
   }
   add(0,43,8,31,6,24,frog?'cobalt':'lacquer')
+  for(const k of [-1,1])for(let i=0;i<3;i++){
+    const x=k*(17+i*2),y=19+i*5
+    add(x,y,26,3.2,1,.7,'amber',-.52*k)
+  }
   for(const k of [-1,1])for(let j=0;j<3;j++)add(k*17+(j-1)*5,14,28,1.35,2.4,1,'#62274088')
   if(frog){
     add(0,65,1,42,26,25,fur)
@@ -220,8 +227,7 @@ function render(c,o){
 }
 // Keep the expensive lit ellipsoids cached only while their rigid body sleeps.
 // An impact discards that pose. A new one is painted once the body settles.
-function drawToy(c,o){
-  if(o.awake)return render(c,o)
+function restingPose(o){
   if(!o.still){
     const image=document.createElement('canvas')
     image.width=148;image.height=152
@@ -229,7 +235,12 @@ function drawToy(c,o){
     pen.translate(-x,-y);render(pen,o)
     o.still={image,x,y}
   }
-  c.drawImage(o.still.image,o.still.x,o.still.y)
+  return o.still
+}
+function drawToy(c,o){
+  if(o.awake)return render(c,o)
+  const {image,x,y}=restingPose(o)
+  c.drawImage(image,x,y)
 }
 function inside(p,x,y){
   const dx=x-p.x,dy=y-p.y
@@ -238,9 +249,9 @@ function inside(p,x,y){
   return ((dx*u+dy*v)/(p.rx+3))**2+((dy*u-dx*v)/(p.ry+3))**2<=1
 }
 const gravity=1250
-function prize(i){
-  const row=Math.floor(i/6),kind=[0,3,5,7,4,6,2,1,4,3,0,5,7,6,0,5,1,3][i]
-  const body=['pine','lacquer','violet','cobalt','pink','lacquer','cobalt','pink','pine','amber','lacquer','pine','violet','pine','amber','cobalt','violet','lacquer'][i]
+function prize(i,design){
+  const row=Math.floor(i/6),kind=[0,3,5,7,4,6,2,1,4,3,0,5,7,6,0,5,1,3][design]
+  const body=['pine','lacquer','violet','cobalt','pink','lacquer','cobalt','pink','pine','amber','lacquer','pine','violet','pine','amber','cobalt','violet','lacquer'][design]
   const base=kind===3?19:17,center=kind===3?50:52
   const o={row,slide:0,x:(i%6-2.5)*119,y:levels[row],z:0,base,center,
     mass:[1.27,1.08,.88][row],inertia:center**2+base**2+815,
@@ -254,7 +265,7 @@ function impulse(o,hit){
   // Cork impulse about the rear edge. A glancing shot also spends energy
   // twisting the prize sideways. The inertia here is per unit mass.
   const side=clamp(hit.dx/41,-1,1)
-  const push=119*(1-.18*side**2)/o.mass
+  const push=119*hit.power*(1-.18*side**2)/o.mass
   o.omega+=push*Math.max(8,hit.height-hit.slope*(o.base+25))/o.inertia
   // The cork enters obliquely from the middle of the counter. On a low
   // strike that lateral force flexes the figurine without clearing its pivot.
@@ -297,7 +308,7 @@ function step(o,h){
     o.yaw=o.roll=o.twist=o.sway=0;o.awake=false
   }
 }
-function shelf(c,row){
+function shelf(c,row,moving){
   const y=levels[row],width=374
   const left=project(-width,y,-75),right=project(width,y,-75)
   const a=project(-width,y,59),b=project(width,y,59),bottom=project(-width,y-23,59)
@@ -306,7 +317,7 @@ function shelf(c,row){
     const p=project(i*59.5,y,-65)
     circle(c,p.x,p.y,43,'#b43f2e97','#f4d58b',1,4)
   }
-  if(row===0){
+  if(moving){
     for(const d of [-13,-5]){
       line(c,111,a.y+d,849,a.y+d,ink,6)
       line(c,111,a.y+d-1,849,a.y+d-1,'#d89b72',2)
@@ -319,8 +330,10 @@ function shelf(c,row){
     circle(c,x,a.y+12,18,radial(c,x,a.y+12,18,'#ffd56688','#ff702600'))
     ball(c,x,a.y+12,4.5,'#ffee91','#bf3b2a')
   }
-  box(c,18,a.y-51,78,44,9,'#221332f7',gold,1.8)
-  label(c,values[row]+'点',57,a.y-28,23,gold)
+  box(c,15,a.y-84,83,70,9,grad(c,a.y-84,a.y-14,'#b94928','#681c32','#33142d'),gold,1.8)
+  box(c,19,a.y-80,75,62,7,null,'#ffe4ad91',1)
+  label(c,['特等','一等','二等'][row],57,a.y-61,19,white)
+  label(c,values[row]+'点',57,a.y-35,22,gold)
 }
 // Preview the same torque and inertia as an actual shot. No screen-space
 // threshold can account for the extra momentum of a second hit while rocking.
@@ -335,13 +348,20 @@ function predictsFall(hit){
   return false
 }
 
-function scope(c,x,y,focus,active,canTip,prizes,side){
-  const X=x+side*160,Y=clamp(y-51,144,419)
+function scope(c,x,y,focus,active,canTip,prizes,side,charge){
+  const X=clamp(x+side*164,91,869),Y=clamp(y-51,158,415)
   const col=focus?(canTip?mint:'#ff9571'):gold
   line(c,x,y,X,Y,'#291931a6',4)
   line(c,x,y,X,Y,col,1.8)
   shadow(c,X+4,Y+17,92,73)
-  circle(c,X,Y,77,radial(c,X-32,Y-33,134,white,gold,'#98533a','#ffdfaf'),ink,3)
+  circle(c,X,Y,88,radial(c,X-32,Y-33,134,white,gold,'#98533a','#ffdfaf'),ink,3)
+  circle(c,X,Y,80,null,ink,12)
+  c.beginPath();c.arc(X,Y,80,2.35,2.35+4.71*charge)
+  c.lineWidth=8;c.strokeStyle=charge>.8?mint:gold;c.stroke()
+  for(let k=0;k<=10;k++){
+    const a=2.35+k*.471
+    line(c,X+cos(a)*80,Y+sin(a)*80,X+cos(a)*84,Y+sin(a)*84,ink,1.5)
+  }
   circle(c,X,Y,70,radial(c,X,Y,82,'#5f3768','#21152f','#090819'),ink,3)
   c.save();c.clip()
   c.save()
@@ -353,6 +373,7 @@ function scope(c,x,y,focus,active,canTip,prizes,side){
   }
   c.restore()
   circle(c,X,Y,69,radial(c,X,Y,70,'#18265100','#1b283800','#28102855'))
+  path(c,[[X-68,Y],[X-57,Y-77,X+11,Y-83,X+57,Y-32],[X-2,Y-54,X-53,Y+17,X-68,Y]],'#eaffff2d')
   for(let i=0;i<32;i++){
     const a=tau*i/32,r=i%4?63:58
     line(c,X+cos(a)*68,Y+sin(a)*68,X+cos(a)*r,Y+sin(a)*r,white,i%4?1:3)
@@ -360,7 +381,7 @@ function scope(c,x,y,focus,active,canTip,prizes,side){
   c.restore()
   crosshair(c,X,Y,30,col)
   box(c,X-73,Y+56,146,38,14,'#150d26f5',col,2.5)
-  const text=!focus?'景品を狙う':canTip?(values[focus.o.row]+(active?30:0))+' 点！':'もっと上！'
+  const text=!focus?'景品を狙う':canTip?(values[focus.o.row]+(active?30:0))+' 点！':charge<.8?'タメよう':'もっと上！'
   label(c,text,X,Y+76,24,col)
 }
 function spotlight(c,p,t){
@@ -396,17 +417,21 @@ function noren(c){
   for(let j=0;j<6;j++){
     const x=108+j*124
     c.save()
-    box(c,x,64,124,431,6,side(c,x,x+124,'#160f2a','#34204c','#4b2253','#35183d','#180f22'))
+    box(c,x,64,124,431,6,side(c,x,x+124,'#130a27','#28183a','#282659','#1e1c43','#100c25'))
     c.clip()
-    for(let y=63;y<514;y+=38)for(let k=0;k<4;k++){
-      const u=x+k*39-((y-63)/38%2)*19
-      for(let r=1;r<=3;r++)circle(c,u,y,r*6,null,'#ffce8922',1.3,r*6)
-    }
+    waves(c,x,63,124,452,'#98dbff33',22)
+    for(const h of [95,235,373])bloom(c,x+18,h,13,'#e3836c87',j)
     for(let y=89;y<510;y+=142){
       circle(c,x+62,y+52,65,radial(c,x+62,y+40,73,'#ffb67994','#ff778533','#ff973600'))
     }
     c.restore()
     for(const d of [6,119])line(c,x+d,68,x+d,482,'#ffd68640',2)
+  }
+  for(const x of [56,904]){
+    box(c,x-51,66,101,437,0,side(c,x-51,x+51,'#1b1128','#802438','#250d2f'))
+    waves(c,x-48,65,95,427,'#ffebc029',28)
+    for(const d of [-46,46])box(c,x+d-4,65,8,434,1,brass(c,x+d,4))
+    lantern(c,x,97,.56,'祭')
   }
   for(const x of [51,909]){
     for(const y of [340,423]){
@@ -420,8 +445,18 @@ function noren(c){
       },y,.75)
     }
   }
+  for(let j=0;j<6;j++){
+    const x=108+j*124
+    path(c,[[x,59],[x+124,59],[x+124,69],[x+85,93,x+41,93,x,69]],grad(c,62,86,'#682331','#e24735','#78243b'),gold,1.9)
+    for(let k=-2;k<=2;k++)bloom(c,x+62+k*21,74-k*k*1.3,k?4.3:7.6,k?'#fff1a8c7':white,.28)
+  }
+  for(let i=0;i<=6;i++){
+    const x=108+124*i
+    for(let j=-2;j<=2;j++)line(c,x,76,x+j*2,94+cos(j)*2,'#e63427',2)
+    ball(c,x,73,6,gold,'#942325')
+  }
 }
-function gun(c,x,y,q){
+function gun(c,x,y,q,held,charge){
   const kick=35*(1-clamp(q*4.8))
   stamp(c,480,678,()=>{
     box(c,-31,-128+kick,62,145,18,side(c,-32,32,'#301527','#e09345','#61212a'),ink,3)
@@ -433,23 +468,90 @@ function gun(c,x,y,q){
     box(c,-5,-198+kick,10,11,2,gold,ink,2)
     for(const d of [-164,-158,-137,-131])line(c,-17,d+kick,17,d+kick,'#51253291',2)
     line(c,-12,-164+kick,-12,-119+kick,'#fffac8a3',3)
+    if(held){
+      const glow=charge>.8?mint:gold
+      for(let i=0;i<7;i++){
+        const d=-117+kick-i*9
+        box(c,-7,d,14,6,2,(i+.2)/7<charge?glow:ink,ink,1)
+      }
+      circle(c,0,-193,31,radial(c,0,-193,31,glow+'9e',glow+'00'))
+    }
     if(q<.12)star(c,0,-198+kick,51*(1-q/.12),gold,0,8)
   },atan2(x-480,740-y))
 }
+// Show each actual prize in its own wooden cubby. Freeze the portrait before
+// the hit so a tumbling figurine isn't re-rendered a second time at full size.
+function cubbies(c,won,t){
+  box(c,873,191,76,334,7,side(c,873,949,'#904028','#ffaa65','#6b2a22'),gold,2)
+  label(c,'景品',911,210,22,white,ink)
+  for(let i=0;i<6;i++){
+    const y=245+i*48,item=won[i]
+    box(c,879,y-22,64,44,5,grad(c,y-22,y+22,'#12091f','#3b1c37',item?'#bc7328':'#69312e'),'#ffd178b3',1.5)
+    if(!item){circle(c,911,y,11,null,'#fff0bd3f',1.3);continue}
+    const q=clamp((t-item.tippedAt-.24)/.53)
+    if(!q)continue
+    const u=1-(1-q)**2
+    const x=911+(item.x+item.slide-431)*(1-u),h=y+(246-item.y-y)*(1-u)-68*sin(Math.PI*q)
+    const size=.87-.49*q
+    c.save();c.translate(x,h);c.scale(size,size);c.rotate(sin(q*tau)*.28)
+    c.drawImage(item.portrait,-74,-76)
+    c.restore()
+    if(q<1)star(c,x+18,h-16,10,white,t*7)
+  }
+}
+function windSock(c,t,value){
+  const x=911,y=146,dx=32*value
+  box(c,873,128,76,58,10,'#1d1534e6',gold,1.6)
+  line(c,x,y-10,x,y+12,white,2)
+  ball(c,x,y-10,4,gold,'#7f2522')
+  const flap=j=>y-1+2*sin(t*15+j)+j*(1-Math.abs(value))*3
+  for(let i=0;i<4;i++){
+    const a=x+i*dx*.25,b=x+(i+1)*dx*.25,h=flap(i),k=flap(i+1)
+    path(c,[[a,h-7+i],[b,k-6+i],[b,k+6-i],[a,h+7-i]],i%2?'#ff6333':white)
+  }
+  label(c,abs(value)<.14?'微風':value>0?'風 →':'← 風',x,172,18,white)
+}
+function cork(c,x,y,spin,size){
+  stamp(c,x,y,()=>{
+    box(c,-10,-7,20,14,3,grad(c,-7,7,'#ffdf93','#bd6b36','#7d3419'),ink,1.5)
+    for(let i=0;i<9;i++){
+      line(c,-7+i*1.5,5*sin(i*4),-5+i*1.5,5*sin(i*4),i%2?'#7f3228':'#ffe199',1)
+    }
+    line(c,-6,-6,-6,6,'#9d3042',3)
+    circle(c,8,0,4,'#ffe7ad','#a55a3c',1,7)
+  },spin,size)
+}
+// One pressure cycle is one squeeze and release of the spring. Easy mode
+// deliberately keeps its original snap-shot impulse even without a hold.
+function pressure(age,level){
+  const climb=clamp((age-.08)/.58)
+  if(!level||age<.66)return climb
+  return .5+.5*cos((age-.66)*(level===1?3.5:4.4))
+}
+function breeze(t){
+  return .78*sin(1.49*t+.65)+.22*sin(2.27*t+.13)
+}
 export function shoot(g){
+  const level=g.level||0,won=[]
   const room=cache(c=>{
     booth(c,'#3c1b40')
     noren(c)
-    for(let i=0;i<3;i++)shelf(c,i)
+    for(let i=0;i<3;i++)shelf(c,i,i===0||level&&i===1)
   })
-  const prizes=Array.from({length:18},(_,i)=>prize(i))
+  // Rotate the two lower displays on each visit. Every level keeps six
+  // heavy top prizes and a full shot at the 720-point perfect round.
+  const offsets=[0,Math.floor(Math.random()*6),Math.floor(Math.random()*6)]
+  const prizes=Array.from({length:18},(_,i)=>{
+    const row=Math.floor(i/6)
+    return prize(i,6*row+(i+offsets[row])%6)
+  })
   let x=480,y=290,held=false,fired=-10,shots=6,hits=0,clock=0,shot=null,ended=false
-  let hint='',hintAt=-9,bonusHits=0,lensSide=1
-  // Move to another prize every 2.6 seconds. Freeze the award on the last
+  let hint='',hintAt=-9,bonusHits=0,lensSide=1,pressed=-1,paintedAt=-1
+  // Move to another prize every few seconds. Freeze the award on the last
   // rendered frame before release, even if the cork lands after the change.
   let bonusPrizes=[]
   function pickLights(t){
-    const slot=Math.floor(t/2.6)
+    const slot=Math.floor(t/(2.6-level*.4))
     bonusPrizes=[]
     for(const row of [1,2]){
       for(let i=0;i<6;i++){
@@ -474,6 +576,17 @@ export function shoot(g){
     }
     return null
   }
+  function aim(t){
+    const charge=held?pressure(t-pressed,level):0
+    const power=1-level*.11+charge*(.37+level*.07)
+    const wind=level===2?breeze(t):0
+    const distance=clamp((590-y)/400,.35,1.28)
+    const drift=wind*36*distance/(power*power),drop=level===2?7*distance*distance/(power*power):0
+    const X=x+drift,Y=y+drop
+    const hit=query(X,Y)
+    if(hit)hit.power=power
+    return {X,Y,hit,charge,wind}
+  }
   function impact(t){
     const {hit}=shot
     if(!hit){
@@ -482,6 +595,7 @@ export function shoot(g){
     }
     const o=hit.o
     if(o.tipped)return
+    if(!o.portrait)o.portrait=restingPose(o).image
     impulse(o,hit)
     o.hitAt=t;o.bonus=shot.bonus
     g.sfx('hit')
@@ -500,7 +614,7 @@ export function shoot(g){
         const tipped=o.tipped
         step(o,h)
         if(o.tipped&&!tipped){
-          hits++
+          hits++;won.push(o)
           const reward=values[o.row]+(hits===6?30:0)+(o.bonus?30:0)
           o.tippedAt=t
           if(o.bonus)bonusHits++
@@ -529,34 +643,41 @@ export function shoot(g){
       if(kind==='cancel'){held=false;return}
       x=px;y=py
       if(!shots)return
-      if(kind==='down'){held=true;lensSide=x>480?-1:1}
+      if(kind==='down'&&!held){held=true;pressed=t;lensSide=x>480?-1:1}
       if(kind!=='up'||!held)return
+      // A green sight must correspond to the trajectory at release, even
+      // on a slow display. If tapped between frames use the actual tap time.
+      const {X,Y,hit,charge}=aim(paintedAt<=pressed?t:paintedAt)
       held=false
       if(t-fired<.44){
         hintAt=t;hint='次のコルクを準備中！';return
       }
       shots--;fired=t;hintAt=-9
-      const hit=query(x,y),a=atan2(x-480,740-y)
-      shot={x,y,hit,bonus:hit&&bonusPrizes.includes(hit.o),impacted:false,fromX:480+sin(a)*196,fromY:678-cos(a)*196}
+      const a=atan2(x-480,740-y)
+      shot={x:X,y:Y,drift:X-x,drop:Y-y,charge,hit,bonus:hit&&bonusPrizes.includes(hit.o),impacted:false,fromX:480+sin(a)*196,fromY:678-cos(a)*196}
       g.sfx('shot')
     },
     draw(c,t){
-      advance(t);room(c)
+      advance(t);room(c);paintedAt=t
+      glints(c,t)
       if(shots){
         pickLights(t)
         // A single motor carries the heavy prizes. One screen-space transform
         // moves the cached toy, gun sight, hit geometry and lens together.
-        const slide=Math.round(16*sin(t*1.62))
-        for(const o of prizes)if(!o.row&&!o.tipped)o.slide=slide
+        const slide=Math.round((16+6*level)*sin(t*(1.62+.65*level)))
+        const middle=level?Math.round(-25*sin(t*(1.36+.51*level)+.55)):0
+        for(const o of prizes)if(!o.tipped)o.slide=[slide,middle,0][o.row]
       }
-      const focus=query(x,y),canTip=focus&&shots&&predictsFall(focus)
+      const {X,Y,hit:focus,charge,wind}=aim(t)
+      const reloading=t-fired<.44
+      const canTip=!reloading&&focus&&shots&&predictsFall(focus)
       for(const o of prizes){
         if(o.dropped)continue
         const p=project(o.x,o.y,o.z)
         c.save()
         c.translate(o.slide,0)
         shadow(c,p.x,p.y,52,10)
-        if(o.row===0&&!o.tipped){
+        if((o.row===0||level&&o.row===1)&&!o.tipped){
           circle(c,p.x,p.y+2,46,'#502537','#190d2a',2,7)
           circle(c,p.x,p.y,45,grad(c,p.y-7,p.y+7,'#e4644c','#9a1e31'),gold,1.25,6)
           for(const d of [-1,1])ball(c,p.x+d*27,p.y+6,4,'#f5cc59','#874124')
@@ -579,13 +700,15 @@ export function shoot(g){
         fireworks(c,p,t-o.tippedAt)
       }
       const q=t-fired
-      gun(c,x,y,q)
+      cubbies(c,won,t)
+      if(level===2)windSock(c,t,wind)
+      gun(c,x,y,q,held,charge)
       if(shot&&q<.29){
         const {x:X,y:Y,fromX,fromY}=shot,d=clamp(q/.085)
-        const u=fromX+(X-fromX)*d,v=fromY+(Y-fromY)*d
+        const u=fromX+(X-fromX)*d-shot.drift*d*(1-d),v=fromY+(Y-fromY)*d-shot.drop*d*(1-d)
         c.save();c.globalAlpha=1-q/.29
-        line(c,fromX,fromY,u,v,'#ffe48594',4)
-        if(d<1)ball(c,u,v,16-7*d,'#e9ad58','#70292a')
+        path(c,[[fromX,fromY],[(fromX+u-shot.drift*d*d)/2,(fromY+v-shot.drop*d*d)/2,u,v]],null,shot.charge>.8?'#acfff3b5':'#ffe48594',3+shot.charge*4,false)
+        if(d<1)cork(c,u,v,atan2(Y-fromY,X-fromX),1.65-d*.77)
         else{
           const r=(q-.085)*206
           circle(c,X,Y,r,null,'#ffffc5',4)
@@ -597,10 +720,7 @@ export function shoot(g){
       if(shot?.hit&&q>.085&&q<.94){
         const v=q-.085
         const dx=(shot.hit.dx*5+shot.hit.o.x*.31)*v
-        stamp(c,shot.x+dx,shot.y+v*(806*v-122),()=>{
-          box(c,-9,-7,18,14,3,grad(c,-7,7,'#ffdd9d','#bf6a38','#7b371f'),ink,1.5)
-          circle(c,8,0,4,'#ffe7ad','#a55a3c',1,7)
-        },v*15,1+v*.58)
+        cork(c,shot.x+dx,shot.y+v*(806*v-122),v*15,1+v*.58)
       }
       if(shot&&q<.5){
         c.save()
@@ -625,15 +745,25 @@ export function shoot(g){
       line(c,515,23,515,49,'#fbd58580',2)
       label(c,hits+' 個 獲得',606,37,25,gold)
       if(shots>0){
-        if(held){
-          if(x>706)lensSide=-1
-          if(x<254)lensSide=1
-          scope(c,x,y,focus,bonusPrizes.includes(focus?.o),canTip,prizes,lensSide)
+        if(held&&!reloading){
+          if(X>706)lensSide=-1
+          if(X<254)lensSide=1
+          scope(c,X,Y,focus,bonusPrizes.includes(focus?.o),canTip,prizes,lensSide,charge)
         }
-        crosshair(c,x,y,held?27:22,canTip?mint:gold)
+        if(level===2){
+          c.save();c.setLineDash([3,5]);line(c,x,y,X,Y,white,2);c.restore()
+          circle(c,x,y,7,'#29122aa1',white,1.8)
+        }
+        if(reloading){
+          c.beginPath();c.arc(X,Y,24,-tau/4,tau*(q/.44-.25))
+          c.strokeStyle=gold;c.lineWidth=3;c.stroke()
+        }else crosshair(c,X,Y,held?27:22,canTip?mint:gold)
       }
-      const msg=held?(!focus?'景品の頭へ動かそう':canTip?'緑で離すと発射！':'揺れるだけかも。もう少し上！'):
-        t-hintAt<1.2?hint:hits&&t%8>4?'動く上段は115点！ 頭の中央を狙おう':'長押しで拡大、緑で離す　光る景品は＋30点'
+      const msg=held&&reloading?'コルクを装填中！':
+        held?(!focus?'十字を景品の頭へ合わせよう':canTip?'いま離して発射！':charge<.8?'長押しで威力アップ！':'もう少し上を狙おう！'):
+        t-hintAt<1.2?hint:level===2&&t%8<3?'風向きに注意！ 十字が着弾点だよ':
+        level&&t%8<5?'動く景品は、行く先で待とう！':
+        hits&&t%8>4?'動く上段は115点！ 頭の中央を狙おう':'長押しで威力アップ！ 緑の照準で離そう'
       return ['残り '+shots+' 発',msg]
     }
   }

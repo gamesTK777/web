@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js'
-import {portraits} from './portraits.mjs?v=7'
+import {portraits} from './portraits.mjs?v=10'
 import {booths} from './festival.mjs'
 import {beat} from './sound.mjs?v=5'
 
@@ -105,10 +105,10 @@ function atlas(){
         c.fillStyle=col;c.fillRect(x+j*54,y,54,41)
       })
     })
-    const tones=['#ffc79e','#e6a773','#f4b888']
+    const tones=['#ffd3ad','#ffc298','#ffccac']
     tones.forEach((col,i)=>{
       const shade=c.createLinearGradient(0,1152,0,1536)
-      shade.addColorStop(0,'#c07d67');shade.addColorStop(.43,col);shade.addColorStop(1,col)
+      shade.addColorStop(0,'#cf8065');shade.addColorStop(.43,col);shade.addColorStop(1,col)
       c.fillStyle=shade;c.fillRect(i*384,1152,384,384)
     })
   })
@@ -248,7 +248,7 @@ function dancer(surface,n,index,ball,cube,roll,shade,band,guest,shop,portrait){
   const person=surface.people[n],xyz=surface.xyz
   const [robe,flower,belt,contrast]=palettes[index]
   const boy=index%3===1
-  const skin=['#ffc79e','#e6a773','#f4b888'][index%3]
+  const skin=['#ffd3ad','#ffc298','#ffccac'][index%3]
   const hair=['#23161c','#1e1820','#3b231d','#16141b'][index%4]
   const root=new T.Object3D(),head=new T.Object3D(),mat=root.matrix,h=new T.Matrix4()
   const shoulder=vec(),elbow=vec(),wrist=vec(),joint=vec(),a=vec(),b=vec(),fore=vec()
@@ -409,13 +409,17 @@ function dancer(surface,n,index,ball,cube,roll,shade,band,guest,shop,portrait){
     fore.addScaledVector(joint,-fore.dot(joint)).normalize()
     elbow.copy(shoulder).lerp(wrist,.5).addScaledVector(fore,Math.sqrt(Math.max(.0004,.27**2-.25*dist*dist)))
     sleeve(person.sleeves[n],side)
-    roll.link(mat,skin,a.copy(elbow).lerp(wrist,.55),wrist,.028)
     fore.subVectors(wrist,elbow).normalize()
+    // A rounded taper under the sleeve joins the moving palm without a flat cap.
+    a.copy(elbow).lerp(wrist,.43)
+    b.copy(wrist).addScaledVector(fore,.028)
+    ball.link(mat,skin,a,b,.032,.03)
+    ball.shape(mat,skin,wrist.x,wrist.y,wrist.z,.026,.028,.026)
     if(showing){
       offer(side,t)
-      ball.shape(mat,skin,wrist.x,wrist.y+.024,wrist.z+.03,.039,.038,.042)
+      ball.shape(mat,skin,wrist.x,wrist.y+.024,wrist.z+.03,.039,.042,.042)
       for(let i=0;i<4;i++){
-        ball.shape(mat,skin,wrist.x-side*.009,wrist.y+i*.014,wrist.z+.062,.033,.01,.013,0,0,side*.075)
+        ball.shape(mat,skin,wrist.x-side*.008,wrist.y+i*.014,wrist.z+.062,.028+.004*Math.sin(i),.0108,.014,0,0,side*.075)
       }
       ball.shape(mat,skin,wrist.x-side*.031,wrist.y+.036,wrist.z+.039,.014,.028,.015,.67)
       return
@@ -430,7 +434,6 @@ function dancer(surface,n,index,ball,cube,roll,shade,band,guest,shop,portrait){
       }
       tx(0,.039,0,joint)
       ball.shape(mat,skin,joint.x,joint.y,joint.z,.039,.055,.022,pitch,0,tilt)
-      ball.shape(mat,skin,wrist.x,wrist.y,wrist.z,.028,.029,.028)
       for(let j=0;j<4;j++){
         const len=[.052,.066,.071,.064][j],x=(j-1.5)*.017*-side
         const spread=x*(1.09+.32*wave)
@@ -485,7 +488,7 @@ function dancer(surface,n,index,ball,cube,roll,shade,band,guest,shop,portrait){
       ball.shape(mat,belt,side*.022,.961,.161,.024,.013,.008,0,0,side*.4)
     }
     cube.shape(mat,belt,0,.977,-.19,.078,.131,.082,.18)
-    roll.shape(mat,skin,0,1.36,0,.061,.09,.066)
+    roll.shape(mat,skin,0,1.36,0,.057,.09,.059)
     let k=person.neck
     for(let j=0;j<3;j++){
       const u=j*.5
@@ -545,22 +548,30 @@ function dancer(surface,n,index,ball,cube,roll,shade,band,guest,shop,portrait){
     if(shop)head.rotation.set(.011+.036*sin(t*1.4)+.052*hello,.086*sin(t*.8),.054*sin(t*.7)+shop.side*.063*hello)
     head.scale.setScalar(boy?1.047:1.085)
     head.updateMatrix();h.multiplyMatrices(mat,head.matrix)
-    portrait(h,time,hello>.96)
+    portrait(h,time)
     arm(-1,pose,u,t,hello);arm(1,pose,u,t,hello)
   }
 }
 
-export function makeDancers(scene,camera) {
+export async function makeDancers(scene,camera) {
   const parade=new T.Group()
   parade.position.z=-34;parade.name='盆踊りの輪';scene.add(parade)
   parade.userData.radius=5.5
   const street=new T.Group()
   street.position.z=-14;street.name='夜店の来場者';scene.add(street)
   street.userData.radius=14
-  const cast=portraits(camera)
+  const cast=await portraits(camera)
   const map=atlas()
   const cloth=new T.MeshLambertMaterial({map,emissiveMap:map,emissive:0x898389,side:T.DoubleSide})
-  const skin=new T.MeshLambertMaterial({emissive:0x36190f})
+  const skin=new T.MeshLambertMaterial({emissive:0x291015})
+  // A warm fill for hands and neck softens the very dark backs of jointed
+  // fingers. Props, clogs and sashes use the same batch but keep their shading.
+  skin.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      if(diffuseColor.r > .91 && diffuseColor.g > .51 && diffuseColor.b > .28)
+        outgoingLight = mix(outgoingLight, diffuseColor.rgb * vec3(1.,.86,.82), .6);
+      #include <opaque_fragment>`)
+  }
   const floor=new T.MeshBasicMaterial({transparent:true,depthWrite:false,map:canvas(64,c=>{
     const g=c.createRadialGradient(32,32,2,32,32,32)
     g.addColorStop(0,'#1b0d13c9');g.addColorStop(1,'#19051a00')
@@ -590,7 +601,7 @@ export function makeDancers(scene,camera) {
     group.name=side?'食べ物の店主':'遊びの店主';group.position.z=-14;group.userData.radius=16
     scene.add(group)
     const shops=booths.slice(0,14).filter((_,i)=>i%2===side)
-    return {group,shops,step:collection(group,null,shops,side?[2,3,1,8,6,0,5]:[0,4,5,6,1,7,2])}
+    return {group,shops,step:collection(group,null,shops,side?[4,3,2,1,5,8,7]:[5,4,7,2,1,4,3])}
   })
   let lastVisit=-1,lastStaff=-1,lastShop
   function animate(time,current,age){

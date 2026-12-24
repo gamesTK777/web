@@ -3,6 +3,27 @@ import {brass,waves,bloom,glints,screen,lantern,koi,firework,ripple,trail,meter}
 
 const power=(t,start)=>(1-Math.cos((t-start)*3.65))/2
 
+// A lacquer plaque fits between the two counters. Keep instructions below
+// the board so a finger over a target never covers the next action.
+function plaque(c,text,col=gold,width=365){
+  box(c,480-width/2,12,width,46,23,grad(c,12,58,'#432342','#1b1534'),col,2)
+  for(const s of [-1,1])bloom(c,480+s*(width/2-22),35,10,col)
+  label(c,text,480,36,Math.min(24,(width-60)/text.length),col)
+}
+
+function sparks(c,x,y,u,col,r=112){
+  if(u<0||u>=1)return
+  c.save();c.globalAlpha=1-u*u
+  for(let i=0;i<32;i++){
+    const a=tau*i/32,d=r*(.45+i%3*.2)*ease(u)
+    const X=x+d*Math.cos(a),Y=y+d*Math.sin(a)+r*(u*u*.69-u*.29)
+    const color=i%4===0?white:i%4===1?gold:col
+    line(c,X,Y,X-13*Math.cos(a)*(1-u),Y-13*Math.sin(a)*(1-u),color,3.5*(1-u))
+    if(i%3===0)star(c,X,Y,9*(1-u),color,a+u)
+  }
+  c.restore()
+}
+
 // The same floor projection is used by the reticle, the shadow and the landing test.
 function hoop(c,x,y,rx,ry,part=0,a=0){
   stamp(c,x,y,()=>{
@@ -18,11 +39,17 @@ function hoop(c,x,y,rx,ry,part=0,a=0){
   },a)
 }
 export function ring(g){
+  const lv=g.level||0
+  const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]
   const pegs=Array.from({length:9},(_,i)=>{
     const row=Math.floor(i/3)
-    return {x:480+(i%3-1)*(187+32*row),y:171+134*row,r:76+8*row,
+    return {id:i,home:480+(i%3-1)*(187+32*row),y:171+134*row,r:76+8*row,
       row,points:[100,80,60][row],color:[gold,'#ff7c63',mint][row],landed:0}
   })
+  const center=(p,t)=>p.home+(lv?[31,40,52][p.row]*Math.sin((lv===2?1.65:1.14)*t+p.row*2.2):0)
+  const wind=t=>lv===2?Math.sin(t*1.36)*59:0
+  const marked=new Set()
+  const linesFor=id=>lines.filter(l=>!marked.has(l)&&l.includes(id)&&l.every(i=>i===id||pegs[i].landed))
   const scene=cache(c=>{
     screen(c,false,342,664)
     for(const s of [-1,1]){
@@ -38,23 +65,20 @@ export function ring(g){
     for(let i=0;i<44;i++)bloom(c,rand(50,932),rand(98,544),rand(8,22),'#e3fca634',rand(0,7))
     c.restore()
     path(c,[[31,517],[164,117],[796,117],[929,517]],null,'#ffeb9b9e',2)
-    for(const p of pegs){
-      const {x,y,r,color}=p
-      shadow(c,x+3,y+16,r*1.45,r*.57)
-      circle(c,x,y+8,r,'#501e2b',ink,2,r*.47)
-      circle(c,x,y+3,r,brass(c,x,r),ink,2,r*.47)
-      circle(c,x,y,r,grad(c,y-36,y+45,'#191335','#283051','#10132c'),color,4,r*.47)
-      circle(c,x,y,r*.78,null,color+'75',2,r*.34)
-      for(const s of [-1,1])bloom(c,x+s*(r-10),y,13,color)
+    for(const p of pegs)if(lv){
+      line(c,p.home-64,p.y,p.home+64,p.y,'#052740',16)
+      line(c,p.home-64,p.y-3,p.home+64,p.y-3,'#ffcb70',2)
     }
+    for(const s of [-1,1])for(let i=0;i<17;i++)ball(c,480+s*(316+i*8.3),123+i*24,5,'#fff7b5','#b44b14')
     for(const x of [36,924])bloom(c,x,517,20,'#f5925d')
   })
-  let left=5,hit=0,perfect=0,start=null,x=480,flight=null
+  let left=5,hit=0,perfect=0,start=null,x=480,flight=null,earned=0
   function aim(t){
     const y=452-294*power(t,start)
-    const dist=p=>Math.hypot(x-p.x,(y-p.y)*1.46)
+    const drift=wind(t)*((510-y)/352),X=x+drift
+    const dist=p=>Math.hypot(X-center(p,t+.64),(y-p.y)*1.46)
     const peg=pegs.find(p=>dist(p)<51)
-    return {x,y,peg,perfect:!!peg&&dist(peg)<23}
+    return {x:X,y,drift,peg,perfect:!!peg&&dist(peg)<23}
   }
   return {
     pointer(kind,px,py,t){
@@ -70,20 +94,51 @@ export function ring(g){
     },
     draw(c,t){
       scene(c)
+      for(const p of pegs){
+        p.x=center(p,t)
+        const {x,y,r,color,landed}=p
+        shadow(c,x+3,y+16,r*1.38,r*.6)
+        circle(c,x,y+10,r,'#501e2b',ink,2,r*.47)
+        circle(c,x,y+5,r,brass(c,x,r),ink,2,r*.47)
+        circle(c,x,y,r,grad(c,y-36,y+45,...(landed?['#d75640','#a42839','#621c43']:['#191335','#283051','#10132c'])),landed?white:color,4,r*.47)
+        circle(c,x,y,r*.78,null,color+'75',2,r*.34)
+        for(let j=0;j<24;j++){
+          const a=tau*j/24
+          circle(c,x+Math.sin(a)*r*.86,y+Math.cos(a)*r*.4,2.3,landed?gold:color+'88')
+        }
+        for(const s of [-1,1])bloom(c,x+s*(r-10),y,13,color)
+        if(!landed&&linesFor(p.id).length){
+          const r2=r+5+4*Math.sin(5*t)
+          circle(c,x,y,r2,null,white,3,r2*.48)
+          star(c,x-r,y-15,16,gold,t*2)
+        }
+      }
       const goal=start!==null?aim(t):null
       const f=flight,dt=f?t-f.t:0
       // Give longer throws enough loft to clear the far-row figures.
       function pathAt(p){
         const target=f||goal
         const loft=660+1.2*(439-target.y)
-        return {x:480+(target.x-480)*p,y:503+(target.y-503)*p-loft*p*(1-p)}
+        return {x:480+(target.x-480)*p-target.drift*p*(1-p),y:503+(target.y-503)*p-loft*p*(1-p)}
       }
       if(f&&dt>=.64&&!f.checked){
         f.checked=true
         if(f.peg){hit++;f.peg.landed++;if(f.perfect)perfect++;g.sfx('bell')}else g.sfx('miss')
-        const pts=f.peg?f.peg.points+(f.perfect?20:0):0
-        g.gain(f.x,f.y-18,pts,t,f.perfect?'ど真ん中！ +'+pts:null)
-        if(!left)g.end(t,hit+' 本 成功　ど真ん中 '+perfect+' 本！')
+        f.bingo=f.peg?linesFor(f.peg.id):[]
+        for(const row of f.bingo)marked.add(row)
+        const pts=f.peg?Math.min(600-earned,f.peg.points+(f.perfect?20:0)+60*f.bingo.length):0
+        earned+=pts
+        g.gain(f.x,f.y-18,pts,t,f.bingo.length?'ビンゴ！ +'+pts:f.perfect?'ど真ん中！ +'+pts:null)
+        if(!left)g.end(t,hit+' 本成功　ど真ん中 '+perfect+' 本　ビンゴ '+marked.size+' 列')
+      }
+      for(const row of marked){
+        for(let i=0;i<2;i++){
+          const a=pegs[row[i]],b=pegs[row[i+1]]
+          line(c,a.x,a.y,b.x,b.y,'#ff792baa',14)
+          line(c,a.x,a.y,b.x,b.y,gold,5)
+          const k=(t*1.6)%1
+          star(c,a.x+(b.x-a.x)*k,a.y+(b.y-a.y)*k,11,white,t)
+        }
       }
       if(goal){
         const ready=goal.peg
@@ -92,8 +147,13 @@ export function ring(g){
           const a=pathAt(i/24)
           circle(c,a.x,a.y,i%5===0?5:2.7,'#fffbe5c1')
         }
-        circle(c,x,goal.y,52,ready?'#77ffc09a':'#fffaca49',white,4,25)
-        circle(c,x,goal.y,21,null,gold,3,12)
+        if(lv)for(const p of pegs){
+          const u=center(p,t+.64)
+          line(c,p.x,p.y+19,u,p.y+19,'#fff9ce9a',3)
+          circle(c,u,p.y+19,7,white,ink,1)
+        }
+        circle(c,goal.x,goal.y,52,ready?'#77ffc09a':'#fffaca49',white,4,25)
+        circle(c,goal.x,goal.y,21,null,gold,3,12)
       }
       // Once the ring descends over a mascot, occlude only its back arc.
       const dropping=f&&f.peg&&!f.checked&&dt>.55
@@ -104,6 +164,7 @@ export function ring(g){
       }
       for(const p of pegs){
         const {x:X,y,color,row}=p,active=goal?.peg===p
+        if(f?.bingo?.some(row=>row.includes(p.id)))sparks(c,X,y-52,(dt-.64)/.47,mint)
         if(active){
           circle(c,X,y,92,radial(c,X,y,92,goal.perfect?'#ffbb21':'#68fbb9','#ffda5800'))
           circle(c,X,y,p.r+7,null,goal.perfect?gold:white,5,p.r*.47+4)
@@ -148,8 +209,19 @@ export function ring(g){
       }else hoop(c,480,498,66,22,0,.035*Math.sin(t*3))
       glints(c,t)
       if(goal)meter(c,power(t,start),true)
+      else plaque(c,marked.size?'ビンゴ '+marked.size+' 列　成功 '+hit+' 本':'１列ビンゴで ＋60点')
+      if(lv===2){
+        const d=wind(t)
+        stamp(c,125,280,()=>{
+          box(c,-78,-16,156,32,16,ink,gold,1)
+          label(c,'風',-54,1,21,white)
+          line(c,12,0,12+d,0,mint,5)
+          if(Math.abs(d)>9)path(c,[[12+d,0],[12+d-11*Math.sign(d),-8],[12+d-11*Math.sign(d),8]],mint)
+        },0,.86)
+      }
       if(f&&dt>=1.01)flight=null
-      return ['残り '+left+' 本',goal?(goal.perfect?'ど真ん中！　今、離そう！':goal.peg?'チャンス！　指を離して投げよう':'左右に動かして 棒が光ったら離そう'):'長押しで奥行きを調整　ど真ん中は＋20点']
+      const hint=lv===2?'横風に注意！　白い点は着地したときの棒の位置':lv?'動く棒の先を狙おう　白い点が目印！':'左右に動かして 棒が光ったら離そう'
+      return ['残り '+left+' 本',goal?(goal.perfect?'ど真ん中！　今、離そう！':goal.peg?'チャンス！　指を離して投げよう':hint):pegs.some(p=>!p.landed&&linesFor(p.id).length)?'リーチ！　光る台でビンゴを狙おう！':'長押しで奥行きを調整　縦・横・斜めでビンゴ！']
     }
   }
 }
@@ -196,7 +268,36 @@ function throwBall(c,x,y,r,a){
     }
   },a)
 }
+
+// A moving lion mask guards the two lowest rows on the last course. Test
+// the same circle at impact time as the translucent forecast on the board.
+function lion(c,x,y,t){
+  stamp(c,x,y,()=>{
+    circle(c,0,7,60,'#390e32ac',null,0,56)
+    circle(c,0,0,55,brass(c,0,55),ink,3)
+    circle(c,0,0,48,grad(c,-50,50,'#e35a27','#b5102c','#641632'),white,2)
+    for(const s of [-1,1])stamp(c,0,0,()=>{
+      c.scale(s,1)
+      path(c,[[36,-8],[74,-33,48,-48],[24,-37]],red,ink,4)
+      circle(c,43,-34,6,gold)
+      circle(c,22,-7,15,white,ink,3)
+      circle(c,17,-5,8,ink)
+      circle(c,19,-8,3,white)
+      path(c,[[6,-16],[25,-41,39,-17],[28,-24,11,-10]],gold,ink,2)
+      path(c,[[39,4],[45,19,29,18],[25,7,35,9]],null,gold,3,false)
+    })
+    const open=3+3*Math.sin(t*8)
+    box(c,-31,13,62,21+open,11,ink,gold,2)
+    for(let j=-2;j<=2;j++){
+      box(c,j*10-4,14,9,10,2,white)
+      box(c,j*10-4,25+open,9,8,3,white)
+    }
+    circle(c,0,6,14,ink,gold,2,8)
+    bloom(c,0,-32,10,gold,t)
+  },.07*Math.cos(t*5))
+}
 export function cans(g){
+  const lv=g.level||0,guard=t=>480+226*Math.sin(t*2.42)
   const scene=cache(c=>{
     screen(c,true,462,372)
     for(const s of [-1,1]){
@@ -227,36 +328,45 @@ export function cans(g){
   const pile=[]
   for(let j=0;j<5;j++)for(let i=0;i<5-j;i++){
     const support=pile.filter(q=>q.j===j-1&&(q.i===i||q.i===i+1))
-    pile.push({x:480+(i-2+j*.5)*86,y:428-j*76,j,i,kind:(i+2*j)%5,support})
+    const fuse=j===1&&(i===0||i===3),iron=lv&&j===0&&(i===1||i===3)
+    pile.push({x:480+(i-2+j*.5)*86,y:428-j*76,j,i,kind:(i+2*j)%5,support,fuse,iron})
   }
   let left=4,broken=0,start=null,flight=null,x=480,y=350,sx=139
   // Pressure falls off radially. A can balancing on just one edge is vulnerable
   // to a second hit. Propagate collapse upwards with the falling supports.
-  function impact(x,y,power){
-    const launch=new Map()
+  function impact(x,y,power,t){
+    const launch=new Map(),blocked=lv===2&&Math.hypot(x-guard(t+.34),y-401)<68
+    const fuse=!blocked&&power>=.86&&pile.find(p=>!p.gone&&p.fuse&&Math.hypot(p.x-x,p.y-y)<39)
+    const dent=[]
+    if(blocked)return {launch,blocked,dent}
     for(const p of pile){
       if(p.gone)continue
       const d=Math.hypot(p.x-x,p.y-y)
-      const direct=d<50+47*power**2+(p.lean?19:0)
+      const blast=fuse&&Math.hypot(p.x-fuse.x,p.y-fuse.y)<158
+      const direct=d<50+47*power**2+(p.lean?19:0)||blast
+      // A shockwave cracks the iron shell, but only a strong centre hit
+      // breaks an untouched shell in one go. A second impact always works.
+      if(direct&&p.iron&&!p.dented&&(power<.92||d>45)){dent.push(p);continue}
       const supports=p.support.filter(q=>!q.gone&&!launch.has(q)).length
       if(direct||(p.j&&supports===0)){
-        const delay=direct?d*.0009:Math.max(...p.support.map(q=>launch.get(q)?.delay||0))+.089
+        const delay=direct?d*.0009:Math.max(...p.support.map(q=>launch.get(q)?.delay||0))+.074
         launch.set(p,{direct,delay})
       }
     }
-    return launch
+    return {launch,fuse,blocked,dent}
   }
   function hit(shot,t){
-    const launched=impact(shot.x,shot.y,shot.power)
+    const {launch:launched,fuse,blocked,dent}=shot.result
+    for(const p of dent){p.dented=true;p.shake=t}
     for(const p of pile){
-      if(p.gone)continue
+      if(p.gone||blocked)continue
       const supports=p.support.filter(q=>!q.gone).length
       if(launched.has(p)){
         const {direct,delay}=launched.get(p)
         const sign=p.x===shot.x?(shot.x<480?1:-1):Math.sign(p.x-shot.x)
         p.gone=true;p.start=t+delay
-        p.vx=sign*(direct?rand(217,388):rand(104,207))*(1+shot.power*.32)
-        p.vy=direct?-130-shot.power*rand(120,300):rand(-95,30)
+        p.vx=sign*(direct?rand(217,388):rand(104,207))*(.54+shot.power*.61)
+        p.vy=direct?-130-shot.power*rand(120,300)-(fuse?75:0):rand(-95,30)
         p.spin=sign*rand(6,12);broken++
       }else if((p.j&&supports===1)||Math.hypot(p.x-shot.x,p.y-shot.y)<135){
         p.shake=t+.035
@@ -264,9 +374,11 @@ export function cans(g){
       }
     }
     const n=launched.size,pts=n*55+(broken===15&&n?25:0)
+    if(fuse)g.sfx('bell')
     if(n)g.sfx('hit');else g.sfx('miss')
     shot.chain=n
-    g.gain(shot.x,shot.y,n?pts:0,t,n>1?n+' 連鎖！ +'+pts:null)
+    const msg=blocked?'獅子がガード！':!n&&dent.length?'ひびが入った！':n>1?(fuse?'花火！ ':'')+n+' 連鎖 +'+pts:null
+    g.gain(shot.x,shot.y,n?pts:0,t,msg)
     if(!left||broken===15)g.end(t,broken===15?'全缶クリア！ ボーナス25点':'15 缶中 '+broken+' 缶 落とした！',1.16)
   }
   return {
@@ -279,6 +391,7 @@ export function cans(g){
       if(x>585)sx=139
       if(kind==='up'&&start!==null){
         flight={x,y,power:power(t,start),t}
+        flight.result=impact(x,y,flight.power,t)
         g.sfx('throw');left--;start=null
       }
     },
@@ -300,18 +413,46 @@ export function cans(g){
           const wobble=r>0 ? .23*Math.sin(r*29)*Math.exp(-r*5) : 0
           const a=wobble+(p.lean||0)*.13
           shadow(c,p.x+2,p.y+37,48)
-          can(c,p.x+35*a,p.y,p.kind,a)
+          stamp(c,p.x+35*a,p.y,()=>{
+            can(c,0,0,p.kind)
+            if(p.fuse){
+              box(c,-35,-31,70,61,6,side(c,-35,35,'#771a31','#f49e1d','#fed951','#ef8925','#862132'),gold,2)
+              for(let i=-1;i<=1;i++)for(const s of [-1,1])path(c,[[s*33,i*18-6],[s*20,i*18],[s*33,i*18+6]],red)
+              circle(c,0,0,25,'#741638',white,2)
+              star(c,0,0,23,gold,t*1.8,7)
+              circle(c,0,0,11,'#ffffdc')
+              star(c,-28,-28,7+5*Math.sin(t*5),white,t)
+            }
+            if(p.iron){
+              const metal=side(c,-35,35,'#253655','#e3fdff','#596f8f','#b6f0ff','#142239')
+              for(const h of [-28,18]){
+                box(c,-37,h,74,10,3,metal,ink,2)
+                for(const s of [-1,1])ball(c,s*30,h+5,3,white,'#495a89')
+              }
+              path(c,[[-18,-19],[18,-19],[18,7],[0,23],[-18,7]],metal,ink,2)
+              label(c,'鉄',0,-1,23,ink)
+              if(p.dented)path(c,[[-14,-30],[3,-12],[-8,0],[13,13],[5,30]],null,ink,4,false)
+            }
+          },a)
         }else{
-          const Y=p.y+p.vy*q+1060*q*q
+          const ground=(Math.sqrt(p.vy*p.vy+4240*(438-p.y))-p.vy)/2120
+          const Y=q<ground?p.y+p.vy*q+1060*q*q:438-195*(q-ground)+1080*(q-ground)**2
           if(!p.rang){
             p.rang=true
             if(f&&p.start-f.t>.43&&(!f.clang||t-f.clang>.1)){g.sfx('pop');f.clang=t}
           }
           c.globalAlpha=clamp((.81-q)*3.5)
-          can(c,p.x+p.vx*q,Y,p.kind,q*p.spin,1-.22*q)
+          const X=p.x+p.vx*q
+          if(Y<483)shadow(c,X,470,54,11)
+          can(c,X,Y,p.kind,q*p.spin,1-.22*q)
           c.globalAlpha=1
           ripple(c,p.x,p.y,q/.25,'#ffef9a',53)
         }
+      }
+      if(lv===2){
+        shadow(c,guard(t),471,83,16)
+        line(c,guard(t),404,guard(t),465,'#612934',13)
+        lion(c,guard(t),401,t)
       }
       if(f){
         const u=clamp(age/.34)
@@ -322,7 +463,11 @@ export function cans(g){
           throwBall(c,pt.x,pt.y,45-18*u,9*u)
         }else{
           const q=age-.34
-          if(f.chain){
+          if(f.chain||f.result.blocked){
+            if(f.result.fuse){
+              sparks(c,f.result.fuse.x,f.result.fuse.y,q/.76,'#ff7044',270)
+              sparks(c,f.result.fuse.x,f.result.fuse.y,(q-.09)/.57,mint,170)
+            }
             ripple(c,f.x,f.y,q/.32,gold,72+63*f.power)
             throwBall(c,f.x+(f.x<480?1:-1)*q*258,f.y-210*q+1150*q*q,27+19*q,-q*10)
           }else if(q<.46){
@@ -331,6 +476,7 @@ export function cans(g){
             c.globalAlpha=1
           }
         }
+        if(f.checked)plaque(c,f.result.blocked?'獅子に弾かれた！':f.chain?'一撃で '+f.chain+' 缶！':'次は中心を狙おう')
         if(age>1.12)flight=null
       }else{
         const charge=start!==null?power(t,start):0
@@ -339,7 +485,13 @@ export function cans(g){
           meter(c,charge)
           const r=50+47*charge**2
           circle(c,x,y,r,'#ffca3644',charge>.87?gold:white,3)
-          const preview=impact(x,y,charge)
+          const {launch:preview,blocked,fuse,dent}=impact(x,y,charge,t)
+          if(lv===2){
+            circle(c,guard(t+.34),401,68,'#ff3b5626',blocked?red:white,4)
+            if(blocked)crosshair(c,guard(t+.34),401,31,red)
+          }
+          if(fuse)circle(c,fuse.x,fuse.y,158,'#ff611938',gold,5)
+          for(const p of dent)box(c,p.x-38,p.y-37,76,74,10,null,red,3)
           for(const [p,{direct}] of preview){
             box(c,p.x-38,p.y-37,76,74,10,null,direct?(charge>.87?gold:white):mint,3)
           }
@@ -347,21 +499,67 @@ export function cans(g){
           box(c,sx-90,292,180,157,22,'#1d1231ec',gold,3)
           for(const p of pile)if(!p.gone){
             const X=sx+(p.x-480)*.31,Y=397-p.j*21
-            box(c,X-11,Y-9,22,18,4,preview.has(p)?(preview.get(p).direct?gold:mint):'#736883')
+            box(c,X-11,Y-9,22,18,4,preview.has(p)?(preview.get(p).direct?gold:mint):dent.includes(p)?red:'#736883')
           }
-          label(c,preview.size?'予想 '+preview.size+' 缶':'ねらって！',sx,427,24,preview.size?gold:white)
-        }
+          label(c,blocked?'ガード！':preview.size?(fuse?'花火 ':'予想 ')+preview.size+' 缶':dent.length?'鉄は強打！':'ねらって！',sx,427,24,preview.size?gold:white)
+        }else plaque(c,lv===2?'獅子の隙を狙おう':lv?'鉄缶は強打か２回！':'星の缶が花火玉！')
         crosshair(c,x,y,29,charge>.87?gold:mint)
       }
       glints(c,t)
-      return ['残り '+left+' 球　'+broken+'/15',start!==null?'ゲージが満ちたら離す！ 光る缶が飛ぶよ':'缶を長押し　下から崩して大連鎖を狙おう！']
+      const starCan=pile.some(p=>p.fuse&&!p.gone)
+      const hasIron=pile.some(p=>p.iron&&!p.gone&&!p.dented)
+      const hint=lv===2&&start!==null?'狙いが獅子の丸に重なると防がれるよ！':starCan?'星の缶の中心を長押し　満タンで離すと花火！':hasIron?'鉄は中心を強打！　ひびが入ったらあと１回！':'土台を狙って長押し　満タンで離そう！'
+      return ['残り '+left+' 球　'+broken+'/15',hint]
     }
   }
 }
 
 const cupX=i=>146+i*167
 const sweep=t=>480+378*Math.sin(1.86*t-.9)
-const bounceAt=.56, landingAt=1.23, beatWindow=.165
+const landingAt=1.23
+
+// Small brocade carp swim just below the surface. Keep the wake and
+// refraction in the two outer lanes, away from the bounce marker.
+function carp(c,x,y,t,dir){
+  stamp(c,x,y,()=>{
+    c.scale(dir,1)
+    const wave=12*Math.sin(4*t)
+    shadow(c,1,11,94,30)
+    shadow(c,49,wave+12,55,17)
+    path(c,[[38,1],[73,wave-1,96,2*wave-17],[87,2*wave,99,wave*2+23],[78,wave+15,38,9]],'#ffca779f','#ffebb57a',2)
+    for(const s of [-1,1]){
+      const fin=14*Math.sin(t*3+s)
+      path(c,[[-30,13*s],[-24,(36+fin*.2)*s,-2,(40+fin*.42)*s],[4,30*s,0,12*s]],'#ffdbc0ad','#fffdcff4',1)
+      path(c,[[20,4*s],[36,25*s,55,wave+19*s],[48,wave+3*s]],'#ffc58aaa')
+    }
+    const body=[[-68,0],[-62,-27,-10,-36,38,wave*.4-9],[52,wave-4,67,wave-3],[67,wave+4],[49,wave+5,38,wave*.4+9],[-10,36,-62,27,-68,0]]
+    c.save()
+    path(c,body,grad(c,-25,25,'#88c6d1','#fffce4','#fce4c0','#449aaf'),'#d8ffffbc',1.4)
+    c.clip()
+    for(const [dx,dy,r] of [[-44,-5,14],[-24,16,11],[-8,-3,15],[6,-14,14],[23,6,12],[51,wave-6,8]]){
+      circle(c,dx,dy,r,dir>0?'#e34928':'#ee8a23')
+    }
+    for(let j=0;j<9;j++){
+      const X=j*9-24,Y=wave*(j/9)**3
+      for(let s=-1;s<=1;s++){
+        const a=Y+s*9
+        path(c,[[X,a-5],[X+8,a,X,a+5]],null,'#fff7d56e',1.3,false)
+      }
+    }
+    path(c,[[-50,-6],[-4,-10,49,wave]],null,'#fcffeb76',4,false)
+    c.restore()
+    for(const s of [-1,1]){
+      circle(c,-52,s*13,3.8,ink,gold,1)
+      circle(c,-52,s*13-1,1.2,white)
+      path(c,[[-63,6*s],[-69,6*s,-75,14*s]],null,'#f6e4b7',1,false)
+      path(c,[[-82,4*s],[-71,39*s,-38,37*s]],null,'#cfffff7b',1.7,false)
+    }
+    for(let j=-2;j<=2;j++){
+      const a=20*Math.sin(t*1.7+j*4)
+      line(c,a-46,7*j,a+38,7*j,'#60f3f332',2.3)
+    }
+  },-.35*dir+.13*Math.sin(t*1.8))
+}
 
 function bowl(c,x,high,i,wobble){
   const rim=high?'#fff5ae':'#ffe7af'
@@ -384,6 +582,12 @@ function bowl(c,x,high,i,wobble){
   },wobble)
 }
 export function pong(g){
+  const lv=g.level||0
+  const rack=t=>lv?(lv===1?28:43)*Math.sin(t*(lv===1?1.53:2.24)):0
+  const cup=(i,t)=>cupX(i)+rack(t)
+  const closest=(x,t)=>clamp(Math.round((x-cup(0,t))/167),0,4)
+  const beatWindow=[.165,.147,.128][lv]
+  const nextBeat=()=>lv===2?[.45,.64,.54,.42,.68][5-left]:.56
   const scene=cache(c=>{
     screen(c,false,302,481)
     firework(c,240,99,102,'#ff9473')
@@ -406,7 +610,7 @@ export function pong(g){
     wood(c,0,519,960,65)
     for(let j=0;j<18;j++)line(c,55*j,520,55*j-10,558,'#7a251c82',3)
   })
-  let left=5,golden=2,flight=null,hits=0
+  let left=5,golden=2,flight=null,hits=0,curves=0
   return {
     pointer(kind,x,y,t){
       if(kind!=='down')return
@@ -415,57 +619,97 @@ export function pong(g){
         const elapsed=t-flight.t
         if(!flight.second&&elapsed>.18&&elapsed<landingAt){
           flight.second=true
+          const {bounceAt}=flight
           if(Math.abs(elapsed-bounceAt)<=beatWindow){
-            flight.soft=true;flight.spin=Math.max(bounceAt,elapsed);g.sfx('tap')
+            flight.soft=true;flight.spin=Math.max(bounceAt,elapsed)
+            // Tap a particular bowl at the bounce to curve across the
+            // gap. A tap anywhere else retains the forgiving straight shot.
+            if(y>=115&&y<=294){
+              const j=closest(x,t)
+              if(Math.abs(cup(j,t)-x)<84&&Math.abs(cup(j,flight.t+landingAt)-flight.x)<=139){
+                flight.directed=true
+                flight.index=j
+              }
+            }
+            g.sfx('tap')
+          }else{
+            flight.early=elapsed<bounceAt
           }
         }
         return
       }
       if(!left)return
       const target=sweep(t)
-      flight={x:target,t,index:Math.round((target-146)/167)}
+      flight={x:target,t,index:closest(target,t+landingAt),bounceAt:nextBeat()}
       left--;g.sfx('throw')
     },
     draw(c,t){
       scene(c)
-      for(const s of [-1,1])stamp(c,480+s*374,424+7*Math.sin(2*t+s),()=>{
-        c.scale(-s,1)
-        koi(c,0,0,1.12,.29+.08*Math.cos(t+s),s>0?'#e63c32':'#fe8530')
-      })
+      // Lamp reflections break into narrow ribbons at the waterline.
+      for(let j=0;j<5;j++){
+        const X=cup(j,t),col=j===golden?'#ffdb5f':j%2?'#71ffea':'#ff7b5b'
+        for(let n=0;n<19;n++){
+          const wave=t*2.6+n*4.1+j
+          const x=X+12*Math.sin(wave),y=314+n*7+2*Math.cos(wave*2)
+          const width=(23+17*Math.sin(wave*2.1))*(1-.035*n)
+          line(c,x-width,y,x+width,y,col+(n<6?'4d':'26'),2+n%3)
+        }
+      }
+      for(const s of [-1,1])carp(c,480+s*(352+19*Math.sin(t+s)),418+21*Math.cos(t*1.6+s),t+s,s)
       const f=flight,dt=f?t-f.t:0,X=f?f.x:sweep(t)
-      const i=f?f.index:Math.round((X-146)/167)
-      const dx=X-cupX(i),sink=Math.abs(dx)<(f?.soft?72:47)
+      const impactTime=(f?.t??t)+landingAt
+      const bounceAt=f?f.bounceAt:nextBeat()
+      const i=f?f.index:closest(X,impactTime)
+      const dx=X-cup(i,impactTime),sink=Math.abs(dx)<=(f?.directed?139:f?.soft?72:47)
       const bounceX=480+(X-480)*bounceAt/landingAt
       const q=dt-landingAt
+      const beat=dt-bounceAt
+      const steer=f&&!f.second&&beat<beatWindow
+      if(lv)for(const s of [-1,1]){
+        const x=480+s*387
+        path(c,[[x,283],[x+Math.sign(Math.cos(t*(lv===1?1.53:2.24)))*18,291],[x,299]],white)
+      }
       for(let j=0;j<5;j++){
-        const x=cupX(j),high=j===golden
+        const x=cup(j,t),high=j===golden
         if(high){
           circle(c,x,203,112,radial(c,x,203,112,'#ffc229b5','#f4cd6700'))
           for(let k=0;k<6;k++)star(c,x+78*Math.cos(t+k*tau/6),196+87*Math.sin(t+k*tau/6),8,gold)
         }
         const wobble=f&&i===j&&Math.abs(dx)<82&&q>=0?Math.sin(q*28)*Math.exp(-q*7)*.11*Math.sign(dx):0
         bowl(c,x,high,j,wobble)
+        if(steer&&Math.abs(cup(j,impactTime)-X)<=139){
+          circle(c,x,178,71,Math.abs(beat)<=beatWindow?'#5effcf98':'#6effcf29',mint,4,28)
+          const dy=Math.sin(t*14)*4
+          path(c,[[x-16,113+dy],[x,128+dy],[x+16,113+dy]],null,ink,11,false)
+          path(c,[[x-16,113+dy],[x,128+dy],[x+16,113+dy]],null,mint,7,false)
+          label(c,'タップ',x,178,23,white,ink,5)
+        }else if(lv&&!f){
+          circle(c,cup(j,impactTime),178,6,white,ink,2)
+        }
       }
       function pos(age){
         const p=clamp(age/landingAt),first=age<=bounceAt
         const u=first?age/bounceAt:(age-bounceAt)/(landingAt-bounceAt)
         const base=first?502-127*u:375-197*u
         // A timed tap bleeds off speed and visibly bends a near miss onto the rim.
-        const curve=f?.soft&&sink?ease((age-f.spin)/(landingAt-f.spin)):0
-        return {x:480+(X-480)*p-dx*curve*.62,y:base-(first?350:515+68*curve)*u*(1-u),base}
+        const v=f?.soft&&sink?clamp((age-f.spin)/(landingAt-f.spin)):0
+        const curve=v*v*(3-2*v)
+        return {x:480+(X-480)*p-dx*curve*(f?.directed ? .92 : .62),y:base-(first?350:515+68*curve)*u*(1-u),base}
       }
       if(!f){
+        plaque(c,lv===2?(bounceAt<.5?'早いバウンド':bounceAt>.6?'遅いバウンド':'ふつうのバウンド'):lv?'白い点は着地時の器':'弾むときに器をタップ！')
         for(let k=0;k<26;k++){
           const pt=pos(k/26*landingAt)
           if(pt.y<195||pt.y>259)circle(c,pt.x,pt.y,k%3===0?3.8:2,'#fffbddb9')
         }
         circle(c,bounceX,395,41,null,'#fffae17b',4,16)
-        if(sink)circle(c,cupX(i),178,68,null,mint,5,26)
+        if(sink)circle(c,cup(i,t),178,68,null,mint,5,26)
         crosshair(c,X,178,26,sink?mint:gold)
         shadow(c,480,524,43,11)
         ball(c,480,502,24,'#fffadf','#f2862e')
       }else{
-        const beat=dt-bounceAt
+        if(beat<beatWindow&&!f.second)plaque(c,Math.abs(beat)<beatWindow?'今！ 器をタップ！':'緑の輪がかさなったら…',Math.abs(beat)<beatWindow?mint:gold)
+        else if(f.second)plaque(c,f.soft?(f.directed?'カーブ成功！':'やわらかい球！'):f.early?'少し早い！':'少し遅い！',f.soft?mint:gold)
         if(beat<.29){
           const r=40+Math.abs(beat)*108
           circle(c,bounceX,395,r,Math.abs(beat)<beatWindow?'#9bff9090':'#ffedbf2d',Math.abs(beat)<beatWindow?mint:white,5,r*.4)
@@ -487,23 +731,24 @@ export function pong(g){
           if(sink){
             if(q<.21){
               c.save()
-              const cx=cupX(i)
+              const cx=cup(i,t)
               path(c,[[cx-90,120],[cx+90,120],[cx+69,178],[cx,230,cx-69,178]],null)
               c.clip()
-              ball(c,cx+dx*(f.soft ? .38 : 1)*(1-ease(q/.17)),178+240*q,16,'#fff5da','#f48a29')
+              ball(c,cx+dx*(f.directed ? .08 : f.soft ? .38 : 1)*(1-ease(q/.17)),178+240*q,16,'#fff5da','#f48a29')
               c.restore()
             }
-            ripple(c,cupX(i),178,q/.43,gold,96,.48)
+            ripple(c,cup(i,t),178,q/.43,gold,96,.48)
+            if(f.directed||i===golden)sparks(c,cup(i,t),178,q/.46,mint,123)
           }else{
             const x=X+Math.sign(dx)*q*210
             ball(c,x,178-236*q+1920*q*q,16+q*11,'#fff5da','#f48a29')
           }
           if(!f.checked){
             f.checked=true
-            if(sink){hits++;g.sfx('bell')}else g.sfx('miss')
+            if(sink){hits++;if(f.directed)curves++;g.sfx('bell')}else g.sfx('miss')
             const pts=(i===golden?110:80)+(f.soft?20:0)
-            g.gain(X,170,sink?pts:0,t,sink&&f.soft?'技あり！ +'+pts:null)
-            if(!left)g.end(t,hits+' 球 カップイン！')
+            g.gain(cup(i,t),170,sink?pts:0,t,sink&&f.soft?'技あり！ +'+pts:null)
+            if(!left)g.end(t,hits+' 球 カップイン！　カーブ '+curves+' 本')
           }
           if(q>.47){
             golden=(golden+1+Math.floor(Math.random()*4))%5
@@ -513,7 +758,7 @@ export function pong(g){
       }
       glints(c,t)
       return ['残り '+left+' 球',!f?'照準が重なったらタップ　金の器を狙おう！':
-        f.second?(f.soft?'やわらかい球で入れば＋20点！':'水面の輪が緑になる瞬間を狙おう'):'水面で跳ねる瞬間に もう一度タップ！']
+        f.second?(f.soft?'やわらかい球で入れば＋20点！':'水面の輪が緑になる瞬間を狙おう'):'跳ねる瞬間に 光る器をタップでカーブ！']
     }
   }
 }
@@ -521,11 +766,19 @@ export function pong(g){
 // Marble, bumper and rail collisions use the same geometry as the painted board.
 // Step size limits motion to < 6 logical pixels even at maximum launch speed.
 export function smart(g){
+  const lv=g.level||0
   const scores=[40,90,65,160,65,90,40],X=i=>195+95*i,pegs=[]
   const leftEdge=X(0)-47.5,rightEdge=X(6)+47.5,r=14,step=1/180
+  const jackpot=t=>lv===2?[3,2,1,2,3,4,5,4][Math.floor(t/1.7)%8]:3
+  const scoreAt=(i,t)=>i===jackpot(t)?160:i===3?scores[jackpot(t)]:scores[i]
+  const shift=(p,t)=>lv&&p.drum?(p.home<480?-1:1)*24*Math.sin(t*3.1):0
+  const drums=[]
   for(let row=0;row<5;row++)for(let i=0;i<(row%2?6:7);i++){
     const drum=row===2&&(i===1||i===5)
-    pegs.push({x:X(i)+(row%2?47.5:0),y:151+56*row,r:drum?18:10,drum,blink:-1})
+    const home=X(i)+(row%2?47.5:0)
+    const p={x:home,home,y:151+56*row,r:drum?18:10,drum,blink:-1}
+    if(drum)drums.push(p)
+    pegs.push(p)
   }
   for(let i=0;i<6;i++)pegs.push({x:X(i)+47.5,y:418,r:4,rail:true,blink:-1})
   const scene=cache(c=>{
@@ -555,20 +808,20 @@ export function smart(g){
     path(c,[[848,148],[848,96,788,96]],null,'#281635',39,false)
     for(let i=0;i<5;i++)path(c,[[838,200+i*32],[848,192+i*32],[858,200+i*32]],null,'#ffe3ad87',4,false)
     scores.forEach((n,i)=>{
-      const x=X(i),high=i===3
-      box(c,x-46,419,92,91,11,grad(c,416,508,'#161333',high?'#dd3b28':'#0b5577'),high?gold:'#73d3df8a',2)
+      const x=X(i)
+      box(c,x-46,419,92,91,11,grad(c,416,508,'#161333','#0b5577'), '#73d3df8a',2)
       circle(c,x,446,32,ink,brass(c,x,32),5,22)
       circle(c,x,446,29,grad(c,427,470,'#0f0d23','#2a1d45'),null,0,19)
-      label(c,String(n),x,490,29,high?gold:white,ink,3)
     })
     for(const p of pegs){
       if(p.rail){box(c,p.x-4,p.y,8,54,4,brass(c,p.x,5));ball(c,p.x,p.y,4,gold,red);continue}
-      shadow(c,p.x+5,p.y+8,p.r*1.86,p.r*1.18)
       if(p.drum){
-        circle(c,p.x,p.y+3,19,'#9e1837',ink,3)
-        circle(c,p.x,p.y,18,red,gold,2)
-        bloom(c,p.x,p.y,15,white)
+        if(lv){
+          line(c,p.x-24,p.y,p.x+24,p.y,ink,10)
+          line(c,p.x-24,p.y,p.x+24,p.y,gold,3)
+        }
       }else{
+        shadow(c,p.x+5,p.y+8,p.r*1.86,p.r*1.18)
         circle(c,p.x,p.y+2,12,'#b1582d',ink,2)
         ball(c,p.x,p.y,p.r,'#fff4a8','#b6623c')
       }
@@ -580,7 +833,7 @@ export function smart(g){
       bloom(c,x,430,17,'#ffbc56')
     }
   })
-  let left=3,b=null,start=null,tail=[],last=-1
+  let left=3,b=null,start=null,tail=[],last=-1,drumHits=0
   const launch=force=>({x:788,y:96,vx:-138-740*force,vy:-25})
   function move(p){
     p.vy+=980*step;p.x+=p.vx*step;p.y+=p.vy*step
@@ -592,15 +845,23 @@ export function smart(g){
   function physics(t){
     move(b)
     for(const p of pegs){
-      const dx=b.x-p.x,dy=p.rail&&b.y>p.y?0:b.y-p.y,d=Math.hypot(dx,dy)
+      // Moving drums transfer their own lateral speed to the marble. Use
+      // the simulation tick, not frame time, for phase and pocket value.
+      const offset=shift(p,t)
+      const dx=b.x-p.x-offset,dy=p.rail&&b.y>p.y?0:b.y-p.y,d=Math.hypot(dx,dy)
       if(d>=r+p.r||d===0)continue
-      const nx=dx/d,ny=dy/d,v=b.vx*nx+b.vy*ny
+      const speed=p.drum?(offset-shift(p,t-step))/step:0
+      const nx=dx/d,ny=dy/d,v=(b.vx-speed)*nx+b.vy*ny
       b.x+=nx*(r+p.r-d);b.y+=ny*(r+p.r-d)
       if(v<0){
         const kick=p.drum?1.92:1.54
         b.vx-=kick*v*nx;b.vy-=kick*v*ny
         if(Math.abs(b.vx)<16)b.vx=dx<0?-32:32
         p.blink=t
+        if(p.drum&&!b.touched.has(p)){
+          b.touched.add(p);drumHits++
+          b.bonusTime=t
+        }
         if(t-last>.08){g.sfx(p.drum?'hit':'pop');last=t}
       }
     }
@@ -611,12 +872,17 @@ export function smart(g){
     const elapsed=t-b.launch-.38
     const ticks=Math.min(1080,Math.floor(elapsed/step))
     while(b.ticks<ticks&&!b.scored){
-      b.ticks++;physics(t)
+      b.ticks++
+      const tick=b.launch+.38+b.ticks*step
+      physics(tick)
+      if(b.ticks%3===0){tail.push([b.x,b.y]);if(tail.length>9)tail.shift()}
       if(b.y>=446||b.ticks===1080){
         b.scored=t;b.bin=clamp(Math.round((b.x-X(0))/95),0,6)
-        g.gain(X(b.bin),425,scores[b.bin],t)
+        b.capture=tick
+        const points=Math.min(160,scoreAt(b.bin,tick)+30*b.touched.size)
+        g.gain(X(b.bin),425,points,t,b.touched.size?'太鼓込み ＋'+points:null)
         g.sfx('bell')
-        if(!left)g.end(t,'3 球 入った！')
+        if(!left)g.end(t,'3 球 入った！　太鼓 '+drumHits+' 回')
       }
     }
   }
@@ -637,18 +903,48 @@ export function smart(g){
       if(kind==='cancel')start=null
       if(kind==='up'&&start!==null){
         const force=power(t,start)
-        b={...launch(force),ticks:0,launch:t,force,charges:2,pulse:-1}
+        b={...launch(force),ticks:0,launch:t,force,charges:2,pulse:-1,touched:new Set()}
         left--;g.sfx('throw');start=null
       }
     },
     draw(c,t){
       scene(c)
+      if(b&&!b.scored)advance(t)
+      const now=b?.capture??t
+      for(let i=0;i<7;i++){
+        const x=X(i),hot=jackpot(now)===i
+        if(hot){
+          box(c,x-45,419,90,91,11,grad(c,416,508,'#ff8824','#c11232','#871635'),gold,3)
+          circle(c,x,446,32,grad(c,424,470,'#100f29','#4a0a2a'),brass(c,x,32),5,22)
+          for(const s of [-1,1])star(c,x+s*37,463+3*Math.cos(t*6),8,white,t)
+          if(lv===2)line(c,x-37,504,x-37+74*(1-now%1.7/1.7),504,mint,4)
+        }
+        label(c,String(scoreAt(i,now)),x,489,29,hot?gold:white,ink,3)
+      }
       for(let i=0;i<19;i++){
         const x=151+38*i,col=(i+Math.floor(t*6))%3?gold:white
         ball(c,x,52,7,col,'#d54c26')
         if(col===white)star(c,x,52,10,white)
       }
-      for(const p of pegs)ripple(c,p.x,p.y,(t-p.blink)/.24,p.drum?gold:mint,p.drum?48:24)
+      for(const p of pegs){
+        const x=p.x+shift(p,t),y=p.y
+        if(p.drum){
+          const hit=b?.touched.has(p)
+          shadow(c,x+3,y+6,39,25)
+          circle(c,x,y,40,radial(c,x,y,40,hit?'#9cffafaa':'#ff695899','#ffa55000'))
+          circle(c,x,y+4,19,'#911933',ink,3)
+          circle(c,x,y,19,grad(c,y-18,y+20,hit?mint:'#ff9735',hit?'#085a4e':red),gold,3)
+          for(let j=0;j<8;j++){
+            const a=t*2+j*tau/8
+            circle(c,x+16*Math.cos(a),y+16*Math.sin(a),1.7,white)
+          }
+          bloom(c,x,y,13,white,t*.65)
+          box(c,x-23,y-48,46,23,11,ink,hit?mint:gold,1.5)
+          label(c,hit?'済':'+30',x,y-36,19,hit?mint:gold)
+          if(hit)sparks(c,x,y,(t-p.blink)/.38,mint,78)
+        }
+        ripple(c,x,y,(t-p.blink)/.24,p.drum?gold:mint,p.drum?48:24)
+      }
       const force=start===null?0:power(t,start)
       const age=b?t-b.launch:Infinity
       const y=369+66*(age<.12?b.force*(1-age/.12):force)
@@ -666,11 +962,12 @@ export function smart(g){
         for(let n=0;n<100;n++){
           move(preview)
           if(n%4===0)circle(c,preview.x,preview.y,3.4,gold)
-          if(pegs.some(p=>Math.hypot(p.x-preview.x,p.y-preview.y)<p.r+r))break
+          if(pegs.some(p=>Math.hypot(p.x+shift(p,t+.38+step*(n+1))-preview.x,p.y-preview.y)<p.r+r))break
         }
         circle(c,preview.x,preview.y,r,'#fffed047',gold,2)
       }
       if(!b){
+        if(start===null)plaque(c,lv===2?'160の穴が移動！':'赤い太鼓で ＋30点')
         ball(c,848,y,r,'#d3ffff','#5794c7')
       }else if(age<.38){
         const q=clamp((age-.28)*10)
@@ -678,20 +975,20 @@ export function smart(g){
         line(c,x,Y,x+19*q,Y+31*(1-q),'#b8fffb65',14)
         ball(c,x,Y,r,'#d3ffff','#5794c7')
       }else{
-        advance(t)
         const progress=b.scored?clamp((t-b.scored)/.39):0
         const x=b.x+(X(b.bin??0)-b.x)*progress,y=b.y+(446-b.y)*progress
-        tail.push([x,y]);if(tail.length>9)tail.shift()
         tail.forEach(([px,py],j)=>circle(c,px,py,(3+j)*(1-progress),'#a2eafa4a'))
         ripple(c,b.px,b.py,(t-b.pulse)/.26,mint,57)
-        if(b.scored)ripple(c,X(b.bin),446,progress,gold,60,.75)
+        if(b.scored){
+          ripple(c,X(b.bin),446,progress,gold,60,.75)
+          sparks(c,X(b.bin),446,progress,mint)
+        }
         circle(c,x,y,36,radial(c,x,y,36,'#7effffd4','#1277ff00'))
         circle(c,x,y,r+1-13*progress,null,white,2)
         ball(c,x,y,r-13*progress,'#dcffff','#2f9fff')
         if(!b.scored){
           const n=b.charges
-          box(c,355,13,250,46,23,ink,gold,2)
-          label(c,'左右プッシュ '+n+' 回',480,38,24,n?mint:white)
+          plaque(c,'押す '+n+' 回　太鼓 ＋'+30*b.touched.size,t-b.bonusTime<.45?gold:mint)
           for(const s of [-1,1])stamp(c,s<0?47:931,285,()=>{
             const active=b.dir===s&&t-b.pulse<.24
             c.scale(s,1)
@@ -702,7 +999,7 @@ export function smart(g){
         if(progress===1){tail=[];b=null}
       }
       return ['残り '+left+' 球',b&&age>=.38&&!b.scored?
-        (b.charges?'画面の左か右をタップで球を押そう！':'中央の160点に入るかな？'):'長押しで強さを調整　離して発射！']
+        (b.charges?'画面の左か右をタップで球を押そう！':'太鼓の点を合わせて １球最大160点！'):'長押しで強さを調整　離して発射！']
     }
   }
 }
