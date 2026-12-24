@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createShow,shows} from '../show.mjs'
-import {beat} from '../sound.mjs?v=9'
+import {selectTrack,chart,clapPulse,danceBeat} from '../rhythm.mjs?v=12'
 
 const labels=[]
 const ctx=new Proxy({canvas:{width:960,height:600},fillText(text){labels.push(text)}},
@@ -58,7 +58,8 @@ test('花火で入力なし、または水面の誤タップでも自動で終�
   assert.equal(s.end().n,20)
 })
 test('盆踊りの全灯と連打無効、演出があっても予定時刻に終了',()=>{
-  const s=show('bon')
+  selectTrack('ondo')
+  const s=show('bon'),beat=chart.step
   for(let i=0;i<12;i++){
     const t=(4+i*2)*beat
     s.draw(t-.03)
@@ -72,7 +73,8 @@ test('盆踊りの全灯と連打無効、演出があっても予定時刻に�
   assert.match(result.message,/全灯.*12 連続/)
 })
 test('盆踊りの判定結果で早い・遅いが区別でき、失敗で連続数が切れる',()=>{
-  const s=show('bon')
+  selectTrack('ondo')
+  const s=show('bon'),beat=chart.step
   s.tap(beat*4-.4);s.draw(beat*4-.3)
   s.tap(beat*4-.17);s.draw(beat*4)
   s.tap(beat*6+.19);s.draw(beat*6+.2)
@@ -82,4 +84,31 @@ test('盆踊りの判定結果で早い・遅いが区別でき、失敗で連�
   const result=s.end()
   assert.equal(result.n,100)
   assert.match(result.message,/最高 2 連続/)
+})
+
+test('夏灯りの3区間は録音上の128 BPMと手拍子に一致し、16個で満点',()=>{
+  for(let round=0;round<3;round++){
+    const song=selectTrack('pop',round)
+    assert.equal(song.times.length,16)
+    assert(Math.abs(song.offset+song.times[0]-[60.44475,15.44475,30.44475][round])<.001)
+    assert(song.offset+song.seconds<=song.duration)
+    const s=show('bon')
+    for(const [i,t] of chart.times.entries()){
+      assert(Math.abs(danceBeat(t)-chart.cues[i])<1e-6)
+      assert(clapPulse(t)>.999)
+      s.draw(t-.23);s.tap(t);s.tap(t+.18);s.draw(t+.20)
+    }
+    assert.equal(s.effects.filter(a=>a==='clap').length,16)
+    assert.equal(s.end().n,300)
+    assert.match(s.results[0].message,/16 連続/)
+  }
+})
+test('連続手拍子の中間は両方とも加点せず、同じ玉を二度取れない',()=>{
+  selectTrack('pop')
+  const s=show('bon')
+  const [first,second,third]=chart.times.slice(5,8)
+  s.tap(first);s.tap(first+.17);s.tap((first+second)/2)
+  s.tap(second);s.tap((second+third)/2);s.tap(third+.18)
+  assert.equal(s.end().n,60+15+15+8)
+  assert.equal(s.effects.filter(a=>a==='clap').length,3)
 })

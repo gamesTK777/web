@@ -1,37 +1,6 @@
-import {ink,gold,white,red,mint,tau,rand,pick,clamp,ease,stamp,grad,side,radial,circle,box,path,line,star,ball,shadow,cache,label,wood,booth,toy} from './art.mjs'
+import {ink,gold,white,red,mint,tau,rand,pick,clamp,ease,stamp,grad,side,radial,circle,box,path,line,star,ball,shadow,cache,label,wood,booth} from './art.mjs'
+import {figure} from './figures.mjs?v=12'
 
-// The sheet has its own alpha and a small gutter around each wind-up toy.
-// Keep the games playable even when a browser cannot load or decode it.
-const sheet=typeof Image==='undefined'?null:new Image()
-if(sheet){
-  sheet.fetchPriority='low'
-  sheet.src=new URL('./prizes.webp?v=7',import.meta.url).href
-}
-const sprites=[
-  [22,10,368,410],[444,7,352,407],[878,2,343,411],
-  [14,452,395,379],[444,421,347,418],[844,434,381,405],
-  [9,888,395,342],[425,879,390,351],[846,888,395,344]
-]
-function figure(c,id,h){
-  if(sheet?.naturalWidth){
-    const [sx,sy,w,sh]=sprites[id],sw=w*h/sh
-    c.drawImage(sheet,sx,sy,w,sh,-sw/2,-h,sw,h)
-  }else if(id<6){
-    toy(c,[0,0,1,2,0,3][id],0,-h/2,h/113)
-  }else{
-    const fur=id===7?'#f5aa25':'#a85c38'
-    stamp(c,0,-h*.45,()=>{
-      circle(c,0,0,50,radial(c,-18,-15,79,'#ffdea1',fur,'#4e2625'),ink,3,47)
-      line(c,-40,-25,40,-25,white,11);circle(c,0,-25,5,red)
-      for(const s of [-1,1]){
-        circle(c,s*18,-4,6,ink,null,0,id===8?2:9)
-        circle(c,s*35,30,16,fur,ink,2,12)
-      }
-      circle(c,0,15,17,'#ffe8c1',null,0,13)
-      ball(c,0,8,8,'#ff8985','#982832')
-    },0,h/100)
-  }
-}
 function bloom(c,x,y,size,angle=0,petal='#fff2bd'){
   stamp(c,x,y,()=>{
     for(let i=0;i<5;i++){
@@ -207,6 +176,14 @@ function tag(c,i,x,y,t,hot,lit){
       bloom(c,s*31,29,8,1,gold);star(c,s*30,-15,5,gold)
     }
     label(c,String(i+1),0,8,59,white,'#7f1027',6)
+    // A narrow reflection slides over the lacquer, inside the outer rim.
+    const u=(t*.44+i*.083)%1
+    if(u<.38){
+      path(c,shape,null);c.clip()
+      const left=u*421-107
+      path(c,[[left,-59],[left+23,-59],[left+75,56],[left+52,56]],'#fff0ae37')
+      line(c,left+31,-59,left+83,56,'#fff4bb4d',3)
+    }
   },Math.sin(t*2+i)*.036,hot?1.055:1)
 }
 // A glint travels up the plait as the selected toy pops off the shelf.
@@ -649,8 +626,14 @@ function streakPanel(c,round,streak,t){
   for(let i=0;i<5;i++){
     const active=i<streak,bonus=i===4
     stamp(c,399+42*i,37+(active?1.4*Math.sin(t*7+i):0),()=>{
+      if(active)circle(c,0,0,33,radial(c,0,0,33,'#fff899','#ff933365','#ffb22200'))
       box(c,-10,-24,20,48,3,ink)
       box(c,-17,-19,34,38,13,active?radial(c,0,0,24,'#fffac1','#ffc144','#ee5123'):'#351333',active||bonus?gold:'#c55d59',2)
+      for(let n=-3;n<=3;n++){
+        const x=16-n*n*.57,y=n*5.4
+        path(c,[[-x,y],[0,y+3,x,y]],null,active?'#e57447a4':'#ffd39124',1.1,false)
+      }
+      if(active)star(c,10,-12,4+2*Math.sin(t*7+i),white,t)
       if(active||bonus)star(c,0,0,11,active?'#dc3f23':gold,0,5)
       else circle(c,0,0,5,'#b96050')
     })

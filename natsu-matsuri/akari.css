@@ -1,0 +1,142 @@
+/* 縁日の染め紙と、レコードの光沢 */
+:root{
+  --wave:radial-gradient(circle at 50% 100%,transparent 4px,#eeb86025 4.5px 5.5px,transparent 6px 9px,#eeb86025 9.5px 10.5px,transparent 11px 14px,#eeb86025 14.5px 15.5px,transparent 16px) 0 0/32px 16px;
+}
+#hud{
+  background:linear-gradient(100deg,#0f142afd,#182342dc 50%,#140e22f7),var(--wave);
+  border-color:#f0b867a6;box-shadow:0 5px 28px #05061880,inset 0 0 0 3px #1b1922aa,inset 0 0 0 4px #ffe2a01a
+}
+#hud #pts{text-shadow:0 0 13px #ffb83f72}
+#hud #energy .full{color:#ff6963;text-shadow:0 1px 2px #37041c,0 0 9px #ff423673}
+#intro h1{background:linear-gradient(170deg,#fff4bc 15%,#fffdee 41%,#ffde8a 93%);background-clip:text;color:transparent;text-shadow:none}
+#start,#visit,#card .actions .main-btn{
+  background:var(--wave),linear-gradient(108deg,#8f1014,#e23718 41%,#e3411c 58%,#a61117);
+  box-shadow:inset 0 1px 12px #ffce5977,0 3px 0 #6a0c18,0 5px 22px #2e04128a
+}
+#start{overflow:hidden}
+#start:after{content:'';position:absolute;inset:0;background:linear-gradient(120deg,transparent 30%,#fff8cb45 50%,transparent 70%);animation:glimmer 6s ease-in-out infinite}
+@keyframes glimmer{0%,64%{transform:translateX(-110%)}94%,100%{transform:translateX(110%)}}
+.headlineShows{
+  display:grid;grid-template-columns:1.53fr 1fr;gap:9px;margin-top:12px;width:clamp(275px,24vw,445px)
+}
+.headlineShows :is(#workBtn,#bonBtn){margin:0;padding:7px 3px;font-size:clamp(14px,1.23vw,21px);gap:7px;min-height:44px;width:100%;white-space:nowrap}
+.headlineShows #workBtn .customer:not(:first-child),.headlineShows #workBtn>span:last-child{display:none}
+#bonBtn{background:var(--wave),linear-gradient(110deg,#142e48,#1a535c);border-color:#ffdf95bc}
+.headlineShows+.subnav{margin-top:11px}
+.record{
+  display:inline-grid;place-items:center;position:relative;flex:none;width:1.94em;aspect-ratio:1;border-radius:50%;
+  box-shadow:0 1px 4px #10092083,inset 0 0 0 1px #ffe29cbb;
+  background:repeating-radial-gradient(#020d2144 0 1px,transparent 1.5px 2.5px),conic-gradient(from -40deg,#111c2c,#67899c,#1e2140 17%,#151429 47%,#576685,#121528 71%,#18182d)
+}
+.record:before{content:'';position:absolute;width:54%;height:54%;border-radius:50%;background:radial-gradient(#100923 11%,#ffe798 13% 19%,var(--label,#fb5526) 22% 56%,#ffd678 60% 68%,#371b1b 69%)}
+#card.bonMenu{background:linear-gradient(#ffeab199,#fff8e7 38%,#fff8e7 72%,#ffe4a366),var(--wave),#fff7da}
+#card.bonMenu h2{font-family:var(--brush);letter-spacing:.08em}
+#card.bonMenu .tracks{margin:12px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#card.bonMenu [data-song]{
+  position:relative;overflow:hidden;min-height:77px;display:flex;align-items:center;justify-content:center;gap:7px;
+  font-size:16px;padding:9px 2px;background:#fffaea;color:#553333;border:1px solid #c6955f;line-height:1.55
+}
+#card.bonMenu [data-song=ondo]{--label:#34a9b5}
+#card.bonMenu [data-song][aria-pressed=true]{background:var(--wave),linear-gradient(125deg,#8e1430,#c9371c);color:#fff8e4;border-color:#701222;box-shadow:inset 0 0 0 3px #ffda893b}
+#card.bonMenu [data-song=ondo][aria-pressed=true]{background:var(--wave),linear-gradient(125deg,#1b2a49,#17575c);border-color:#213453}
+#card.bonMenu [aria-pressed=true] .record{animation:revolve 3s linear infinite}
+@keyframes revolve{to{transform:rotate(360deg)}}
+#card.bonMenu button:focus-visible{outline-color:#bb5526}
+.tracks .record{width:2.24em}
+.tracks b,.tracks small{display:block;white-space:nowrap}
+.tracks small{font-size:12px}
+#card .nowPlaying{display:flex;align-items:center;justify-content:center;color:#854129;font-weight:bold;font-size:14px;gap:6px;margin:6px auto}
+#songAudio{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;padding:0;color:#933122;background:#ffe7aeaa;border:1px solid #c89254}
+#card.bonMenu p{margin:6px auto 11px}
+.bonStats{font-size:14px;color:#492e36}
+.bonStats b{color:#aa281b}
+#card.bonMenu .breakdown{margin:4px 0;padding-block:4px}
+#layer.live #card.bonMenu{max-height:70%}
+#layer.live #card.bonMenu .actions{margin-top:8px}
+#stall.live #stallName{font:700 17px/1.6 sans-serif;border-color:#eac989bf;letter-spacing:.045em;color:#ffe49f}
+#stall.live #playTip:after{display:none}
+#card.result .big:not(.replay){animation:scoreStamp .38s cubic-bezier(.16,1.6,.31,1)}
+@keyframes scoreStamp{from{opacity:0;transform:scale(.68) rotate(-6deg)}to{opacity:1;transform:none}}
+@media(orientation:portrait){.headlineShows{width:min(330px,76vw);margin-top:10px}}
+@media(min-aspect-ratio:6/5){
+  #layer.live #card.bonMenu{max-height:100%;width:min(435px,47vw)}
+}
+@media(max-height:650px),(max-width:415px){
+  #card.bonMenu .tracks{margin-top:6px}
+  #card.bonMenu [data-song]{min-height:56px;font-size:15px;gap:5px}
+  .tracks .record{width:1.9em}
+  #card.bonMenu p{margin-block:4px 7px}
+  #card .nowPlaying{margin:3px auto}
+}
+@media(max-width:360px),(max-height:480px){
+  #card.bonMenu .record{display:none}
+  #card.bonMenu .tracks{gap:4px}
+  .headlineShows :is(#workBtn,#bonBtn){font-size:13px;padding-block:5px;gap:4px}
+  #card.bonMenu [data-song]{min-height:44px;padding:4px}
+  #card.bonMenu .nowPlaying{font-size:13px}
+  #card.bonMenu .breakdown{font-size:13px;padding-block:0}
+  #card.bonMenu h2{font-size:25px;line-height:1.2}
+}
+@media(orientation:landscape) and (max-height:560px){
+  .headlineShows{width:clamp(237px,41vw,292px);margin-top:7px}
+  .headlineShows :is(#workBtn,#bonBtn){min-height:36px;padding:3px}
+  .headlineShows+.subnav{margin-top:7px}
+  #card.bonMenu .nowPlaying{margin:0 auto}
+  #songAudio{width:34px;height:34px}
+  #card.bonMenu p{line-height:1.35;margin-block:2px}
+}
+@media(prefers-reduced-motion:reduce){
+  #card.bonMenu [aria-pressed=true] .record,#start:after,#card.result .big:not(.replay){animation:none}
+  #start:after{display:none}
+}
+/* On a phone, leave the stage clear and use the lower thumb area to clap. */
+@media(orientation:portrait) and (max-width:620px) and (min-height:620px){
+ body.dancing #stall{cursor:pointer;touch-action:none}
+ body.dancing #stall #playTip{
+   display:flex;align-items:center;justify-content:center;position:relative;
+   width:min(70vw,320px);height:clamp(62px,10svh,94px);
+   background:var(--wave),linear-gradient(110deg,#7f1119,#ce3421 38%,#d44320 62%,#961622);
+   border-radius:60px;color:#fff6cf;border:2px solid #ffc878;outline:1px solid #ffdf8e;outline-offset:-7px;
+   font:clamp(23px,3.1svh,32px) var(--brush);letter-spacing:.14em;
+   text-shadow:0 2px 2px #500818;box-shadow:inset 0 0 11px #ffe19666,0 4px 0 #591822,0 4px 18px #110919a3;
+ }
+ body.dancing #stall #playTip::before,body.dancing #stall #playTip::after{
+   position:absolute;display:block;content:"✦";font:22px Georgia,serif;color:#ffe7ae;margin:0;left:14%
+ }
+ body.dancing #stall #playTip::after{left:auto;right:14%}
+ body.dancing #stall:active #playTip{transform:translateY(3px);filter:brightness(1.22)}
+ body.dancing #stall #liveTip{border-radius:50px;padding:7px;border:1px solid #ffc166ad;max-width:330px;width:82%}
+ body.dancing #stall #liveTip strong{height:1.6em}
+}
+@media(orientation:portrait) and (max-width:620px) and (max-height:619px){
+  body.dancing #stall #playTip{display:none}
+}
+@media print,(forced-colors:active){#intro h1{color:inherit}}
+/* Keep both title rows and the start of the dance in the small viewport. */
+@media(orientation:portrait) and (max-height:710px){
+  .copy{padding:38svh 0 max(10px,env(safe-area-inset-bottom))}
+  .copy .subtitle{display:none}
+  #intro h1{font-size:min(25vw,15svh)}
+  .copy .romaji{margin-top:4px}
+  #start{font-size:21px}
+  .headlineShows{margin-top:8px}
+  .headlineShows+.subnav{margin-top:8px}
+}
+@media(orientation:portrait) and (min-aspect-ratio:4/5) and (max-height:850px){
+  #intro h1{font-size:min(25vw,15svh)}
+  .copy{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+}
+@media(orientation:landscape) and (max-height:380px){
+  .copy .subtitle{display:none}
+  .copy .romaji{margin-top:0}
+  .copy{padding-top:43px;padding-bottom:4px}
+  #intro h1{font-size:20svh}
+  .headlineShows,.headlineShows+.subnav{margin-top:6px}
+  #layer #card.bonMenu{padding:10px 12px}
+  #card.bonMenu h2{display:none}
+  #card.bonMenu .tracks{margin-top:1px}
+  #card.bonMenu .actions{margin-top:4px}
+  #card.bonMenu .actions button{padding-block:2px}
+  #card.bonMenu .breakdown{display:none}
+  #card.bonMenu .bonStats{font-size:13px}
+}

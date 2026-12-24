@@ -1,9 +1,10 @@
 import {trials} from './games/challenges.mjs?v=10'
-import { lottery, mole } from './games/tap.mjs?v=10'
-import { goldfish } from './games/scoop.mjs?v=10'
-import { shoot } from './games/range.mjs?v=10'
-import { ring, cans, pong, smart } from './games/throw.mjs?v=10'
-import { label, box, ink, gold, white, clamp, star, rand, grad, circle } from './games/art.mjs'
+import { lottery, mole } from './games/tap.mjs?v=12'
+import { goldfish } from './games/scoop.mjs?v=12'
+import { shoot } from './games/range.mjs?v=12'
+import { ring, cans, pong, smart } from './games/throw.mjs?v=12'
+import {clamp,rand} from './games/art.mjs'
+import {award,celebrate,counters,guide} from './games/fair-frame.mjs?v=12'
 
 export const rules={
   goldfish:{how:'金魚の上で長押し、輪が緑になったら離そう。ポイ2枚で30秒。赤・黒・金の3色で＋30点！',max:500},
@@ -44,61 +45,33 @@ export function createGame(id,{sfx,finish,hint,level=0}){
       }
     }
   }
-  const game=factory[id](g)
+  const game=factory[id](g),scoreboard=counters(id),prompt=guide(id)
   function draw(c,t,dt){
     if(finished)return
     c.save()
     const [count,tip]=game.draw(c,t,Math.min(dt||0,.05))
     for(let i=effects.length-1;i>=0;i--){
-      const {x,y,n,t:start,word,bits}=effects[i],p=Math.max(0,t-start)
+      const {x,y,n,t:start,word,bits,retire}=effects[i]
+      const p=Math.max(0,t-start,retire==null?0:.72+t-retire)
       if(p>.9){effects.splice(i,1);continue}
-      c.save()
-      c.globalAlpha=clamp(3-3.5*p)
-      if(n&&motion&&p>.12&&p<.68){
-        // A shooting star carries this hit to the meter without delaying scoring.
-        for(let j=4;j>=0;j--){
-          const u=clamp((p-.12-j*.023)/.46)
-          const tx=x+(804-x)*u,ty=y+(45-y)*u-180*u*(1-u)
-          star(c,tx,ty,(5-j)*1.9,j?gold:white,p*6)
-        }
-      }
-      if(motion)for(const [vx,vy,a] of bits)star(c,x+p*vx,y+vy*p+250*p*p,4+a,[gold,white,'#ff7947'][Math.floor(a)%3],a+p*3)
-      const text=word||(n?'+'+n:'おしい！')
-      const size=Math.min(41,370/text.length)*(1+.16*Math.sin(Math.min(1,p*4)*Math.PI))
-      const edge=Math.min(235,size*text.length*.53+10)
-      label(c,text,clamp(x,edge,960-edge),Math.max(84,y-32-52*Math.sin(2*p)),size,n?gold:white,ink,7)
-      c.restore()
+      award(c,x,y,p,n,word,bits,motion)
     }
-    for(const [x,w] of [[14,218],[736,210]]){
-      box(c,x,10,w,51,15,grad(c,10,61,'#3e233a','#17142bef'),'#f8ce81',2)
-      for(const end of [x+10,x+w-10])circle(c,end,35,2.5,'#ffd38a')
-    }
-    // The right-hand lozenge always reports the same goal as the course ticket.
-    box(c,755,56,172,6,3,'#694351')
-    if(score)box(c,755,56,172*clamp(score/goal),6,3,score>=goal?'#91ffcf':gold)
-    label(c,count,123,37,Math.min(26,193/count.length),white)
-    const pulse=motion?Math.max(0,Math.sin(clamp((t-lastPoint)/.36)*Math.PI)):0
-    label(c,score+'',792,36,30+5*pulse,pulse>.5?white:gold)
-    label(c,score>=goal?'達成！':'/ '+goal,881,36,23,score>=goal?'#91ffcf':white)
-    if(motion&&t-reached<1.1){
-      const u=clamp((t-reached)/1.1)
-      c.save();c.globalAlpha=1-u*u
-      for(let j=0;j<14;j++){
-        const a=j*2.4,d=(34+j*5)*Math.sqrt(u)
-        star(c,854+Math.cos(a)*d,44+Math.sin(a)*d,j%2?7:10,j%2?'#8affef':gold,a+3*u)
-      }
-      c.restore()
-    }
+    if(motion&&t-reached<1.1)celebrate(c,clamp((t-reached)/1.1))
+    const pulse=motion&&t-lastPoint<.36?Math.sin(clamp((t-lastPoint)/.36)*Math.PI):0
+    scoreboard(c,t,count,score,goal,pulse)
     const text=result||tip
     hint?.(text,count+'　'+score+' / '+goal+'点'+(score>=goal?'　達成！':''))
-    const w=Math.min(942,56+text.length*28)
-    box(c,480-w/2,537,w,54,27,'#151028ed','#ffdfa680',2)
-    label(c,text,480,565,Math.min(27,870/text.length),white)
+    prompt(c,text,!!result)
     c.restore()
     if(t>=until){finished=true;finish(score,result)}
   }
   return {draw,pointer(kind,x,y,t){
     if(result||finished||!Number.isFinite(x+y+t))return
+    // As soon as the next attempt starts, clear any lingering reward
+    // ribbons near the player's hand without touching the score or timer.
+    if(kind==='down')for(const fx of effects){
+      if(Math.abs(fx.x-x)<250&&Math.abs(fx.y-y)<175)fx.retire??=t
+    }
     game.pointer(kind,clamp(x,0,960),clamp(y,0,600),t)
   }}
 }

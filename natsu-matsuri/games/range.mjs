@@ -1,5 +1,5 @@
 import {ink,white,gold,mint,tau,clamp,stamp,grad,side,radial,circle,box,path,line,star,ball,shadow,cache,label,wood,booth,crosshair} from './art.mjs'
-import {waves,lantern,bloom,glints,brass} from './festival-print.mjs?v=10'
+import {waves,lantern,bloom,glints,brass} from './festival-print.mjs?v=12'
 
 // A rigid toy is a set of local ellipsoids. Its lower front and rear edges
 // alternate as the support pivot while it rocks. All distances are scene units.
@@ -384,7 +384,7 @@ function scope(c,x,y,focus,active,canTip,prizes,side,charge){
   const text=!focus?'景品を狙う':canTip?(values[focus.o.row]+(active?30:0))+' 点！':charge<.8?'タメよう':'もっと上！'
   label(c,text,X,Y+76,24,col)
 }
-function spotlight(c,p,t){
+function spotlight(c,p,t,remaining){
   const x=p.x,y=p.y
   const s=.5+.5*sin(t*6)
   circle(c,x,y-55,87,radial(c,x,y-55,87,'#fff5bd','#ffb636c4','#ff822400'))
@@ -396,6 +396,10 @@ function spotlight(c,p,t){
   }
   box(c,x-36,y-125,72,25,12,'#ad2638',s>.5?gold:white,2)
   label(c,'＋30',x,y-112,20,white)
+  // This small wick empties exactly when the bonus moves to another prize.
+  box(c,x-29,y-100,58,5,2,ink)
+  box(c,x-29,y-100,58*remaining,5,2,remaining<.2?'#ff745a':gold)
+  star(c,x-29+58*remaining,y-97.5,5,white,t*2)
 }
 function fireworks(c,p,t){
   for(let i=0;i<2;i++){
@@ -497,6 +501,11 @@ function cubbies(c,won,t){
     c.drawImage(item.portrait,-74,-76)
     c.restore()
     if(q<1)star(c,x+18,h-16,10,white,t*7)
+    else if(t-item.tippedAt<1.25){
+      const progress=clamp((t-item.tippedAt-.77)/.48)
+      box(c,879,y-22,64,44,5,null,item.bonus?mint:gold,3.5*(1-progress))
+      for(const s of [-1,1])star(c,911+s*25,y+(progress-.5)*35*s,11*(1-progress),white,t*6)
+    }
   }
 }
 function windSock(c,t,value){
@@ -550,8 +559,9 @@ export function shoot(g){
   // Move to another prize every few seconds. Freeze the award on the last
   // rendered frame before release, even if the cork lands after the change.
   let bonusPrizes=[]
+  const spotlightTime=2.6-level*.4
   function pickLights(t){
-    const slot=Math.floor(t/(2.6-level*.4))
+    const slot=Math.floor(t/spotlightTime)
     bonusPrizes=[]
     for(const row of [1,2]){
       for(let i=0;i<6;i++){
@@ -660,6 +670,23 @@ export function shoot(g){
     draw(c,t){
       advance(t);room(c);paintedAt=t
       glints(c,t)
+      // Each shelf has a row of bulbs. A fallen prize lights them out
+      // toward the collector's cabinet instead of flashing the whole scene.
+      const recent=won.at(-1)
+      if(recent){
+        const q=clamp((t-recent.tippedAt)/.79)
+        if(q<1){
+          const a=project(-374,levels[recent.row],59)
+          const gap=(960-2*a.x)/24
+          for(let i=0;i<24;i++){
+            const k=clamp(1-Math.abs(i-27*q)/3)
+            if(k<=0)continue
+            const x=a.x+(i+.5)*gap,y=a.y+12
+            circle(c,x,y,23*k,radial(c,x,y,23*k,'#ffe2a2','#ffb23300'))
+            star(c,x,y,11*k,white,q)
+          }
+        }
+      }
       if(shots){
         pickLights(t)
         // A single motor carries the heavy prizes. One screen-space transform
@@ -686,7 +713,7 @@ export function shoot(g){
           c.globalAlpha=clamp(1+o.hop/92)
           c.beginPath();c.rect(0,0,960,project(0,o.y,59).y);c.clip()
         }
-        if(!o.tipped&&bonusPrizes.includes(o)&&shots)spotlight(c,p,t)
+        if(!o.tipped&&bonusPrizes.includes(o)&&shots)spotlight(c,p,t,1-t/spotlightTime%1)
         if(focus?.o===o&&shots>0){
           circle(c,p.x,p.y-54,74,radial(c,p.x,p.y-54,74,canTip?'#adfff3e6':'#ffc575c2','#ffc65900'))
           circle(c,p.x,p.y,45,null,canTip?mint:gold,3,7)

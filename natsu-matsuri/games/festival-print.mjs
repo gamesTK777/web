@@ -65,6 +65,20 @@ export function screen(c,day=false,h=385,peak=577){
     }
     path(c,[[-143,88],[-83,46,-40,0],[-22,3,-4,0,8,2],[34,0],[143,84],[55,43],[70,62],[32,36],[45,72],[5,37],[-20,74],[-16,41],[-70,87],[-45,40],[-95,73],[-71,45]],grad(c,0,90,white,day?'#ffb170':'#87ade3'))
   },0,h/382)
+  // Paper-cut pines and receding bands of evening mist under the ridge.
+  for(const s of [-1,1]){
+    const x=s<0?8:952
+    for(let i=0;i<9;i++){
+      const X=x-s*i*21,Y=h*(.57+.21*Math.sin(2*i+s)+.08*Math.cos(5*i))
+      const tint=day?'#943c48bb':'#2c4072ab'
+      line(c,X,Y+9,X,h,tint,4.5)
+      for(let j=0;j<3;j++){
+        const y=Y+j*16,w=11+j*6
+        path(c,[[X,y],[X-w*.5,y+15,X-w,y+23],[X,y+18],[X+w,y+23],[X+w*.5,y+15,X,y]],tint)
+      }
+    }
+  }
+  box(c,0,h*.58,960,h*.42,0,grad(c,h*.58,h,day?'#ff975100':'#a4a4d500',day?'#ff9751a6':'#b6c9fbbd'))
   for(let j=0;j<3;j++){
     const color=day?['#87263c','#5d1c39','#361632'][j]:['#273e73','#192f51','#111d3b'][j]
     const pts=[[0,h+100]]
@@ -74,6 +88,14 @@ export function screen(c,day=false,h=385,peak=577){
       for(let k=0;k<2;k++)circle(c,X+rand(-14,14),Y+rand(2,11),rand(3,15),color)
     }
     path(c,[...pts,[980,h+120]],color)
+  }
+  // Sparse procession of windows and lanterns along the village skyline.
+  for(let i=0;i<70;i++){
+    const X=5+Math.round(i*13.7),Y=h*(.93+.05*Math.sin(i*5.4))
+    if((i*7)%9<3)continue
+    const r=i%3?7:13
+    circle(c,X,Y,r,radial(c,X,Y,r,'#ffae32a3','#ff6f1200'))
+    box(c,X-1.6,Y-1.6,3.2,3.1,1,day?'#ffd590':'#fff8c6')
   }
   for(let f=0;f<4200;f++){
     c.fillStyle=f%2?'#ffdfa518':'#180b3511';c.fillRect(rand(0,960),rand(0,h),rand(.4,3),rand(.4,1.4))
@@ -95,31 +117,62 @@ export function lantern(c,x,y,s,word='祭'){
     }
     circle(c,0,2,28,'#ffe09e91','#fff2c47a',2)
     label(c,word,0,4,42,'#631826')
+    // Glaze and brushed brass on the cap, rim light on the rice paper.
+    box(c,-22,-59,44,3,1,'#fff2cc')
+    box(c,-32,-47,64,4,2,'#cb5626')
+    box(c,-24,52,48,2,1,'#a9673d')
+    for(const X of [-35,34]){
+      path(c,[[X*.81,-31],[X*1.21,-20,X*1.2,23,X*.83,31]],null,'#fb9526a8',4,false)
+      for(const Y of [-24,-9,6,21])star(c,X,Y,3,'#ffdf84')
+    }
     box(c,-29,-30,6,47,3,'#fff2a149')
+    path(c,[[-20,-41],[-9,-45,10,-45,21,-40]],null,'#fff9bbb0',2,false)
   },0,s)
 }
 
-export function koi(c,x,y,size,angle,color){
+export function koi(c,x,y,size,angle,color,flutter=0){
   stamp(c,x,y,()=>{
-    path(c,[[-90,1],[-50,-29,-2,-22,45,-6],[76,-21],[66,0],[75,23],[43,6],[0,17,-44,31,-90,3]],color,white,2)
+    // The pole stays put while ripples travel from mouth to tail.
+    const w=flutter
+    const body=[[-83,-10],[-39,-29,-5,-18+w*.32,45,-6+w],[80,-24+w*1.5],[68,w*1.35],[80,21+w*1.5],[43,6+w],[0,14+w*.32,-38,27,-83,10]]
+    path(c,body,grad(c,-18,18,color,'#fff3cb',color),white,2.8)
+    path(c,body,color+'e8')
+    path(c,body,grad(c,-21,24,'#0d183986','#fff8c351','#fff8c300','#87173d66'))
+    for(let s=-1;s<=1;s++){
+      const yy=s*8
+      path(c,[[48,w+yy*.5],[70,1.4*w+yy*1.8]],null,'#ffdf9aad',1.6,false)
+      path(c,[[-74,yy*1.36],[-71,0,-73,-yy*1.36]],null,gold,3,false)
+    }
     path(c,[[-38,-14],[-34,-33,8,-23],[18,-12]],color,white,2)
-    for(let i=0;i<5;i++)for(let j=-1;j<=1;j++){
-      c.beginPath();c.arc(i*14-32,j*(11-i*1.5),7-i*.9,-1.27,1.27)
-      c.strokeStyle='#fff1cfaf';c.lineWidth=2;c.stroke()
+    for(let i=0;i<6;i++)for(let j=-1;j<=1;j++){
+      const X=i*14-32+Math.abs(j)*4,Y=j*(11-i*1.6)+w*(i/6)**2
+      c.beginPath();c.arc(X,Y,8-i*.9,-1.38,1.38)
+      c.strokeStyle='#fff1cfbd';c.lineWidth=1.9;c.stroke()
+      circle(c,X+5-i*.7,Y,1.2,gold)
     }
     path(c,[[-37,6],[-56,30,-21,25],[-12,9]],color,white,2)
     circle(c,-59,-2,11,white);circle(c,-57,-1,7,ink);circle(c,-60,-4,2,white)
-    line(c,-82,-5,-82,7,white,6)
+    circle(c,-83,0,3.5,ink,white,2,10)
+    path(c,[[-59,10],[-53,14,-43,7,-42,-5]],null,'#fff4bfc7',1.8,false)
   },angle,size)
 }
 export function firework(c,x,y,r,col){
-  for(let i=0;i<44;i++){
-    const a=i*tau/44,s=r*(i%2?.78:1)
-    for(let j=2;j<9;j++){
-      const l=j*s/9
-      circle(c,x+Math.cos(a)*l,y+Math.sin(a)*l+l*l/r*.15,j*.32,j===8?white:col)
+  circle(c,x,y,r*1.24,radial(c,x,y,r*1.24,col+'b0',col+'33',col+'00'))
+  for(let i=0;i<47;i++){
+    const a=i*tau/47,s=r*(i%2?.69:1)*(.93+.07*Math.sin(i*9))
+    const point=l=>[x+Math.cos(a)*l,y+Math.sin(a)*l+l*l/r*.25]
+    path(c,[point(.1*s),[...point(.58*s),...point(s)]],null,col+'9c',.85,false)
+    for(let j=2;j<=8;j++){
+      const l=j*s/8
+      circle(c,...point(l),j*.29,j===8?white:col)
+    }
+    if(i%3===0){
+      const [X,Y]=point(s)
+      circle(c,X,Y,9,radial(c,X,Y,9,col+'c4',col+'00'))
+      star(c,X,Y,5.6,white,a)
     }
   }
+  circle(c,x,y,r*.25,radial(c,x,y,r*.25,'#fffec3',col+'00'))
 }
 
 export function ripple(c,x,y,u,col=gold,r=82,sy=1){
@@ -135,12 +188,19 @@ export function ripple(c,x,y,u,col=gold,r=82,sy=1){
 }
 
 export function trail(c,start,end,position,col){
-  for(let i=0;i<8;i++){
-    const p=position(start+(end-start)*i/8)
-    c.globalAlpha=.08+i*.05
-    circle(c,p.x,p.y,2+1.6*i,col)
+  if(end<=start)return
+  c.save()
+  let last=position(start)
+  for(let i=1;i<=9;i++){
+    const p=position(start+(end-start)*i/9)
+    c.globalAlpha=.035+i*.019
+    line(c,last.x,last.y,p.x,p.y,col,4+2.4*i)
+    c.globalAlpha=.093+i*.067
+    line(c,last.x,last.y,p.x,p.y,white,1+.44*i)
+    if(i%3===1)star(c,p.x,p.y+(i===4?12:-9),3+i*.5,col,i)
+    last=p
   }
-  c.globalAlpha=1
+  c.restore()
 }
 export function meter(c,value,depth=false){
   box(c,285,12,390,46,23,'#160d2eee',gold,2.5)

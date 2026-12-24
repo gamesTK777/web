@@ -248,8 +248,18 @@ function paper(c,durability,immersed,ready){
 function status(c,hp,spares,hits,colors){
   box(c,244,10,480,51,15,grad(c,10,61,'#3e233a','#17142bef'),'#f8ce81',2)
   label(c,'ポイ '+spares+'枚',310,37,24,white)
-  box(c,371,26,128,21,10,'#454563')
-  if(hp>0)box(c,371,26,128*hp/100,21,10,hp<25?'#ff6168':hp<52?gold:mint)
+  // Tick marks match the three sizes of tears in the paper mesh.
+  box(c,371,26,128,21,10,'#332742',hp<25?'#ff896d':'#f5ddaa',1.5)
+  if(hp>0){
+    const value=128*hp/100,col=hp<25?'#ff6168':hp<52?gold:mint
+    box(c,371,26,value,21,10,grad(c,26,47,white,col,col,'#165572'))
+    if(value>12)line(c,376,30,366+value,30,'#ffffff7d',2)
+  }
+  for(const at of [29,51,72]){
+    const x=371+at*1.28
+    line(c,x,28,x,45,'#231432a1',2)
+    path(c,[[x-3,23],[x,28],[x+3,23]],hp<at?'#ff8365':white)
+  }
   for(let k=0;k<3;k++){
     const x=528+k*31,p=palettes[k],lit=colors[k]>0,outline=['#ff9470','#abbcf6',gold][k]
     circle(c,x,36,13,lit?radial(c,x-4,30,21,...p):'#151329',lit?white:outline,2)
@@ -330,6 +340,21 @@ function catchBowl(c,t,kept){
   circle(c,bowlX-14,rimY-19,22,'#e1ffff3a',null,0,9)
   c.restore()
   if(!kept.length)label(c,'おわん',bowlX,rimY,20,white,ink)
+  else{
+    // The splash follows the end of the scoop arc, even for a double catch.
+    const u=(t-kept.at(-1).t-.52)/.39
+    if(u<0||u>=1)return
+    const col=kept.at(-1).type===2?gold:mint
+    c.save();c.globalAlpha=1-u*u
+    circle(c,bowlX,rimY,42+34*u,null,col,3.5-3*u,35+30*u)
+    for(let i=0;i<10;i++){
+      const a=i*tau/10,r=32+32*u,y=rimY+r*.7*sin(a)-(108+27*cos(i*21))*u*(1-u)
+      const x=bowlX+r*cos(a)
+      if(i%2)star(c,x,y,8*(1-u),white,a+u)
+      else circle(c,x,y,2.8,col,white,1,5)
+    }
+    c.restore()
+  }
 }
 function foodButton(c,count,active,cooling){
   dish(c,baitX,rimY,51,true)
@@ -598,6 +623,11 @@ export function goldfish(g){
           }
           circle(c,x,y,70,null,'#35ffc07c',12,62)
           for(let i=0;i<8;i++)star(c,x+cos(i*tau/8+t)*76,y+sin(i*tau/8+t)*71,8+sin(t*7)*3,white)
+        }
+        if(p<1){
+          circle(c,x,y,68,null,'#10213ca1',7,60)
+          const a=p*tau-tau/4
+          circle(c,x+68*cos(a),y+60*sin(a),5,white,ink,1)
         }
         c.beginPath();c.ellipse(x,y,68,60,0,-tau/4,p*tau-tau/4)
         c.strokeStyle=ready?mint:near.length?gold:white;c.lineWidth=6;c.stroke()

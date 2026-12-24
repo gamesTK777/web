@@ -33,7 +33,7 @@ export function haze(c,x,y,w,h,color){
   c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore()
 }
 export function lamp(red){
-  return shade(texture(128,192,(c,w,h)=>{
+  const material=shade(texture(128,192,(c,w,h)=>{
     c.fillStyle=wash(c,h,red?['#2f100b','#c82710','#ff6628','#ffb451','#ff531e','#9e1f16','#491313']:['#5b2511','#ed9125','#ffdc78','#fffbd7','#ffe084','#ff9d30','#952e12'])
     c.fillRect(0,0,w,h)
     for(let j=0;j<h;j+=6){
@@ -42,10 +42,24 @@ export function lamp(red){
     }
     noise(c,w,h,14)
   }))
+  // The folded paper appears darker when viewed along the lantern's rim.
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader='varying float paper;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      #include <project_vertex>
+      vec3 n=normalize(normalMatrix*mat3(instanceMatrix)*normal);
+      paper = abs(dot(n,normalize(mvPosition.xyz)));`)
+    shader.fragmentShader='varying float paper;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      outgoingLight *= vec3(.46,.30,.39) + vec3(.98,.95,.89) * paper;
+      #include <opaque_fragment>`)
+  }
+  return material
 }
 export function wood(){
   return shade(texture(128,768,(c,w,h)=>{
-    c.fillStyle='#814121';c.fillRect(0,0,w,h)
+    const bark=c.createLinearGradient(0,0,w,0)
+    for(const [k,color] of [[0,'#4a1e1e'],[.03,'#b87039'],[.08,'#9d5830'],[.66,'#723221'],[.96,'#52201e'],[1,'#d57d39']])
+      bark.addColorStop(k,color)
+    c.fillStyle=bark;c.fillRect(0,0,w,h)
     for(let i=0;i<240;i++){
       c.fillStyle=i%2?'#40221a28':'#ffc87b27'
       c.fillRect(rand()*w,rand()*h,rand()*4,rand()*h*.7)
@@ -96,20 +110,6 @@ export function sign(b,vertical=false){
     noise(c,w,h,16)
   }))
 }
-export function runner(color){
-  return shade(texture(512,160,(c,w,h)=>{
-    c.fillStyle=color;c.fillRect(0,0,w,h)
-    for(let j=0;j<8;j++)for(let i=-1;i<9;i++)for(let r=4;r<32;r+=6){
-      c.strokeStyle='#ffefcc49';c.lineWidth=2.5
-      c.beginPath();c.arc(i*64+32*(j%2),40+j*19,r,Math.PI,0);c.stroke()
-    }
-    c.fillStyle=wash(c,h,['#0d0509db','#713e2f63','#1608189c']);c.fillRect(0,0,w,h)
-    for(let i=0;i<w;i+=2){
-      c.fillStyle=`rgba(15,0,23,${.2+.14*Math.cos(i*.12)+.08*Math.cos(i*.31)})`;c.fillRect(i,0,2,h)
-    }
-    noise(c,w,h,23)
-  }))
-}
 export function ticket(price){
   return shade(texture(256,148,(c,w,h)=>{
     c.fillStyle='#f7d796';c.fillRect(0,0,w,h)
@@ -120,8 +120,19 @@ export function ticket(price){
 }
 export function sky(){
   return shade(texture(2048,768,(c,w,h)=>{
-    c.fillStyle=wash(c,h,['#030724','#091336','#13296c','#27498d','#cc7874','#492454'])
+    c.fillStyle=wash(c,h,['#080522','#11113c','#242e76','#388cba','#e37265','#492454'])
     c.fillRect(0,0,w,h)
+    // Soft, overlapping bands painted along the Milky Way. Keep the sky
+    // random stream stable so that the distant treeline does not move.
+    for(let k=0;k<130;k++){
+      const x=430+k*10,y=660-x*.49+24*Math.cos(k*.22)
+      haze(c,x,y,43+26*Math.sin(1.7*k),19+11*Math.cos(k*6),k%3?'#66bbff13':'#f3a5ec1e')
+      if(k%4===1){
+        const X=x+11*Math.cos(k*.7),Y=y+24*Math.sin(k*.3)
+        haze(c,X,Y,8,14,'#95c8ff7a');haze(c,X,Y,6,1.6,'#fcf8e8e8')
+        haze(c,X,Y,1.3,9,'#fcf8e8d4')
+      }
+    }
     for(let i=0;i<2600;i++){
       c.fillStyle='rgba(210,233,255,'+rand()*.84+')'
       c.fillRect(rand()*w,rand()*500,rand()*2+.4,1.5)
@@ -133,7 +144,10 @@ export function sky(){
     haze(c,0,0,39,39,'#ffeca777')
     haze(c,0,0,18,18,'#fff1bccc')
     c.fillStyle='#fffdeb'
-    c.beginPath();c.arc(0,0,8.6,0,tau);c.fill()
+    c.beginPath();c.arc(0,0,10,0,tau);c.fill()
+    c.clip()
+    haze(c,-5,6,9,8,'#f7b664aa')
+    for(let i=1;i<=15;i++)haze(c,9*Math.cos(i*1.3),7*Math.sin(i*.84),2,3,'#e5945449')
     c.restore()
     for(let k=0;k<16;k++){
       const x=842+k*21,y=272+19*Math.sin(k*.53)
@@ -154,7 +168,7 @@ export function sky(){
     }
   }),{fog:false,depthWrite:false})
 }
-export function pavement(fish=null,wind={value:0}){
+export function pavement(fish,wind,lights){
   // Four repeating rows contain warm pools of light from the canopies.
   const tex=texture(1024,1536,(c,w,h)=>{
     c.fillStyle='#273045';c.fillRect(0,0,w,h)
@@ -178,7 +192,7 @@ export function pavement(fish=null,wind={value:0}){
       c.fillStyle=i%2?'#c2b39932':'#1a132842'
       c.fillRect(rand()*w,rand()*h,rand()*4,rand()*3)
     }
-    noise(c,w,h,44)
+    noise(c,w,h,23)
   })
   tex.wrapS=T.RepeatWrapping;tex.wrapT=T.RepeatWrapping
   tex.repeat.set(1,3)
@@ -190,10 +204,14 @@ export function pavement(fish=null,wind={value:0}){
       #ifdef USE_INSTANCING
         stone=instanceMatrix*stone;
       #endif
-      pavement=(modelMatrix*stone).xyz;`)
+      pavement=(modelMatrix*stone).xyz;
+      // Continuous coordinates even where the street widens at the river.
+      vMapUv=vec2(.5+pavement.x/11.95, .875-pavement.z/17.8);`)
     shader.uniforms.festivalKoi={value:fish}
     shader.uniforms.festivalTime=wind
-    shader.fragmentShader='uniform sampler2D festivalKoi; uniform float festivalTime; varying vec3 pavement;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.uniforms.danceLight=lights.glow
+    shader.uniforms.dancePhase=lights.phase
+    shader.fragmentShader='uniform sampler2D festivalKoi; uniform float festivalTime, danceLight, dancePhase; varying vec3 pavement;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 eye=normalize(cameraPosition-pavement);
       // Sample the awnings and the two rows of overhead lanterns at
       // their reflected elevations. Broken surface grain blurs the image.
@@ -208,7 +226,8 @@ export function pavement(fish=null,wind={value:0}){
       float lightrow=(1.-smoothstep(2.85,3.55,abs(lamps.x)))
           *(1.-smoothstep(.0,.29,bulb))*(1.-smoothstep(.0,1.76,wave));
       float shineWeight=clamp((diffuseColor.r+diffuseColor.b)*10.-.29,0.,1.);
-      outgoingLight+=vec3(.32,.132,.045)*(shine*roughness+.62*lightrow*shineWeight)*(1.-eye.y);
+      float stage=1.-smoothstep(-30.,-27.,pavement.z);
+      outgoingLight+=vec3(.43,.18,.063)*(shine*roughness+.82*lightrow*shineWeight)*(1.-eye.y)*(1.-stage);
       // Small circles of summer light project over the uneven joints in the
       // paving. The footprint fades towards grazing angles to avoid aliasing.
       vec2 pos=vec2(pavement.x,mod(pavement.z+2.75,8.90)-4.45);
@@ -217,7 +236,23 @@ export function pavement(fish=null,wind={value:0}){
       vec2 uv=.5+.235*spin + .007*sin(pos.yx*8.+festivalTime*2.);
       vec3 projection=texture2D(festivalKoi,clamp(uv,0.,1.)).rgb;
       float mask=(1.-smoothstep(1.65,2.,length(pos)))*smoothstep(.06,.28,eye.y)*(1.-smoothstep(7.,8.,pavement.z));
-      outgoingLight+=projection*mask*(.30+roughness*.65);
+      outgoingLight+=projection*mask*(.38+roughness*.7)*(1.-stage);
+      if(stage>0.){
+        // A double ring of light and nine slow, overlapping petals follow the
+        // circle of dancers. Feather the edges over the bricks at a distance.
+        vec2 offset=pavement.xz-vec2(0.,-34.);
+        float r=length(offset);
+        float angle=atan(offset.y,offset.x+.00001);
+        float around=cos(9.*angle+.31*dancePhase);
+        float skirt=abs(r-4.);
+        float rim=1.-smoothstep(.0,.66,skirt);
+        float line=1.-smoothstep(.014,.062,abs(skirt-.57));
+        float petals=1.-smoothstep(.024,.113,abs(skirt-.43*around));
+        float spill=1.-smoothstep(.0,1.47,skirt);
+        vec3 ink=mix(vec3(.09,.39,.99),vec3(1.,.18,.035),.49+.48*sin(4.*angle-dancePhase*.64));
+        vec3 pool=ink*(.11*spill+.24*rim+.22*petals)+vec3(1.,.58,.22)*(.19*line+.28*rim);
+        outgoingLight=mix(outgoingLight,.57*outgoingLight+pool*(.35+roughness)*(.49+danceLight),stage);
+      }
       #include <opaque_fragment>`)
   }
   return m
@@ -234,6 +269,14 @@ export function tree(){
         c.fillStyle=j>40?'#1a303e':j>26?'#122539':'#0c1b2b'
         c.beginPath();c.ellipse(tx,ty,4+rand()*11,3+rand()*6,rand()*4,0,tau);c.fill()
       }
+    }
+    c.globalCompositeOperation='source-atop'
+    haze(c,84,69,244,121,'#3877c099')
+    haze(c,209,299,231,95,'#ff75442e')
+    for(let i=0;i<198;i++){
+      const x=193+149*Math.sin(i*.973),y=321+22*Math.sin(i*8.3)-51*(i%3)
+      c.fillStyle=i%3?'#ffb87e26':'#c474463e'
+      c.beginPath();c.ellipse(x,y,8,2.5,i*.72,0,tau);c.fill()
     }
   }),{alphaTest:.45})
 }

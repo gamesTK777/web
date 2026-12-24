@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b142c">
   <title>宵まつり｜TK777 ARCADE</title>
-  <meta name="description" content="2,000円を手に、提灯の灯る3Dの夏祭りへ。金魚すくいや射的など8店24コース、手作りグルメや屋台のおしごと、盆踊りに花火。今夜のお祭りを遊び尽くそう！">
+  <meta name="description" content="2,000円を手に、提灯の灯る3Dの夏祭りへ。金魚すくいや射的など8店24コース、手作りグルメや屋台のおしごと、J-POPで踊る盆踊りに花火。今夜のお祭りを遊び尽くそう！">
   <link rel="preload" href="art/cover.webp?v=4" as="image">
   <link rel="preload" href="art/brush.woff2?v=3" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="kitchen/shop.css?v=9">
@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="festival.css?v=9">
   <link rel="stylesheet" href="games/play.css?v=10">
   <link rel="stylesheet" href="night.css?v=11">
+  <link rel="stylesheet" href="akari.css?v=12">
 </head>
 <body data-screen="title">
   <svg hidden xmlns="http://www.w3.org/2000/svg">
@@ -35,7 +36,10 @@
       <div class="romaji">YOI MATSURI</div>
       <div id="titleRecords"><span id="best"></span><button data-post="" id="souvenirs"><svg><use href="#letter"/></svg>絵はがき <b></b></button></div>
       <button id="start" class="main-btn" disabled>準備中…</button>
+      <div class="headlineShows">
       <button id="workBtn" class="glass"><span class="fans" aria-hidden="true"><span class="customer" style="--gx:0%;--gy:0%"></span><span class="customer" style="--gx:50%;--gy:100%"></span><span class="customer" style="--gx:50%;--gy:0%"></span></span>屋台のおしごと<span>›</span></button>
+      <button id="bonBtn" class="glass"><i class="record" aria-hidden="true"></i>盆踊り</button>
+      </div>
       <div class="subnav">
         <button id="playBtn" class="glass"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="7"/><path d="M14 14l8 8M5 7l6 5M7 5l6 5"/></svg>屋台で遊ぶ</button>
         <button id="kitchenBtn" class="glass"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h20a10 11 0 0 1-20 0M8 22h8M7 9c-3-3 3-4 0-7M12 9c-3-3 3-4 0-7M17 9c-3-3 3-4 0-7"/></svg>屋台で料理</button>
@@ -82,6 +86,6 @@
   </div>
   <dialog id="postbox" aria-labelledby="postHeading"></dialog>
   <noscript>JavaScriptを有効にすると遊べます。</noscript>
-  <script type="module" src="main.mjs?v=11"></script>
+  <script type="module" src="main.mjs?v=12"></script>
 </body>
 </html>

@@ -7,17 +7,19 @@ import {createCooking} from './kitchen/service.mjs?v=11'
 import {loadEntry,updateEntry} from './kitchen/notebook.mjs?v=8'
 import {readAlbum,medal,register,maximum} from './album.mjs?v=7'
 import {booths,lookup,minimum,reason,pay,finish,timeBonus,newTrip} from './festival.mjs'
-import {createGame,rules} from './games.mjs?v=11'
+import {createGame,rules} from './games.mjs?v=12'
 import {courses,trials,records,countWins,record,hosts,comment} from './games/challenges.mjs?v=10'
 import {createFood,foods} from './food.mjs?v=8'
-import {createShow,shows} from './show.mjs?v=11'
-import {unlock,setAudio,sfx,ambience,prepareSong} from './sound.mjs?v=9'
+import {createShow,shows} from './show.mjs?v=12'
+import {unlock,setAudio,sfx,ambience,prepareSong,songState,switchSong,danceTime,resumeDance} from './sound.mjs?v=12'
+import {chart,selection,songs,selectTrack} from './rhythm.mjs?v=12'
 
 const $=q=>document.querySelector(q), hud=$('#hud'), map=$('#world'), pad=$('#stick')
 const layer=$('#layer'), card=$('#card'), canvas=$('#activity'), ctx=canvas.getContext('2d')
 const info={...rules,...foods,...shows}
 const read=k=>{try{return localStorage.getItem('yoi.'+k)}catch{return null}}
 function store(k,v){try{localStorage.setItem('yoi.'+k,v);return true}catch{return false}}
+selectTrack(read('bonSong'))
 const album=readAlbum(read('album'),booths,info)
 let canSave=true
 const savedAxes=read('reverseAxes')||''
@@ -71,7 +73,7 @@ function change(name){
   if(name==='event')hint('','')
   hud.hidden=name==='title'||!trip
   $('#kitchenNav').hidden=true
-  document.body.classList.remove('cooking','servingOrder','playing')
+  document.body.classList.remove('cooking','servingOrder','playing','dancing')
   layer.hidden=true;card.replaceChildren()
   layer.classList.remove('live');$('#stall').classList.remove('live')
   clearControls()
@@ -93,13 +95,13 @@ function title(){
   $('#best').textContent=best?'自己ベスト　'+num(best)+' pt':''
   $('#start').textContent='お祭りへ行く　›';$('#start').disabled=false
 }
-async function start(){
+async function start(goDance=false){
   if(loading)return
   if(sound)prepareSong()
   loading=true;$('#start').disabled=true;$('#start').textContent='提灯を灯しています…'
   try{
     if(!world){
-      const [,module]=await Promise.all([document.fonts.load('32px Matsuri'),import('./world.mjs?v=11')])
+      const [,module]=await Promise.all([document.fonts.load('32px Matsuri'),import('./world.mjs?v=12')])
       world=await module.createWorld(map)
     }
     world.reset();world.render()
@@ -110,6 +112,7 @@ async function start(){
   loading=false;ended=false;near=null;trip=newTrip();elapsed=0;from=performance.now()
   $('#time').textContent='00:00'
   status();updateSound();sfx('bell');returnField()
+  if(goDance)visit('bon')
 }
 function returnField(){
   change('field')
@@ -125,7 +128,7 @@ function help(){
     <p><em>絵はがき集め</em><br>お祭りで4か所を体験するごとに、その組の絵はがきが完成します。左上の封筒から次の店を選べます。訪問は別の日に分けても大丈夫。4か所とも名人になったら金の絵はがきに！ タイトルの「絵はがき」で見返したり、画像を保存したりできます。</p>
     <p><em>屋台で遊ぶ</em><br>タイトルから遊びの8店に無料で挑戦できます。「お手軽」「腕試し」「達人」で仕掛けと目標が変わります。目標点に届くと星を獲得！ 会場と無料練習のベストは共通です。練習ではお祭りの得点や縁日手帖の記録は変わりません。</p>
     <p><em>屋台で料理</em><br>タイトルから6品を無料で練習できます。工程ごとの平均点で採点し、80点以上で名人です。練習や「屋台のおしごと」は所持金・体力・縁日手帖の訪問数に影響しません。</p><p><em>屋台のおしごと</em><br>「屋台で料理」や会場の食べ物屋台から注文を選び、指定の味や飾りと目標点を両方満たしたら成功。完成した料理をタップして手渡そう。注文を1・6・12・18件達成すると新しいお盆が使えるようになります。</p>
-    <p><em>やぐらと川辺</em><br>盆踊りは太鼓に合わせて手拍子。花火は金の輪が重なる瞬間、花の中心をタップ。どちらも何度でも無料で楽しめます。ポイントが入るのはそれぞれ初回だけです。</p>
+    <p><em>やぐらと川辺</em><br>盆踊りは「夏灯り」か「宵まつり音頭」を選び、太鼓と輪が重なるときにタップかスペースキーで手拍子。水色の玉は間を空けずに続けて叩こう。花火は金の輪が重なる瞬間、花の中心をタップ。どちらも何度でも無料で楽しめます。ポイントが入るのはそれぞれ初回だけです。</p>
     <p><em>縁日手帖</em><br>会場案内から開くと、訪れた屋台の写真と自己ベストを見返せます。全16か所の名人を目指そう。</p>
     <p><em>時間ボーナス</em><br>入場から終了までが短いほど、最大1,200ポイントが加わります。メニューを見ている時間や調理時間も含まれます。</p></div>`+button('cancel','閉じる',true),'宵まつり')
 }
@@ -464,6 +467,38 @@ function resumePlay(){
   layer.hidden=true;card.replaceChildren();playing.paused=false
   updateSound()
 }
+function songPanel(b,note){
+  const choices=Object.entries(songs).map(([id,tune])=>
+    `<button data-song="${id}" aria-pressed="${selection===id}"><i class="record" aria-hidden="true"></i>
+      <span><b>${tune.title}</b><small>${id==='pop'?'J-POP':'歌入り'} ・ ${tune.bpm} BPM</small></span></button>`).join('')
+  const record=album.bon!==undefined?'自己ベスト '+album.bon+' pt':'名人の目標 240 pt'
+  panel('welcome bonMenu',b.name,`<div class="tracks" role="group" aria-label="踊る曲を選ぶ">${choices}</div>
+   <div class="nowPlaying"><button id="songAudio" aria-label="${sound?'音を消す':'音を出す'}"><svg><use href="#${sound?'audio':'muted'}"/></svg></button><span id="playingSong" role="status"></span></div>
+   <p>${info.bon.how}</p>
+   <div class="bonStats"><b>手拍子 ${chart.times.length} 回</b>　${record}</div>
+   <div class="breakdown"><strong>無料</strong><span>約${Math.round(chart.seconds)}秒 ・ ${trip.visits.bon?'再挑戦は加点なし':'初回 最大300 pt'}</span></div>
+   ${note?'<p class="warning">'+note+'</p>':''}
+   ${action(button('cancel','戻る'),button('begin','踊る',true,!!note))}`,'夏の催し　◆　曲を選ぼう')
+  reflectSong()
+}
+function reflectSong(){
+  const el=$('#playingSong')
+  if(!el)return
+  const status={muted:'消音中 ・ 光に合わせて遊べます',unsupported:'音声非対応 ・ 光に合わせて遊べます',
+    loading:'曲を読み込み中…',missing:'音源未取得 ・ 光に合わせて遊べます',
+    ready:'試聴中　'+chart.title+(selection==='pop'?'（インスト）':'')}
+  el.textContent=status[songState()]
+}
+function eventTime(input){
+  const now=performance.now()
+  const elapsed=Math.max(0,(now-started)/1000)
+  if(attraction?.id!=='bon')return elapsed
+  // Account for the input waiting on a slow WebGL frame. Older Safari
+  // versions may report epoch timestamps instead of a performance clock.
+  const age=now-input?.timeStamp
+  const wait=age>=0&&age<200?age/1000:0
+  return Math.max(0,danceTime(elapsed)-wait)
+}
 function visit(id){
   const b=lookup(id)
   if(!b||!trip||trip.playing||ended)return
@@ -485,7 +520,11 @@ function visit(id){
   }
   if(b.kind==='game')return chooseGame(b)
   const cost=b.cost?b.cost+'円':'無料'
-  const prompt=b.id==='bon'?'踊る':'打ち上げる'
+  if(id==='bon'){
+    if(sound)prepareSong()?.then(reflectSong)
+    return songPanel(b,note)
+  }
+  const prompt='打ち上げる'
   const text='夏の催し'
   const perk=benefit(b)
   panel('welcome',b.name,`${world?'<div class="perk">'+perk+'</div>':'<div class="preview">'+photo(b)+'<b>'+perk+'</b></div>'}
@@ -500,9 +539,13 @@ function begin(paid=false){
   const b=attraction
   if(!b||session||!trip||(paid?trip.playing!==b.id:!pay(trip,b)))return
   change('event');status()
-  $('#stallName').textContent=b.name
+  $('#stallName').textContent=b.id==='bon'?chart.title+'　・　'+chart.bpm+' BPM':b.name
   $('#playTip').textContent=info[b.id].how
   const fn={food:createFood,show:createShow}[b.kind]
+  if(b.id==='bon'){
+    document.body.classList.add('dancing')
+    $('#playTip').textContent='手拍子'
+  }
   const liveStage=b.id==='bon'&&!!world
   $('#stall').classList.toggle('live',liveStage)
   const thisSession=fn(b.id,{sfx,liveStage,hint,finish:(points,line,assists)=>{
@@ -602,13 +645,13 @@ function gameInput(type,e){
   const u=(e.clientX-rect.left)/rect.width,v=(e.clientY-rect.top)/rect.height
   // Undo the 90 degree screen rotation in CSS pixels. Pointer capture and
   // the game's virtual board retain identical bounds at every device scale.
-  session.pointer(type,(wide?v:u)*960,(wide?1-u:v)*600,Math.max(0,(performance.now()-started)/1000))
+  session.pointer(type,(wide?v:u)*960,(wide?1-u:v)*600,eventTime(e))
   if(type==='up'||type==='cancel')active=null
 }
 for(const name of ['down','move','up','cancel'])canvas.addEventListener('pointer'+name,e=>gameInput(name,e))
 $('#stall').addEventListener('pointerdown',e=>{
   if(e.target!==canvas&&active===null&&attraction?.id==='bon'&&mode==='event'){
-    session?.pointer('down',480,507,Math.max(0,(performance.now()-started)/1000))
+    if(e.button===0)session?.pointer('down',480,507,eventTime(e))
   }
 })
 canvas.onlostpointercapture=e=>gameInput('cancel',e)
@@ -630,6 +673,7 @@ document.addEventListener('visibilitychange',()=>{
   else{
     if(session&&!cooking?.paused&&!playing?.paused&&hiddenAt!=null)started+=performance.now()-hiddenAt
     if(trip||cooking||playing){unlock();updateSound()}
+    if(session&&attraction?.id==='bon')resumeDance(Math.max(0,(performance.now()-started)/1000))
     hiddenAt=null;previous=0
   }
 })
@@ -646,6 +690,11 @@ window.addEventListener('keydown',e=>{
   if(postcards.open())return
   if(!layer.hidden){
     if(e.key==='Escape'&&!e.repeat)close()
+    return
+  }
+  if(mode==='event'&&attraction?.id==='bon'&&e.code==='Space'){
+    e.preventDefault()
+    if(!e.repeat)session?.pointer('down',480,470,eventTime(e))
     return
   }
   if(playing&&e.key==='Escape'&&!e.repeat)return pausePlay()
@@ -672,6 +721,17 @@ document.addEventListener('click',async e=>{
   if(mode!=='title')sfx('tap')
   if(!session&&!ended&&shop.handle(b))return
   if(b.dataset.post!==undefined)return postcards.show(b.dataset.post)
+  if(b.dataset.song&&card.classList.contains('bonMenu')){
+    if(selection!==b.dataset.song){
+      switchSong(b.dataset.song)
+      store('bonSong',selection)
+      songPanel(attraction,reason(trip,attraction))
+      card.querySelector('[data-song="'+selection+'"]').focus({preventScroll:true})
+    }
+    if(sound)prepareSong()?.then(reflectSong)
+    reflectSong()
+    return
+  }
   if(b.dataset.game)return chooseGame(lookup(b.dataset.game))
   if(b.dataset.level!==undefined)return selectLevel(+b.dataset.level)
   if(b.dataset.recipe)return beginCooking(lookup(b.dataset.recipe),true)
@@ -687,6 +747,11 @@ document.addEventListener('click',async e=>{
     case 'stopPlay':
       if(playing?.paused&&!trip){session=playing=null;challengeMenu()}
       return
+    case 'bonBtn':return start(true)
+    case 'songAudio':
+      sound=!sound;store('sound',sound?'on':'off');updateSound()
+      if(sound)prepareSong()?.then(reflectSong)
+      return songPanel(attraction,reason(trip,attraction))
     case 'start':case 'again':return start()
     case 'otherDish':case 'kitchenBtn':return kitchenMenu()
     case 'tryFood':case 'makeAgain':return beginCooking(attraction,true)
@@ -739,7 +804,7 @@ function loop(now){
   if($('#time').textContent!==stampNow)$('#time').textContent=stampNow
   if(cooking?.paused||playing?.paused||postcards.open())return
   if(mode==='event'&&session){
-    const t=Math.max(0,(now-started)/1000)
+    const t=attraction.id==='bon'?eventTime():Math.max(0,(now-started)/1000)
     if(world&&attraction.id==='bon')world.stage('bon',canvas.getBoundingClientRect(),dt,t)
     session.draw(ctx,t,dt)
   }else if(world&&!layer.hidden&&layer.classList.contains('live')){

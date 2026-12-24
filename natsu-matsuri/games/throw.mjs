@@ -1,5 +1,6 @@
-import {ink,gold,white,red,mint,tau,rand,clamp,ease,stamp,grad,side,radial,circle,box,path,line,star,ball,shadow,cache,label,wood,toy,crosshair} from './art.mjs'
-import {brass,waves,bloom,glints,screen,lantern,koi,firework,ripple,trail,meter} from './festival-print.mjs?v=7'
+import {ink,gold,white,red,mint,tau,rand,clamp,ease,stamp,grad,side,radial,circle,box,path,line,star,ball,shadow,cache,label,wood,crosshair} from './art.mjs'
+import {brass,waves,bloom,glints,screen,lantern,koi,firework,ripple,trail,meter} from './festival-print.mjs?v=12'
+import {figure} from './figures.mjs?v=12'
 
 const power=(t,start)=>(1-Math.cos((t-start)*3.65))/2
 
@@ -69,7 +70,11 @@ export function ring(g){
       line(c,p.home-64,p.y,p.home+64,p.y,'#052740',16)
       line(c,p.home-64,p.y-3,p.home+64,p.y-3,'#ffcb70',2)
     }
-    for(const s of [-1,1])for(let i=0;i<17;i++)ball(c,480+s*(316+i*8.3),123+i*24,5,'#fff7b5','#b44b14')
+    for(const s of [-1,1])for(let i=0;i<17;i++){
+      const x=480+s*(316+i*8.3),y=123+i*24
+      circle(c,x,y,19,radial(c,x,y,19,'#ffe793bc','#eeaa4200'))
+      ball(c,x,y,5,'#fff7b5','#b44b14')
+    }
     for(const x of [36,924])bloom(c,x,517,20,'#f5925d')
   })
   let left=5,hit=0,perfect=0,start=null,x=480,flight=null,earned=0
@@ -94,6 +99,10 @@ export function ring(g){
     },
     draw(c,t){
       scene(c)
+      for(const s of [-1,1]){
+        const i=Math.floor(t*8)%17
+        star(c,480+s*(316+i*8.3),123+i*24,9,white,t*.61)
+      }
       for(const p of pegs){
         p.x=center(p,t)
         const {x,y,r,color,landed}=p
@@ -180,9 +189,11 @@ export function ring(g){
         if(dropping&&f.peg===p)descending(-1)
         box(c,X-13,y-70,26,71,9,side(c,X-12,X+12,'#70242d','#ffe78b','#ab551e','#63282b'),ink,2)
         for(let j=0;j<3;j++)line(c,X-12,y-21-10*j,X+12,y-13-10*j,'#b3352b',4)
-        circle(c,X,y-51,24,color,ink,2,9)
+        circle(c,X,y-45,28,brass(c,X,28),ink,2,9)
+        circle(c,X,y-49,28,grad(c,y-56,y-40,color,'#a7472f'),gold,1,8)
+        circle(c,X,y-48,19,'#4510287b',null,0,5)
         const bob=settle*.35*Math.sin(dt*29)+(active ? .09 : .025)*Math.sin(t*6+row)
-        toy(c,[0,2,3][row],X,y-74-5*settle,.53+row*.037,bob)
+        stamp(c,X,y-45-5*settle,()=>figure(c,[0,3,5][row],61+row*6),bob)
         rings(1)
         if(dropping&&f.peg===p)descending(1)
         const tag=X+62,bonus=active&&goal.perfect
@@ -236,7 +247,7 @@ function can(c,x,y,kind,a=0,s=1){
     for(let h of [-28,25])path(c,[[-36,h],[0,h+9,36,h]],null,gold,2,false)
     for(let k=-3;k<4;k++)line(c,k*10,-21,k*10,24,'#fff9cd33',3)
     circle(c,0,0,24,'#fff7ce','#ffe478',2)
-    if(kind===0||kind===4)toy(c,kind===4?2:0,0,0,.39,-.09)
+    if(kind===0||kind===4)stamp(c,0,20,()=>figure(c,kind===4?3:0,41),-.09)
     else if(kind===1){
       circle(c,6,-6,12,'#ed3830')
       path(c,[[-22,10],[-4,-14],[2,-14],[21,10]],'#224983')
@@ -324,6 +335,11 @@ export function cans(g){
       bloom(c,x+32,517,14,i%2?'#da4845':'#ffdfa4')
     }
     line(c,76,496,884,496,gold,4)
+    for(let i=0;i<25;i++){
+      const x=91+32.5*i
+      circle(c,x,491,12,radial(c,x,491,12,'#ffec89ba','#ff9c2f00'))
+      ball(c,x,491,4,'#ffeb76','#a54a33')
+    }
   })
   const pile=[]
   for(let j=0;j<5;j++)for(let i=0;i<5-j;i++){
@@ -400,8 +416,14 @@ export function cans(g){
       for(const s of [-1,1])for(let i=0;i<2;i++){
         const angle=Math.sin(t*3+i*7+s)*.13
         stamp(c,480+354*s,210+i*64,()=>{
-          c.scale(-s,1);koi(c,80-i*18,7,1.02-.22*i,.11+angle,i?red:'#1b678d')
+          c.scale(-s,1)
+          const size=1.02-.22*i,rot=.11+angle
+          koi(c,83*size*Math.cos(rot),83*size*Math.sin(rot),size,rot,i?red:'#1b678d',10*Math.cos(t*4+i*7+s))
         })
+      }
+      for(let j=0;j<4;j++){
+        const i=Math.floor(t*8+j*6.25)%25
+        star(c,91+32.5*i,491,6,white,t*.55)
       }
       const f=flight,age=f?t-f.t:0
       if(f&&age>=.34&&!f.checked){f.checked=true;hit(f,t)}
@@ -570,7 +592,15 @@ function bowl(c,x,high,i,wobble){
     circle(c,0,-6,48,base,ink,3,12)
     circle(c,0,-9,46,null,rim,3,10)
     path(c,[[-68,-106],[-65,-52,-50,-18,-40,-13],[0,1,40,-13],[50,-18,65,-52,68,-106]],grad(c,-106,0,color,color,base),ink,3)
-    for(let j=-2;j<=2;j++)bloom(c,j*23,-30-j*j*4,9,'#ffe1a9a1',j*.26)
+    for(let j=-2;j<=2;j++){
+      const X=j*23,Y=-30-j*j*4
+      bloom(c,X,Y,9,'#ffe1a9e0',j*.26)
+      for(const s of [-1,1])circle(c,X+s*6,Y-7,1.4,white)
+    }
+    for(let j=0;j<12;j++){
+      const u=j/12*tau
+      circle(c,51*Math.cos(u),-71+13*Math.sin(u),1.6,'#fff3c983')
+    }
     for(const j of [-36,-83])path(c,[[-55,j-9],[0,j+14,55,j-9]],null,rim,2,false)
     path(c,[[-68,-106],[-65,-52,-50,-18,-40,-13],[0,1,40,-13],[50,-18,65,-52,68,-106]],side(c,-66,66,'#1104228f','#fffbc657','#ffd89105','#41062283','#ffe78844'))
     box(c,-52,-74,7,24,4,'#fff9c281')
@@ -606,6 +636,11 @@ export function pong(g){
     for(let i=0;i<55;i++)bloom(c,rand(10,950),rand(345,543),rand(4,15),'#ffd9b581',rand(0,6))
     path(c,[[38,289],[92,255],[868,255],[922,289]],grad(c,255,289,'#ffbe6c','#9d4122'),gold,2)
     wood(c,38,289,884,22)
+    for(let j=0;j<30;j++){
+      const x=58+j*29
+      circle(c,x,299,13,radial(c,x,299,13,'#ffc37abe','#ffb34500'))
+      ball(c,x,299,4.8,'#ffef99','#ba461b')
+    }
     line(c,40,309,920,309,'#542036',5)
     wood(c,0,519,960,65)
     for(let j=0;j<18;j++)line(c,55*j,520,55*j-10,558,'#7a251c82',3)
@@ -803,6 +838,12 @@ export function smart(g){
     for(let i=0;i<31;i++)bloom(c,rand(143,809),rand(101,418),rand(6,15),'#fffab03a',rand(0,7))
     c.restore()
     box(c,leftEdge,71,665,442,18,null,'#ffe58c',3)
+    // Narrow reflected skylights on the glass. Keep them beneath the ball.
+    c.save();c.clip()
+    for(const [x,w] of [[184,37],[235,12],[685,80],[785,28]]){
+      path(c,[[x,68],[x+w,68],[x+w-236,514],[x-236,514]],grad(c,70,514,'#ffffff1c','#fff2ab00','#fff6ab18'))
+    }
+    c.restore()
     box(c,824,95,49,416,23,side(c,824,873,'#190e30','#523150','#160e27'),gold,3)
     path(c,[[848,148],[848,96,788,96]],null,'#ffda85',45,false)
     path(c,[[848,148],[848,96,788,96]],null,'#281635',39,false)
@@ -826,7 +867,11 @@ export function smart(g){
         ball(c,p.x,p.y,p.r,'#fff4a8','#b6623c')
       }
     }
-    for(let i=0;i<10;i++)ball(c,123,92+45*i,7,'#ffe3a5','#b4342b')
+    for(let i=0;i<10;i++){
+      const y=92+45*i
+      circle(c,123,y,19,radial(c,123,y,19,'#ffb436ae','#ff9b2600'))
+      ball(c,123,y,7,'#ffe3a5','#b4342b')
+    }
     for(const s of [-1,1]){
       const x=s>0?940:43
       lantern(c,x,132,.64)
@@ -910,6 +955,10 @@ export function smart(g){
     draw(c,t){
       scene(c)
       if(b&&!b.scored)advance(t)
+      for(const i of [0,5]){
+        const y=92+45*((Math.floor(t*5)+i)%10)
+        star(c,123,y,12,white,t)
+      }
       const now=b?.capture??t
       for(let i=0;i<7;i++){
         const x=X(i),hot=jackpot(now)===i

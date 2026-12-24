@@ -1,7 +1,8 @@
-import {beat,performanceMode,syncDance} from './sound.mjs?v=9'
+import {performanceMode} from './sound.mjs?v=12'
+import {chart,danceBeat} from './rhythm.mjs?v=12'
 
 export const shows={
-  bon:{how:'金の輪が太鼓と重なったら、どこでもタップ。音頭に合わせて手拍子をして、12個の提灯を灯そう！',max:300,duration:28*beat},
+  bon:{get how(){return '輪と太鼓が重なったらタップ。'+(chart.times.length===16?'水色の玉は続けて手拍子！':'音頭に合わせて提灯を灯そう！')},max:300,get duration(){return chart.seconds}},
   fire:{how:'金の輪が重なる瞬間、花の芯をタップ！ ぴったりで絵の花火、3発描けると光の滝が出るよ。全8発。',max:400,duration:22}
 }
 const tau=Math.PI*2, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x))
@@ -722,7 +723,7 @@ function portrait(style,back) {
 }
 function drummer(c,t,head){
   c.save()
-  const ph=t/beat*tau
+  const ph=danceBeat(t)*tau
   const y=156-2*Math.cos(ph)
   rect(c,513,y+19,32,48,'#123861')
   c.drawImage(head,506,y-20,47,47)
@@ -826,39 +827,100 @@ function waveFans(c,fans,life,streak){
     c.save()
     c.translate(480+dir*(517-u*99),461-99*u)
     c.rotate(-dir*(.4+.85*(1-u)+.23*Math.sin(life*6)))
-    const size=(.27+.21*u)*(streak===12?1.10:1)
+    const size=(.27+.21*u)*(streak===chart.times.length?1.10:1)
     c.scale(size, size)
     c.drawImage(fans[dir===1?1:0],-174,-246)
     c.restore()
   }
 }
-// Each bank of six cues follows its own lantern rope. Gold is on time,
-// vermilion is a successful clap, a quiet crossed lantern records a miss.
-function lamps(c,notes,t){
-  rect(c,0,0,960,113,gradient(c,0,0,0,113,'#11091ed9','#11091e00'))
-  for(let i=0;i<12;i++){
-    const x=i<6?27+i*44:933-(11-i)*44
-    const y=31+20*Math.sin((i%6+.5)*Math.PI/6)
+// Lanterns record the claps. Blue notes in the pair of lanes are the
+// short follow-up hits immediately after a red note.
+function lamps(c,notes,t,tolerance){
+  const half=notes.length/2,gap=276/half
+  rect(c,0,0,960,116,gradient(c,0,0,0,116,'#11091edd','#11091e00'))
+  for(let i=0;i<notes.length;i++){
+    const j=i%half,x=(i<half?10:674)+(j+.5)*gap
+    const y=33+18*Math.sin((j+.5)*Math.PI/half)
     const n=notes[i],life=t-n.touch
-    if(i%6===0)line(c,'#43221c',4,x-29,4,x,y-22)
-    else line(c,'#43221c',4,x-44,9+20*Math.sin((i%6-.5)*Math.PI/6),x,y-22)
-    if(i%6===5)line(c,'#43221c',4,x,y-22,x+29,4)
+    line(c,'#351d21',4,x-gap*.5,11+18*Math.sin(j*Math.PI/half),x,y-22,x+gap*.5,11+18*Math.sin((j+1)*Math.PI/half))
+    line(c,'#ffcb78',1,x-gap*.5,10+18*Math.sin(j*Math.PI/half),x,y-23,x+gap*.5,10+18*Math.sin((j+1)*Math.PI/half))
     if(n.points){
-      const bump=life>=0&&life<.33?5*Math.sin(life*Math.PI/.33):0
-      lantern(c,x,y,16+bump,n.points===20)
-      if(n.points===20)text(c,x,y+7,'✦',21,'#9d441a')
+      const bump=life>=0&&life<.33?4*Math.sin(life*Math.PI/.33):0
+      lantern(c,x,y,15+bump,n.exact)
+      if(n.exact)text(c,x,y+7,'✦',19,'#9d441a')
     }else{
-      const due=n.t-t,active=due<1.2&&due>=-.28
-      if(active)glow(c,x,y,38,'#ffa828',.95)
-      oval(c,x,y,15,20,'#170a24cc')
-      oval(c,x,y,15,20,active?'#ffdb77':'#d58a7f',active?3:1.6)
+      const due=n.t-t,active=due<1&&due>=-tolerance
+      if(active)glow(c,x,y,37,n.follow?'#53e6ff':'#ffa828',.88)
+      oval(c,x,y,14,19,'#170a24cc')
+      oval(c,x,y,14,19,active?n.follow?'#85fbff':'#ffdb77':'#d58a7f',active?3:1.6)
       rect(c,x-8,y-21,16,3,'#d58743')
-      rect(c,x-8,y+19,16,3,'#d58743')
-      for(let k=-2;k<=2;k++)rect(c,x-13,y+k*5,26,1,'#d29c7348')
-      if(n.t<t-.28)text(c,x,y+8,'×',24,'#ff9582')
-      else if(active)text(c,x,y+6,i+1,19,'#ffdc86')
+      rect(c,x-8,y+18,16,3,'#d58743')
+      for(let k=-2;k<=2;k++)rect(c,x-12,y+k*5,24,1,'#d29c7348')
+      if(n.t<t-tolerance)text(c,x,y+8,'×',24,'#ff9582')
+      else if(active)text(c,x,y+6,i+1,18,'#ffedba')
     }
   }
+}
+function runway(c,cy,notes,next,t,pulse,life,tune,window){
+  // All markers travel at constant speed, in musical beats per second.
+  const gap=76
+  rect(c,0,411,960,189,gradient(c,0,411,0,570,'#100c2400','#090d28e6','#0b1029fd'))
+  const enamel=gradient(c,0,cy-23,0,cy+23,'#482240','#160f2a','#09152a','#332744')
+  for(const side of [-1,1]){
+    c.save()
+    c.translate(480,cy)
+    c.scale(side,1)
+    line(c,'#341722',54,0,0,423,0)
+    line(c,enamel,47,0,0,423,0)
+    for(const k of [-1,1]){
+      line(c,'#f5c778',2,0,24*k,422,24*k,446,0)
+      line(c,'#bc8453',1,0,20*k,420,20*k,440,0)
+    }
+    for(let j=0;j<5;j++){
+      const dx=(j+1-pulse)*gap+41
+      poly(c,j%2?'#ffc888aa':'#ffc88876',dx-5,0,dx,-5,dx+5,0,dx,5)
+      for(let k=1;k<4;k++)if(dx-k*gap/4>50)oval(c,dx-k*gap/4,0,1.4,1.4,'#ffc888aa')
+    }
+    for(let i=notes.length-1;i>=0;i--){
+      const n=notes[i],beats=(n.t-t)/tune.step
+      if(n.points||n.t-t < -window||beats>5)continue
+      const hot=n===next,x=44+Math.max(0,beats)*gap,r=hot?18:14
+      c.globalAlpha=clamp((5-beats)*3)
+      if(hot)glow(c,x,0,47,n.follow?'#76f8ff':'#ffa121',.8)
+      oval(c,x,0,r+2,r+2,'#2b1120')
+      oval(c,x,0,r,r,hot?'#fff8aa':'#e4b96a')
+      oval(c,x,0,r-3,r-3,n.follow?'#0b929f':hot?'#df3316':'#ad2820')
+      line(c,'#fff1bc',3,x+4,-6,x-3,0,x+4,6)
+      c.globalAlpha=1
+    }
+    c.restore()
+  }
+  if(next){
+    const beats=clamp((next.t-t)/tune.step,0,2)
+    const r=44+21*beats,color=next.follow?'#88ffff':'#ffdf6b'
+    oval(c,480,cy,r,r,'#351628',9);oval(c,480,cy,r,r,color,5)
+    if(beats<.3)glow(c,480,cy,108,color,.78)
+  }
+  taiko(c,480,cy,39+(1-pulse)**4*4+5*clamp(1-life/.12))
+}
+function finishBloom(c,dt){
+  c.save()
+  c.globalCompositeOperation='lighter'
+  for(const side of [-1,1]){
+    const u=clamp((dt-(side===1?.14:0))/1.05)
+    if(!u||u===1)continue
+    const x=480+side*324,y=193,color=side<0?'#ff939c':'#6aefff'
+    const r=126*(1-(1-u)**3)
+    glow(c,x,y,165,color,(1-u)**3)
+    c.globalAlpha=clamp((1-u)*2)
+    for(let i=0;i<44;i++){
+      const a=tau*i/44,d=r*(i%2?.72:1)
+      const dx=Math.cos(a)*d,dy=Math.sin(a)*d,drop=u*u*60
+      line(c,color+'99',2,x+dx*.78,y+dy*.78+drop,x+dx,y+dy+drop)
+      oval(c,x+dx,y+dy+drop,2,2,'#fff6af')
+    }
+  }
+  c.restore()
 }
 function ribbon(c,msg,color,y=31){
   c.save()
@@ -889,7 +951,7 @@ function dance({sfx,finish,hint,liveStage=false}){
     }
     people.sort((a,b)=>a.y-b.y)
     for(const {x,y,i} of people){
-      const phase=t/beat+i*.008
+      const phase=danceBeat(t)+i*.008
       // Dancers pivot together for four beats, then turn back to the tower.
       const turn=Math.cos(phase*tau/8)
       const near=y>373
@@ -900,77 +962,48 @@ function dance({sfx,finish,hint,liveStage=false}){
     }
   }
   const fans=[fanArt(false),fanArt(true)]
-  const notes=Array.from({length:12},(_,i)=>({t:beat*(4+i*2),points:0,touch:-1}))
+  const tune=chart,total=tune.times.length,perfect=240/total,good=Math.ceil(perfect/2)
+  const tolerance=Math.min(.28,tune.step*.46),tight=Math.min(.125,tune.step*.24)
+  const notes=tune.times.map((t,i)=>({t,points:0,touch:-1,follow:tune.cues[i]-tune.cues[i-1]===1}))
   let done=false,points=60,lastHit=-1,call='',lastTouch=-1,streak=0,high=0,previous=-2,adviceAt=-9,advice=''
   return {
     pointer(kind,x,y,t){
-      if(done||kind!=='down'||t-lastTouch<.15)return
+      if(done||kind!=='down'||t-lastTouch<.145)return
       lastTouch=t
-      const n=notes.find(note=>Math.abs(note.t-t)<=.28)
-      if(!n){
-        const nearest=notes.reduce((a,b)=>Math.abs(a.t-t)<Math.abs(b.t-t)?a:b)
-        if(!nearest.points){
-          adviceAt=t;advice=t<nearest.t?'早いよ　輪を待って':'少し遅いよ'
-        }
+      // Intervals are disjoint even in a run of consecutive beats.
+      const n=notes.reduce((a,b)=>Math.abs(a.t-t)<Math.abs(b.t-t)?a:b)
+      if(n.points)return
+      if(Math.abs(n.t-t)>tolerance){
+        adviceAt=t;advice=t<n.t?'早いよ　輪を待って':'少し遅いよ'
         return
       }
-      if(n.points)return
       n.touch=t
-      const exact=Math.abs(n.t-t)<.125
-      n.points=exact?20:10
+      n.exact=Math.abs(n.t-t)<=tight
+      n.points=n.exact?perfect:good
       const hitIndex=notes.indexOf(n)
       streak=previous===hitIndex-1?streak+1:1
       previous=hitIndex;high=Math.max(high,streak)
       points+=n.points
-      call=exact?'ぴったり！ ＋20':t<n.t?'少し早め ＋10':'少し遅め ＋10'
+      call=(n.exact?'ぴったり！':t<n.t?'少し早め':'少し遅め')+' ＋'+n.points
       lastHit=t
       sfx('clap')
     },
     draw(c,t){
       if(done)return
-      syncDance(t)
       c.save()
       if(liveStage)c.clearRect(0,0,960,600)
       else drawSquare(c,t)
       const count=notes.filter(n=>n.points>0).length
-      const pulse=(t/beat)%1
+      const pulse=danceBeat(t)%1
       const life=Math.max(0,t-lastHit)
-      const next=notes.find(n=>n.t>=t-.28&&!n.points)
+      const next=notes.find(n=>n.t>=t-tolerance&&!n.points)
       const left=next?next.t-t:Infinity
-      const now=Math.abs(left)<.125
-      lamps(c,notes,t)
-      // Progress pulses originate at the edges at the start of a two-beat cycle.
-      rect(c,0,422,960,178,gradient(c,0,422,0,568,'#13092600','#0a0b27fc'))
-      const cy=466
-      for(const side of [-1,1]){
-        const x=480+side*420
-        line(c,'#13091ac9',33,x,cy,480,cy)
-        for(const k of [-1,1])line(c,'#ffc85c84',1.5,x,cy+16*k,480,cy+16*k)
-        for(let j=0;j<9;j++){
-          const dx=(j+1-pulse)*38+52
-          oval(c,480+dx*side,cy,2,2,'#ffc681')
-        }
-      }
-      if(next){
-        const diff=clamp(left,0,1.2)
-        const r=40+38*diff
-        oval(c,480,cy,r,r,'#351628',8);oval(c,480,cy,r,r,'#ffdf6b',5)
-        if(now)glow(c,480,cy,103,'#ffce3b',.78)
-      }
-      for(const n of notes){
-        const off=n.t-t
-        if(off<-.28||off>3.3||n.points)continue
-        for(const side of [-1,1]){
-          const dx=side*(40+clamp(off,0,3.3)*115)
-          const hot=n===next
-          const x=480+dx,r=hot?15:10
-          oval(c,x,cy,r,r,hot?'#ffe277':'#ffb963')
-          oval(c,x,cy,r-3,r-3,hot?'#dd2212':'#803822')
-          oval(c,x-3,cy-4,3,3,'#ffdd99')
-        }
-      }
-      taiko(c,480,cy,37+(1-pulse)**4*5+4*clamp(1-life/.12))
-      if(life<.59){
+      const now=Math.abs(left)<tight
+      if(count===total)finishBloom(c,life)
+      lamps(c,notes,t,tolerance)
+      const cy=470
+      runway(c,cy,notes,next,t,pulse,life,tune,tolerance)
+      if(life<.54&&left>tight){
         const e=life/.62
         c.globalAlpha=clamp((1-e)*3)
         glow(c,480,cy,133,'#ffd348',.5*(1-e))
@@ -984,14 +1017,14 @@ function dance({sfx,finish,hint,liveStage=false}){
         ribbon(c,'いま！ 手拍子','#fff8b8',23)
       }else if(adviceAt>lastHit&&t-adviceAt<.44){
         ribbon(c,advice,'#ffbea3',23)
-      }else if(t<2.15){
-        ribbon(c,'あと '+Math.ceil(left/beat)+' 拍','#ffe39e',23)
+      }else if(t<tune.times[0]){
+        ribbon(c,'あと '+Math.ceil(left/tune.step)+' 拍','#ffe39e',23)
       }else if(!next){
-        ribbon(c,count===12?'全灯！　お見事！':count+' 個の提灯が点灯！','#ffdc74',23)
+        ribbon(c,count===total?'全灯！　お見事！':count+' 個の提灯が点灯！','#ffdc74',23)
       }
       // A pair of small paper streamers for every third consecutive clap.
       // Bounded to a single beat and away from the concentric timing cue.
-      if(streak&&streak%3===0&&life<1.1){
+      if(streak&&(streak%3===0||count===total)&&life<1.1){
         waveFans(c,fans,life,streak)
         c.save()
         c.globalAlpha=clamp(2-life*1.86)
@@ -1006,20 +1039,20 @@ function dance({sfx,finish,hint,liveStage=false}){
         if(life<.85)ribbon(c,streak+' 連続！','#ffdf89',76)
         c.restore()
       }
-      const caption=t<1.7?'太鼓と輪が重なったらタップ':!next?'ご参加ありがとう！':now?'いま！ 手拍子':'音頭に合わせて手拍子！'
-      const prompt=life<.58?call:now?caption:adviceAt>lastHit&&t-adviceAt<.44?advice:caption
-      hint?.(prompt,'手拍子 '+count+' / 12 回　'+points+' pt')
-      hud(c,'成功 '+count+' / 12',points+' pt',caption)
+      const caption=t<1.7?'輪と太鼓が重なったらタップ':!next?'ご参加ありがとう！':now?'いま！ 手拍子':next.follow?'続けて手拍子！':'曲に合わせて手拍子！'
+      const prompt=now?caption:life<.4?call:adviceAt>lastHit&&t-adviceAt<.44?advice:caption
+      hint?.(prompt,'手拍子 '+count+' / '+total+' 回　'+points+' pt')
+      hud(c,'成功 '+count+' / '+total,points+' pt',caption)
       c.restore()
-      if(t>=shows.bon.duration){
+      if(t>=tune.seconds){
         done=true
-        finish(points,(count===12?'全灯！　':'')+'手拍子 '+count+' / 12 回成功　最高 '+high+' 連続')
+        finish(points,(count===total?'全灯！　':'')+'手拍子 '+count+' / '+total+' 回成功　最高 '+high+' 連続')
       }
     }
   }
 }
 export function createShow(id,api){
-  const show=id==='bon'?dance(api):fireworks(api)
   performanceMode(id)
+  const show=id==='bon'?dance(api):fireworks(api)
   return {...show,dispose(){performanceMode('')}}
 }

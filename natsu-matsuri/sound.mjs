@@ -1,7 +1,6 @@
-// 宵まつり音頭 has 120 beats. Dance cues and the loop share the 100 BPM grid.
-export const beat=.60
+import {chart,selection,selectTrack,songs} from './rhythm.mjs?v=12'
 let ctx,master,band,field,fx,noise,voices,clock
-let enabled=true,distanceVolume=0,show='',lastBeat=-1,origin=0,nextNight=0,nextVoice=0
+let enabled=true,distanceVolume=0,show='',nextNight=0,nextVoice=0
 const rand=(a,b)=>a+Math.random()*(b-a)
 const clamp=x=>Math.max(0,Math.min(1,x))
 const Hz=n=>440*Math.pow(2,(n-69)/12)
@@ -57,68 +56,104 @@ function bell(to,t,f,v,pan=0) {
   for(const [n,m,d] of [[1,1,1.15],[2.06,.4,.64],[2.91,.12,.44],[4.32,.08,.245]])
     tone(to,t,'sine',n*f,d,m*v,pan)
 }
-const songURL=new URL('./art/yoi-ondo.mp3',import.meta.url)
-const verses=[0,34,66,92]
-let song,loading=false,track,verse=68,danceCount=0,retryAfter=0
-
-// A short crossfade replaces the previous playhead on entry or tab resume.
-// For a late download, join the beat already being played, never restart the game.
+const buffers=new Map(),pending=new Map(),failed=new Map()
+let track,round=0,origin=0,lastTime=0
+function silence(){
+  if(!track)return
+  const now=ctx.currentTime,{source,level}=track
+  level.gain.cancelScheduledValues(now)
+  level.gain.setTargetAtTime(0,now,.015)
+  source.stop(now+.09)
+  track=null
+}
 function playSong(){
-  if(!song)return
-  const now=ctx.currentTime,at=Math.max(now+.012,origin)
-  if(track){
-    const {source,level}=track
-    level.gain.cancelScheduledValues(now)
-    level.gain.setTargetAtTime(0,now,.012)
-    source.stop(now+.07)
-  }
+  const song=buffers.get(selection)
+  if(!ctx||!song)return
+  const at=ctx.currentTime+.012
+  silence()
   const source=ctx.createBufferSource(),level=gain(band,0)
   source.buffer=song
   source.loop=true
-  source.loopEnd=Math.min(120*beat,song.duration)
+  source.loopEnd=Math.min(chart.duration,song.duration)
   source.connect(level)
-  level.gain.setTargetAtTime(1,at,.006)
-  source.start(at,(verse*beat+at-origin)%source.loopEnd)
+  level.gain.setTargetAtTime(1,at,.009)
+  const phase=show==='bon'?chart.offset:0
+  const position=(phase+at-origin)%source.loopEnd
+  source.start(at,position)
   track={source,level}
 }
-
-export async function prepareSong(){
-  if(!ctx||song||loading||Date.now()<retryAfter)return
-  loading=true
-  try{
-    const response=await fetch(songURL)
-    if(!response.ok)throw Error('HTTP '+response.status)
-    const data=await response.arrayBuffer()
-    const decoded=await ctx.decodeAudioData(data)
-    if(Math.abs(decoded.duration-120*beat)>.1)throw Error('音源の長さが一致しません')
-    song=decoded
-    playSong()
-  }catch(error){
-    song=null
-    retryAfter=Date.now()+5000
-    console.warn('宵まつり音頭の読み込みに失敗しました。太鼓で続けます。',error)
-  }finally{
-    loading=false
-  }
+export function songState(){
+  if(!enabled)return 'muted'
+  if(!ctx)return 'unsupported'
+  return buffers.has(selection)?'ready':pending.has(selection)?'loading':'missing'
 }
-
-// Keep the scoring rhythm available even during a slow or failed download.
-function schedule(t){
-  if(song||show!=='bon')return
-  const next=Math.floor((t+.115-origin)/beat)
-  lastBeat=Math.max(lastBeat,next-2)
-  while(lastBeat<next){
-    const i=++lastBeat,at=origin+i*beat
-    if(at<t-.03)continue
-    drum(band,at,i%2?.25:.59,0,!!(i%2))
-    if(i%2)clap(band,at+.01,.19,-.33)
-    if(i%4===2)drum(band,at+.36,.26,.22)
+export function prepareSong(){
+  const id=selection,tune=songs[id]
+  if(!ctx||buffers.has(id)||Date.now()<(failed.get(id)||0))return
+  if(pending.has(id))return pending.get(id)
+  // Selecting a second track while the first one loads must never change
+  // the current song or clock when the older download eventually finishes.
+  const req=fetch(new URL('./art/'+tune.file,import.meta.url))
+    .then(response=>{if(!response.ok)throw Error('HTTP '+response.status);return response.arrayBuffer()})
+    .then(data=>ctx.decodeAudioData(data))
+    .then(decoded=>{
+      if(Math.abs(decoded.duration-tune.duration)>.1)throw Error('音源の長さが一致しません')
+      buffers.set(id,decoded)
+      if(id===selection)playSong()
+    })
+    .catch(error=>{
+      failed.set(id,Date.now()+3000)
+      console.warn(tune.title+'を読み込めません。光の合図で遊べます。',error)
+    }).finally(()=>pending.delete(id))
+  pending.set(id,req)
+  return req
+}
+export function switchSong(id){
+  if(show||!songs[id])return
+  silence()
+  selectTrack(id);round=0
+  if(ctx)origin=ctx.currentTime
+  if(enabled){prepareSong();playSong()}
+}
+function outputTime(){
+  const now=ctx.currentTime
+  const stamp=ctx.getOutputTimestamp?.()
+  if(stamp?.contextTime>0&&stamp.performanceTime>0){
+    const audible=stamp.contextTime+(performance.now()-stamp.performanceTime)/1000
+    if(audible<=now+.025&&audible>=now-.3)return Math.min(now,audible)
   }
+  return now-Math.min(.2,(ctx.outputLatency||0)+(ctx.baseLatency||0))
+}
+export function fieldDanceTime(fallback){
+  if(!track||!enabled||ctx.state!=='running')return fallback
+  return Math.max(0,outputTime()-origin+(chart.lead||0))
+}
+// Input and rendering use the same audible playhead. Re-anchor only after
+// a suspended device or a hidden tab, never for a late animation frame.
+export function danceTime(elapsed){
+  if(show!=='bon')return elapsed
+  let t=elapsed
+  if(ctx&&enabled&&ctx.state==='running'){
+    const audible=outputTime()
+    t=audible-origin
+    if(Math.abs(t-elapsed)>.38){
+      origin=ctx.currentTime-elapsed
+      playSong()
+      t=elapsed
+    }
+  }
+  lastTime=Math.max(lastTime,t)
+  return lastTime
+}
+export function resumeDance(elapsed){
+  if(!ctx||show!=='bon')return
+  origin=ctx.currentTime-elapsed
+  lastTime=elapsed
+  playSong()
 }
 function tick() {
   if(!ctx||ctx.state!=='running'||!enabled||document.hidden)return
   const t=ctx.currentTime
-  schedule(t)
   if(t>=nextNight){
     nextNight=t+rand(1.1,3.35)
     const p=rand(-.88,.88), f=rand(3270,4120)
@@ -140,7 +175,7 @@ function mix() {
   const t=ctx.currentTime
   const v=show==='bon'?1:show==='fire'?0:distanceVolume
   band.gain.setTargetAtTime(.96*v,t,.11)
-  field.gain.setTargetAtTime(show==='fire'?.3:.93,t,.23)
+  field.gain.setTargetAtTime(show==='bon'?.22:show==='fire'?.3:.93,t,.23)
 }
 export function ambience(volume){
   const v=clamp(Number(volume)||0)
@@ -210,25 +245,21 @@ export function setAudio(value){
   if(enabled && ctx.state!=='running')ctx.resume().catch(()=>{})
 }
 export function performanceMode(id) {
+  if(show==='bon'&&id!=='bon'&&ctx){
+    // Continue the same excerpt in the square without jumping to a new verse.
+    origin-=chart.offset
+  }
   show=id
-  if(ctx && id==='bon'){
-    // Start each dance at a sung passage. The field keeps playing after scoring.
-    origin=ctx.currentTime+.015
-    verse=verses[danceCount++%verses.length]
-    lastBeat=-1
-    if(enabled)prepareSong()
-    playSong()
+  if(id==='bon'){
+    selectTrack(selection,round++)
+    lastTime=0
+    if(ctx){
+      origin=ctx.currentTime
+      if(enabled)prepareSong()
+      playSong()
+    }
   }
   mix()
-}
-export function syncDance(elapsed) {
-  if(!ctx||!enabled||ctx.state!=='running')return
-  const error=ctx.currentTime-origin-elapsed
-  if(Math.abs(error)>.085){
-    origin=ctx.currentTime-elapsed
-    lastBeat=Math.floor(elapsed/beat)
-    playSong()
-  }
 }
 function boom(t,v,p) {
   // A hard crack, the lower report, and the two staggered mountain echoes.

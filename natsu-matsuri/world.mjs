@@ -1,13 +1,15 @@
 import * as T from './vendor/three.module.min.js'
-import {approach,illumination,river,drapes,taiko} from './approach.mjs?v=11'
+import {approach,illumination,river,drapes,taiko} from './approach.mjs?v=12'
 import {booths,lane,lookup} from './festival.mjs'
-import {rand,texture,shade,haze,lamp,wood,sign,runner,ticket,sky,pavement,tree} from './materials.mjs?v=11'
-import {makeDancers} from './dance.mjs?v=10'
+import {rand,texture,shade,haze,lamp,wood,sign,ticket,sky,pavement,tree} from './materials.mjs?v=12'
+import {aprons,danceLights,lattice,sidePanel} from './miyabi.mjs?v=12'
+import {makeDancers} from './dance.mjs?v=12'
 import {pond} from './shoal.mjs?v=7'
 import {evening} from './evening.mjs?v=7'
 import {stockroom} from './stalls.mjs?v=9'
 import {kitchenDisplay} from './market.mjs?v=9'
-import {createNight} from './night.mjs?v=9'
+import {createNight} from './night.mjs?v=12'
+import {fieldDanceTime} from './sound.mjs?v=12'
 
 const PI=Math.PI,half=PI/2,tau=2*PI
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -16,7 +18,7 @@ const delta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
 const vec=(x,y,z)=>new T.Vector3(x,y,z)
 
 // Batch static objects by shape and material. Interactive volumes stay separate.
-function build(scene){
+function build(scene,lights){
   const footprints=[]
   const base=new T.Group(),batches=new Map(),paints=new Map(),clickable=[]
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry()
@@ -33,15 +35,16 @@ function build(scene){
   })
   // The lanterns share one camera-facing instanced quad. Their additive glow
   // doesn't require a separate sorted transparent draw for each light.
-  const lamps=[]
+  const cloth=aprons(),screen=lattice(),sideCloth=sidePanel()
   const flame=new T.MeshBasicMaterial({map:sprite,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.77})
   flame.onBeforeCompile=shader=>{
-    shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`
+    shader.uniforms.danceLight=lights.glow
+    shader.vertexShader='uniform float danceLight;\n'+shader.vertexShader.replace('#include <project_vertex>',`
       vec4 mvPosition = modelViewMatrix * instanceMatrix[3];
-      mvPosition.xy += position.xy * length(instanceMatrix[0].xyz);
+      float scale = instanceMatrix[3].z < -29. ? .92+danceLight*.61 : 1.;
+      mvPosition.xy += position.xy * length(instanceMatrix[0].xyz) * scale;
       gl_Position = projectionMatrix * mvPosition;`)
   }
-  const cloth=[runner('#24376a'),runner('#bd2c1c'),runner('#136450')]
   function paint(color){
     if(typeof color!=='string')return color
     if(!paints.has(color))paints.set(color,new T.MeshLambertMaterial({color,side:T.DoubleSide}))
@@ -68,8 +71,7 @@ function build(scene){
   function light(g,x,y,z,w,red){
     part(g,shadeGeo,paper[+red],x,y,z,w,w*1.30,w)
     for(const f of [-1,1])part(g,rod,'#27121b',x,y+f*w*.58,z,w*.54,w*.13,w*.54)
-    const gl=new T.Object3D()
-    gl.position.set(x,y,z);gl.scale.setScalar(w*3.3);g.add(gl);lamps.push(gl)
+    part(g,plane,flame,x,y,z,w*3.3,w*3.3,w*3.3)
   }
   function rope(a,b,n,sag,size){
     let last=a
@@ -81,6 +83,14 @@ function build(scene){
         const [x,y,z]=p
         light(base,x,y-size*.85,z,size,i%2===1)
         connect(base,'#34232b',p,[x,y-size*.29,z],.018)
+        if(n===12&&i%2===1){
+          // Small mizuhiki knots and tassels only on the cross-street cords.
+          const baseY=y-size*1.47
+          part(base,rod,'#d9311e',x,baseY-.1,z,.034,.2,.034)
+          for(const d of [-1,1])part(base,hoop,gold,x+d*.041,baseY-.065,z,.41,.28,.52,0,0,d*.43)
+          part(base,bead,ivory,x,baseY-.133,z,.043,.051,.043)
+          for(const d of [-1,1])part(base,rod,'#d12c33',x+.014*d,baseY-.217,z,.024,.118,.024,0,0,d*.11)
+        }
       }
       last=p
     }
@@ -129,11 +139,13 @@ function build(scene){
     // Cloth clears the fascia (front z=.77) and the post collars (.7755).
     // Keeping the hem off the paving also avoids flicker at glancing angles.
     box(g,'#28131e',0,.432,.42,4.12,.828,.70)
-    flat(g,cloth[[1,0,2,1,0][index%5]],0,.432,.79,4.1,.814)
+    flat(g,cloth,0,.432,.79,4.1,.814)
     box(g,timber,0,.908,.25,4.24,.13,1.19)
     box(g,'#df8e50',0,.947,.84,4.19,.026,.032)
     box(g,'#451726',0,.985,.233,4.16,.06,1.14)
     box(g,main,0,3.109,-.3,4.31,.09,3.35,.091)
+    box(g,timber,0,2.963,1.248,4.38,.089,.104)
+    box(g,gold,0,2.964,1.305,4.34,.017,.019)
     // Noren with folded awning, brass piping and brass eyelets
     const nameplate=sign(b)
     flat(g,nameplate,0,2.534,1.09,4.25,.83,-.035)
@@ -144,6 +156,15 @@ function build(scene){
     }
     for(const f of [-1,1]){
       box(g,'#681b21',f*2.1,1.52,-.72,.07,2.67,2.62)
+      flat(g,screen,f*2.052,1.522,-.542,2.36,1.41,0,-f*half)
+      if(index<2||index>=12){
+        const outer=index<2?b.side:-b.side
+        if(f===outer)flat(g,sideCloth,f*2.147,1.495,-.729,2.55,2.624,0,f*half)
+      }
+      for(const y of [.156,.743,1.941,2.78]){
+        box(g,'#492129',2.043*f,y,-.481,.128,.054,2.533)
+        box(g,gold,2.043*f,y,.798,.089,.029,.011)
+      }
       for(const z of [.72,-1.26]) {
         box(g,timber,f*2.04,1.48,z,.082,2.96,.082)
         for(const y of [.83,1.99,2.68])box(g,'#c09156',f*2.04,y,z,.111,.072,.111)
@@ -308,10 +329,23 @@ function build(scene){
       light(face,-1.88+j*.54,4.89,2.235,.41,j%2===0)
     }
     box(face,'#b42b17',0,3.6,2.06,4.36,.09,.1)
+    box(face,gold,0,3.652,2.06,4.375,.017,.115)
+    box(face,gold,0,2.71,2.312,4.582,.036,.026)
+    for(const d of [-1,1]){
+      box(face,'#83172b',1.814*d,3.214,2.126,.348,.839,.054)
+      box(face,gold,1.814*d,3.214,2.16,.223,.223,.024,0,0,PI/4)
+      box(face,'#cd3923',1.814*d,3.214,2.181,.17,.17,.02,0,0,PI/4)
+      for(let j=0;j<5;j++)part(face,bead,ivory,1.814*d+.066*Math.sin(j*tau/5),3.214+.066*Math.cos(j*tau/5),2.2,.055,.076,.024,0,0,-j*tau/5)
+    }
     box(face,timber,-2,2.65,2,.145,5.3,.145)
     flat(face,sign(lookup('bon')),0,2.229,2.11,3,.64)
   }
-  part(g,houseRoof,'#51191e',0,5.87,0,5.7,1.38,5.7)
+  part(g,houseRoof,'#233055',0,5.87,0,5.7,1.38,5.7)
+  for(let i=0;i<5;i++){
+    const width=5.821-i*.55
+    part(g,houseRoof,'#8d2b23',0,5.31+i*.25,0,width,.061,width)
+    box(g,gold,0,5.305+i*.25,0,width,.025,width)
+  }
   box(g,timber,0,5.23,0,5.78,.148,5.78)
   part(g,rod,'#942d18',0,3.98,0,1.54,1.65,1.54,half)
   part(g,rod,'#f7d8a7',0,3.98,.82,1.45,.058,1.45,half)
@@ -321,6 +355,8 @@ function build(scene){
   }
   part(g,bulb,gold,0,6.73,0,.38,.43,.38)
   const f=new T.Group();base.add(f);f.position.set(5.6,0,-34);f.rotation.y=-.6
+  f.userData.stallBit=1<<footprints.length
+  footprints.push(new T.Box3().setFromCenterAndSize(vec(5.6,1.8,-34),vec(5.5,4,4.5)))
   for(const v of [-1,1]){
     box(f,timber,1.98*v,1.84,0,.117,3.68,.117)
     light(f,v*1.64,2.345,0,.49,true)
@@ -328,6 +364,11 @@ function build(scene){
   box(f,timber,0,3.55,0,4.5,.146,.16)
   flat(f,sign(lookup('fire')),0,3.08,.05,4.01,.86)
   target(f,lookup('fire'),0,1.75,0,4.3,3.7,1.7)
+  for(const d of [-1,1]){
+    rope([d*2,5.3,-36.2],[d*9.75,4.75,-38.45],11,1.18,.332)
+    box(base,timber,d*9.75,2.413,-38.45,.122,4.826,.122)
+    box(base,gold,d*9.75,4.859,-38.45,.142,.093,.142)
+  }
   for(let i=0;i<16;i++){
     const x=-15+i*2
     box(base,timber,x,.62,-39,.109,1.24,.109)
@@ -335,8 +376,9 @@ function build(scene){
   }
   box(base,timber,0,1,-39,30,.12,.12)
   const wind=approach({base,box,flat,part,connect,light,timber,ivory,gold,shadow})
-  flat(base,pavement(illumination(),wind),0,0,-2.5*lane,11.95,lane*12,-half)
-  flat(base,'#352932',0,-.02,-33.347,20.11,11.046,-half)
+  const stones=pavement(illumination(),wind,lights)
+  flat(base,stones,0,0,-2.62*lane,11.95,lane*12.24,-half)
+  for(const s of [-1,1])flat(base,stones,8.015*s,0,-33.347,4.08,11.046,-half)
   flat(base,'#352932',0,-.02,-7.987,12.35,39.674,-half)
   const water=river(wind)
   flat(base,water,0,-.27,-49.113,92,20.34,-half)
@@ -406,19 +448,17 @@ function build(scene){
   }
   const frustum=new T.Frustum(),clip=new T.Matrix4()
   let lastMask=(1<<footprints.length)-1
-  function cull(camera){
+  function cull(camera,show=false){
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     let mask=0
-    for(let i=0;i<footprints.length;i++)if(frustum.intersectsBox(footprints[i]))mask|=1<<i
+    // The two end banners fall between the stage camera and the dancers.
+    if(!show)for(let i=0;i<footprints.length;i++)if(frustum.intersectsBox(footprints[i]))mask|=1<<i
     if(mask===lastMask)return
     for(const fill of drawGroups)fill(mask)
     lastMask=mask
   }
   // Non-rendered interaction volumes are kept outside the renderer.
-  const glow=new T.InstancedMesh(plane,flame,lamps.length)
-  lamps.forEach((light,i)=>glow.setMatrixAt(i,light.matrixWorld))
-  scene.add(glow)
   return {clickable,wind,cull}
 }
 
@@ -432,7 +472,8 @@ export async function createWorld(canvas){
   scene.add(new T.HemisphereLight(0xfff1db,0xb9949d,1.6))
   const sun=new T.DirectionalLight(0xffd297,2.1)
   sun.position.set(5,10,6);scene.add(sun)
-  const {clickable:places,wind,cull}=build(scene),swim=pond(scene,lookup('goldfish'))
+  const lights=danceLights(scene)
+  const {clickable:places,wind,cull}=build(scene,lights),swim=pond(scene,lookup('goldfish'))
   const dance=await makeDancers(scene,camera),night=createNight(scene),air=evening(scene)
   const ray=new T.Raycaster()
   let greetedAt=0,x,z,yaw,pitch,bob,walk,aim,clock=0
@@ -456,7 +497,10 @@ export async function createWorld(canvas){
     camera.position.set(x,1.56+bob,z)
     camera.rotation.set(pitch,-yaw,0,'YXZ')
     if(z>-9)swim(clock)
-    dance(clock);night(clock);air(clock);wind.value=clock;cull(camera);renderer.render(scene,camera)
+    const time=fieldDanceTime(clock)
+    lights.step(time,z,false)
+    dance(time,undefined,undefined,clock)
+    night(clock);air(clock);wind.value=clock;cull(camera);renderer.render(scene,camera)
   }
   // Off-axis projection keeps the counter and the host in the part of the
   // screen not covered by the receipt. Never move the walking camera state.
@@ -465,20 +509,22 @@ export async function createWorld(canvas){
     if(!width||!height)return
     clock+=dt
     const b=lookup(id),rh=Math.max(1,rect.height),rw=Math.max(1,rect.width)
-    const t=time??clock
+    // Changing songs may seek the audio clock. Keep the camera and unrelated
+    // animation on wall time while the parade and the stage follow the music.
+    const t=time??fieldDanceTime(clock)
     let field
     if(b.kind==='show'){
-      const isFire=id==='fire',a=.2*Math.sin(t*.32)
+      const isFire=id==='fire',a=.2*Math.sin(clock*.32)
       if(isFire){
         camera.position.set(2.7,1.49,-29)
         camera.lookAt(5.6,3.48,-34)
       }else{
-        camera.position.set(7.88*Math.sin(a),2.37+.23*Math.cos(t*.43),7.88*Math.cos(a)-34)
-        camera.lookAt(0,1.32,-34)
+        camera.position.set(8.31*Math.sin(a),2.55+.17*Math.cos(clock*.43),8.31*Math.cos(a)-34)
+        camera.lookAt(0,1.485,-34)
       }
       field=Math.max(49,53*Math.min(1.45,rh/rw))
     }else{
-      const pan=.19*Math.sin(t*.5)
+      const pan=.19*Math.sin(clock*.5)
       // Pull back enough to keep both the chef and counter in the frame.
       if(b.id==='smart')camera.position.set(b.x-b.side*2.26,2.05,b.z+pan*.62)
       else if(b.kind==='food')camera.position.set(b.x-b.side*2.46,1.90,b.z+pan*.75)
@@ -488,10 +534,14 @@ export async function createWorld(canvas){
       field=2*Math.atan(visible/(2*2.29))*180/PI
     }
     camera.fov=field
-    camera.near=id==='bon'?2.6:.045
+    // The closest banners are culled explicitly. A nearer clip plane keeps
+    // the paving continuous below the game overlay on portrait phones.
+    camera.near=id==='bon'?.72:.045
     camera.setViewOffset(rw,rh,-rect.left,-rect.top,width,height)
     if(id==='goldfish')swim(clock)
-    dance(t,id,clock-greetedAt);night(clock);air(clock);wind.value=clock;cull(camera);renderer.render(scene,camera)
+    lights.step(t,camera.position.z,id==='bon')
+    dance(t,id,clock-greetedAt,clock)
+    night(clock);air(clock);wind.value=clock;cull(camera,id==='bon');renderer.render(scene,camera)
   }
   function visit(id){
     greetedAt=clock
