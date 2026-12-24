@@ -1058,6 +1058,7 @@ function assistMeter(c,id,tasks,index,t,seconds,count){
     line(c,215,77,720,77,'#675564',6)
     line(c,215,77,215+505*left,77,left<.24?'#ff965e':'#ffe28d',6)
   }
+  return prompt
 }
 function sparks(c,id,hit,now){
   const u=clamp((now-hit.time)/.68)
@@ -1179,15 +1180,15 @@ export function makeAssists(id,sfx){
     }
     effects=effects.filter(hit=>wall-hit.time<.68)
     for(const hit of effects)sparks(c,id,hit,wall)
-    assistMeter(c,id,tasks,index,t,seconds,won)
+    return assistMeter(c,id,tasks,index,t,seconds,won)
   }
   function result(){
     return 'お手伝い '+won+' / '+tasks.length+'<br>'+(recipe.duration-boost).toFixed(1)+'秒で完食（'+boost.toFixed(1)+'秒短縮）'
   }
-  return {advance,pointer,draw,result}
+  return {advance,pointer,draw,result,get successes(){return won}}
 }
 let back
-export function createFood(id,{sfx,finish}){
+export function createFood(id,{sfx,finish,hint}){
   const {duration}=foods[id]
   const steps=timeline[id]
   const assist=makeAssists(id,sfx)
@@ -1211,10 +1212,11 @@ export function createFood(id,{sfx,finish}){
     kitchen[id](c,t)
     if(current===steps.length-1)munch(c,id,t)
     caption(c,id,t,current)
-    assist.draw(c,t)
+    const tip=assist.draw(c,t)
+    hint?.(tip,'お手伝い '+assist.successes+' / '+foods[id].tasks.length)
     c.restore()
     if(t>=duration) {
-      done=true;finish(0,endLine[id]+'　'+assist.result())
+      done=true;finish(0,endLine[id]+'　'+assist.result(),assist.successes)
     }
   }}
 }

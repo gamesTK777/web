@@ -259,3 +259,69 @@ body[data-screen=event] #hud{width:min(720px,96vw)}
  #card.result .big{font-size:30px}
  #card.result .eyebrow{display:none}
 }
+/* A reusable photo and a stamped seal for each of the sixteen experiences. */
+#book,#retry{border-color:#b34725!important;color:#a33618!important}
+#book{margin-left:auto}
+#retry{width:100%;background:#f4c47945!important}
+#card .goal{font-size:14px;color:#843420;margin:6px auto;font-weight:600}
+#card .place.show b,#card .place.show small{color:#ffdb95}
+#card .place:not(.show):hover,#card .memory:hover{color:#5b241a;border-color:#d09351;background:#fff7df}
+#card .memory{padding:4px 4px 8px;min-width:0;border-radius:5px;position:relative;background:#fffef5;color:#37142b;border:1px solid #bd884c77;box-shadow:0 3px 6px #3a153221;line-height:1.5}
+#card .collection{border-block:1px solid #b365424d;padding:6px 0;color:#7a2b21;font-size:16px}
+#card .collection b{color:#a1381a}
+.memories{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
+.memory strong{display:block;font-size:14px;margin-top:4px}
+.memory small{font-size:13px;font-weight:600;color:#8e4028}
+.memory .photo,.award .photo{background-size:100% 400%;aspect-ratio:5/3;border-radius:3px;background-color:#4d2533}
+.memory.unseen .photo{filter:sepia(1);opacity:.44}
+.seal{display:grid;place-items:center;flex:none;width:54px;aspect-ratio:1;color:#fffbe3;background:var(--dye,#c13a26);border:2px solid #ffefbd;box-shadow:0 1px 3px #3a142c5c,inset 0 0 0 3px var(--dye,#c13a26),inset 0 0 0 4px #fff3c89e;border-radius:50%;font:700 17px var(--brush);transform:rotate(-12deg)}
+.level0{--dye:#6b5c5e}.level2{--dye:#326b83}.level3{--dye:#94331e;color:#622016;background:linear-gradient(125deg,#ee9b2d,#fff3a1,#ffa537);box-shadow:0 0 0 1px #ca7318,inset 0 0 0 2px #c47927}
+.memory .seal{position:absolute;top:0;right:0;width:43px;font-size:14px}
+.award{display:flex;align-items:center;gap:7px;background:#fcf0c7;border-block:1px solid #b6804a69;padding:8px 5px;margin:8px 0;color:#913721}
+.award .photo{width:27%;transform:rotate(-4deg);outline:3px solid #fff;box-shadow:0 3px 8px #4a231957}
+.award span{flex:1;font-size:14px}.award b{display:block;font-size:17px;color:#31182e}
+#card .replay{font-size:22px}
+@media(prefers-reduced-motion:no-preference){
+ .award .seal{animation:press .38s cubic-bezier(.13,.66,.42,1.4) both}
+ @keyframes press{0%{opacity:0;transform:scale(2.3) rotate(14deg)}85%{opacity:1;transform:scale(.94) rotate(-14deg)}}
+}
+@media(max-width:695px){
+ .memories{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #card .dir-top{flex-wrap:wrap;gap:5px}
+ #card .dir-top button{font-size:14px;padding:8px;min-height:44px}
+ #card .dir-top h2{font-size:24px!important}
+ .memory strong{font-size:13px}
+ .award span{font-size:12px}.award b{font-size:14px}
+}
+@media(max-height:480px){
+ #card .goal{font-size:12px;margin-block:2px}
+ #card .award{padding-block:4px;margin:4px auto}
+ #card .award .photo{width:68px}
+ .award .seal{width:43px;font-size:14px}
+ #card.result h2{line-height:1.1}
+}
+/* The playfield must stay put as the instruction changes during a gesture. */
+#liveTip{display:none}
+@media(max-width:620px) and (orientation:portrait){
+ #activity{flex:none}
+ #stall{gap:clamp(6px,1.6dvh,14px)}
+ #liveTip{display:flex;flex:none;flex-direction:column-reverse;align-items:center;justify-content:center;width:97%;max-width:450px;background:#10172fd9;border:1px solid #ffcd794f;border-radius:12px;padding:7px 6px}
+ #liveTip span{color:var(--gold);font-size:14px;font-weight:bold}
+ #liveTip strong{width:100%;height:2.8em;line-height:1.4;display:grid;place-items:center;text-align:center;text-wrap:balance;font-size:17px}
+ #playTip{line-height:1.44;font-size:15px}
+ #playTip:after{margin-top:10px}
+}
+@media(orientation:portrait) and (max-width:620px) and (max-height:685px){
+ #stall{gap:8px}
+ #stallName{font-size:18px}
+ #playTip:after{margin-top:2px}
+ #liveTip:not([hidden])+#playTip{display:none}
+}
+@media(orientation:portrait) and (max-width:620px) and (max-height:560px){
+ #stallName,#playTip{display:none}
+ #stall{--space:calc(100dvh - var(--top) - var(--bar) - var(--bottom) - 128px)}
+}
+@media(max-width:620px) and (orientation:portrait) and (max-height:745px){
+ #stall{gap:8px}
+ #liveTip:not([hidden])+#playTip{display:none}
+}

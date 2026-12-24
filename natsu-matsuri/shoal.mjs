@@ -30,7 +30,7 @@ export function pond(scene,b){
     const plane=new T.Mesh(new T.PlaneGeometry(3,.87),shade(map,{transparent:y>0,depthWrite:!y}))
     plane.position.set(0,y,.214);plane.rotation.x=-Math.PI/2;pool.add(plane)
   }
-  const fish=new T.InstancedMesh(new T.SphereGeometry(1,9,6),new T.MeshBasicMaterial(),24*8)
+  const fish=new T.InstancedMesh(new T.SphereGeometry(1,9,6),new T.MeshLambertMaterial({emissive:0x231223}),24*12)
   fish.boundingSphere=new T.Sphere(new T.Vector3(),2)
   pool.add(fish);scene.add(pool)
   const obj=new T.Object3D(),color=new T.Color(),base=new T.Object3D(),m=new T.Matrix4()
@@ -55,7 +55,9 @@ export function pond(scene,b){
       for(const s of [-1,1]){
         part(col,-.078,0,s*.012,.041,.008,.014,s*.36+.52*Math.sin(8*p))
         part('#ffbd42',.004,.003,s*.03,.018,.005,.01,s*.52)
-        part('#291525',.038,.014,s*.018,.006,.005,.007)
+        part('#ffa343',-.084,.004,s*.012,.041,.005,.006,s*.36+.52*Math.sin(8*p))
+        part('#261225',.04,.014,s*.02,.008,.007,.007)
+        part('#fffbdc',.043,.018,s*.024,.0032,.003,.0028)
       }
     }
     fish.instanceMatrix.needsUpdate=true;first=false

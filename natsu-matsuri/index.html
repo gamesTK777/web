@@ -9,7 +9,7 @@
   <link rel="preload" href="art/cover.webp?v=4" as="image">
   <link rel="preload" href="art/brush.woff2?v=3" as="font" type="font/woff2" crossorigin>
   <link rel="icon" href="art/lamp.svg">
-  <link rel="stylesheet" href="festival.css?v=4">
+  <link rel="stylesheet" href="festival.css?v=7">
 </head>
 <body data-screen="title">
   <svg hidden xmlns="http://www.w3.org/2000/svg">
@@ -59,10 +59,11 @@
   <div id="stall" hidden>
     <canvas id="activity" width="960" height="600"></canvas>
     <div id="stallName"></div>
+    <div id="liveTip" hidden><strong></strong><span></span></div>
     <div id="playTip"></div>
   </div>
   <div id="layer" hidden><section id="card" role="dialog" aria-modal="true" aria-labelledby="heading"></section></div>
   <noscript>JavaScriptを有効にすると遊べます。</noscript>
-  <script type="module" src="main.mjs?v=5"></script>
+  <script type="module" src="main.mjs?v=7"></script>
 </body>
 </html>

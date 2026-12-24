@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js'
-import {portraits} from './portraits.mjs'
+import {portraits} from './portraits.mjs?v=7'
 import {booths} from './festival.mjs'
 import {beat} from './sound.mjs?v=5'
 
@@ -35,30 +35,43 @@ function flower(c,x,y,r,ink,middle,n){
 function fabric(c,[ground,print,belt,light],i){
   c.fillStyle=ground;c.fillRect(0,0,384,384)
   c.save();c.beginPath();c.rect(0,0,384,384);c.clip()
-  for(let j=0;j<6;j++)for(let k=0;k<5;k++){
-    const x=96*k+((j%2)*45)-16,y=j*78-7
+  // A smaller repeating dye pattern, with a second pass for veins,
+  // metallic edging, loose petals, wind and water lines.
+  for(let j=0;j<8;j++)for(let k=0;k<7;k++){
+    const x=k*65+((j%2)*32)-18,y=j*58-7
+    c.save();c.translate(x,y)
     if(i%3===1){
-      for(let r=1;r<=5;r++){
-        c.lineWidth=r%2?3:1;c.strokeStyle=r%2?print:light
-        c.beginPath();c.arc(x+11,y,9*r,PI,0);c.stroke()
+      for(let r=1;r<=6;r++){
+        c.lineWidth=r%2?2:1;c.strokeStyle=r%2?print:light
+        c.beginPath();c.arc(0,0,r*5.6,PI,0);c.stroke()
       }
-      flower(c,x,y+26,(k+2*j)%3?8:19,light,belt,6)
-    }else if(i%3===2) {
-      c.save();c.translate(x,y)
-      for(let m=0;m<18;m++){
-        c.rotate(tau/18)
-        c.fillStyle=m%2?print:light;c.fillRect(-1.4,6,2.8,20);c.fillRect(-2,31,4,5)
+      flower(c,0,9,8,light,belt,6)
+      for(const s of [-1,1])ellipse(c,12*s,6,2,6,light,s*.78)
+    }else if(i%3===2){
+      c.rotate(j*.4)
+      for(let m=0;m<16;m++){
+        c.rotate(tau/16)
+        c.fillStyle=m%2?print:light;c.fillRect(-.9,5,1.8,16);c.fillRect(-1.4,22,2.8,2.5)
+        if(m%2)ellipse(c,0,10,1.7,4,belt)
       }
-      c.restore()
-      flower(c,x+45,y-20,11,print,light,7)
+      flower(c,25,24,8,print,belt,5)
     }else{
-      c.save();c.translate(x,y);c.rotate(j+k)
-      ellipse(c,18,16,21,7,print,.64)
-      ellipse(c,25,7,19,6,light,-.4)
-      flower(c,0,0,24+k%2*8,light,belt,9)
-      flower(c,-23,27,14,print,light,5)
-      c.restore()
+      c.rotate(j+k*3)
+      c.lineWidth=.9;c.strokeStyle=belt
+      c.beginPath();c.moveTo(-5,5);c.quadraticCurveTo(44,26,24,58);c.stroke()
+      ellipse(c,21,18,10,4,print,.83)
+      ellipse(c,24,12,9,3,light,-.26)
+      const r=(k*j)%3?17:22
+      flower(c,0,0,r,light,belt,6)
+      for(let m=0;m<6;m++){
+        c.rotate(PI/3)
+        ellipse(c,0,-r*.53,1,r*.38,print)
+        ellipse(c,0,-r*.25,1.35,1.35,belt)
+      }
+      flower(c,-20,21,10,print,belt,5)
+      ellipse(c,-11,-27,1.8,4.2,belt,1.19)
     }
+    c.restore()
   }
   // Fine lengthwise folds catch the rim light, even on the mobile renderer.
   for(let i=0;i<384;i++){
@@ -84,9 +97,19 @@ function atlas(){
       }
       c.restore()
     }
+    // Each of nine collars has a white lining, a contrasting silk fold,
+    // a thread of metallic piping and a shadowed outside edge.
+    palettes.forEach(([ground,print,belt,light],i)=>{
+      const x=384,y=768+41*i
+      ;['#fff1cc',light,ground,ground,belt,ground,'#421a31'].forEach((col,j)=>{
+        c.fillStyle=col;c.fillRect(x+j*54,y,54,41)
+      })
+    })
     const tones=['#ffc79e','#e6a773','#f4b888']
     tones.forEach((col,i)=>{
-      c.fillStyle=col;c.fillRect(i*384,1152,384,384)
+      const shade=c.createLinearGradient(0,1152,0,1536)
+      shade.addColorStop(0,'#c07d67');shade.addColorStop(.43,col);shade.addColorStop(1,col)
+      c.fillStyle=shade;c.fillRect(i*384,1152,384,384)
     })
   })
 }
@@ -115,7 +138,8 @@ function surface(scene,mat,styles,isVendor){
   }
   for(const i of styles)people.push({
     hem:panel(HEM.length,20,i),torso:panel(DRESS.length,20,i),neck:panel(3,2,12+i%3),
-    sleeves:[panel(10,10,i),panel(10,10,i)],fan:!isVendor&&i%3===0?panel(2,24,11):null
+    collar:[panel(10,5,9),panel(10,5,9)],style:i,
+    sleeves:[panel(10,14,i),panel(10,14,i)],fan:!isVendor&&i%3===0?panel(2,24,11):null
   })
   const geo=new T.BufferGeometry()
   geo.setIndex(indices)
@@ -123,6 +147,9 @@ function surface(scene,mat,styles,isVendor){
   xyz.setUsage(T.DynamicDrawUsage)
   geo.setAttribute('position',xyz);geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   for(const person of people) {
+    for(const start of person.collar){
+      for(let i=0;i<60;i++)geo.attributes.uv.setXY(start/3+i,(406+i%6*63)/1536,1-(788+41*person.style)/1536)
+    }
     if(person.fan===null)continue
     for(let j=0;j<2;j++)for(let k=0;k<=24;k++) {
       const a=tau*k/24
@@ -169,7 +196,7 @@ function batch(scene,geo,mat,n){
     start(){mesh.count=0},
     end(){
       mesh.instanceMatrix.needsUpdate=true
-      if(!painted)mesh.instanceColor.needsUpdate=true
+      if(!painted&&mesh.instanceColor)mesh.instanceColor.needsUpdate=true
       painted=true
     }
   }
@@ -207,8 +234,8 @@ const motion=[
 // Market guests occupy the shoulders of the lane. Keep the stall centre,
 // the approach to the counter and the projecting flags clear.
 const guests=[
-  [-2.71,-5.55,.91,'fan'],
-  [2.89,-5.62,1.01,'look'],
+  [-2.53,-2.95,.89,'fan'],
+  [2.60,-3.45,-.79,'look'],
   [2.91,-7.48,-2.52,'talk'],
   [-2.81,-10.06,.78,'fan'],
   [2.50,-8.09,.64,'talk'],
@@ -217,7 +244,7 @@ const guests=[
   [-2.91,-14.83,.59,'talk'],
   [-2.87,-21.07,-2.18,'look']
 ]
-function dancer(surface,n,index,ball,cube,roll,shade,guest,shop,portrait){
+function dancer(surface,n,index,ball,cube,roll,shade,band,guest,shop,portrait){
   const person=surface.people[n],xyz=surface.xyz
   const [robe,flower,belt,contrast]=palettes[index]
   const boy=index%3===1
@@ -239,16 +266,16 @@ function dancer(surface,n,index,ball,cube,roll,shade,guest,shop,portrait){
       b.copy(elbow).lerp(wrist,.923*u)
       joint.lerp(b,u)
       if(j<0)joint.addScaledVector(dir,j*.027)
-      const hang=(j===7?0:(boy||shop) ? .12 : .20)*Math.sqrt(u)
+      const hang=(j===7?0:shop?.091:boy?.13:.21)*Math.sqrt(u)
       const width=j===7?.023:j===-2?.012:j===-1?.056:.078-.022*u
-      for(let i=0;i<=10;i++){
-        const a=tau*i/10
+      for(let i=0;i<=14;i++){
+        const a=tau*i/14
         const x=width*sin(a)
         const y=width*cos(a)
         const fall=(1-cos(a))*.5*hang
         set(xyz,k,mat,
           joint.x+x*radial.x+y*drape.x+side*.025*u,
-          joint.y+y*drape.y-fall,
+          shop?Math.max(1.142,joint.y+y*drape.y-fall):joint.y+y*drape.y-fall,
           joint.z+x*radial.z+y*drape.z)
         k+=3
       }
@@ -268,20 +295,97 @@ function dancer(surface,n,index,ball,cube,roll,shade,guest,shop,portrait){
       k+=3
     }
   }
-  function arm(side,pose,u,t){
+  // Props are fixed to the raised hand, never drawn as floating signs.
+  function offer(side,t){
+    const x=wrist.x,y=wrist.y+.04,z=wrist.z+.048
+    const red='#f13437',ivory='#fff1c9',gold='#ffc132',navy='#142052'
+    const id=shop?.id??(guest?.[3]==='talk'?'candy':'wheel')
+    if(['goldfish','ring','mole','tako','banana','yaki','cotton','candy','wheel'].includes(id)){
+      const h=y+.19, cx=x+side*.045
+      roll.link(mat,id==='goldfish'?red:'#b17031',a.set(x-.019*side,y-.08,z),
+        (id==='goldfish'||id==='ring')?b.set(x+.024*side,h-(id==='ring'?.103:.085),z):b.set(cx,h,z),.009)
+      if(id==='goldfish'||id==='ring'){
+        const r=id==='ring'?.112:.09
+        band.shape(mat,id==='ring'?'#ffc10e':red,cx,h,z,r,r,r,.03,.18*side)
+        if(id==='goldfish'){
+          roll.shape(mat,ivory,cx,h,z,.088,.003,.088,PI/2,0,-.18*side)
+          band.shape(mat,'#ffbf59',cx,h,z+.007,.081,.081,.017,0,.18*side)
+        }
+      }else if(id==='mole'){
+        roll.shape(mat,gold,cx,h,z,.057,.085,.057,0,0,PI/2+.20)
+        for(const s of [-1,1])for(let j=0;j<4;j++)roll.shape(mat,red,
+          cx+s*(.069+.014*j),h+s*(.014+.0028*j),z,.078,.005,.078,0,0,PI/2+.20)
+      }else if(id==='tako'){
+        for(let j=-1;j<=1;j++){
+          const ax=cx+.01*j*side,ay=h+j*.053
+          ball.shape(mat,'#ffad53',ax,ay,z,.03,.03,.03)
+          ball.shape(mat,'#88291c',ax,ay+.014,z,.03,.019,.031)
+          ball.shape(mat,ivory,ax,ay+.018,z+.02,.024,.003,.014,0,0,-.31)
+        }
+      }else if(id==='yaki'){
+        cube.shape(mat,'#e8e4d6',cx,h,z,.123,.12,.011,0,0,-side*.22)
+        for(let j=-1;j<=1;j++)cube.shape(mat,navy,cx+j*.032,h-j*.007*side,z+.007,.008,.061,.004,0,0,-side*.22)
+      }else if(id==='cotton'||id==='banana'){
+        if(id==='cotton')for(let j=0;j<9;j++){
+          ball.shape(mat,j%2?'#ffc3e2':'#fdaed3',cx+.035*cos(j*2.3),h+.058*sin(j*2.3),
+            z+.024*sin(j),.073,.078,.07)
+        }else{
+          ball.shape(mat,'#662e39',cx,h,z,.045,.118,.044,0,0,-side*.22)
+          for(let j=0;j<9;j++){
+            const u=(j-4)*.02
+            cube.shape(mat,[ivory,'#8df3cf',red][j%3],cx+.21*side*u+.021*sin(j*2),h+u,z+.035,.007,.018,.006,0,0,j)
+          }
+        }
+      }else if(id==='wheel'){
+        for(let j=0;j<4;j++){
+          const ang=t*3+j*PI/2
+          ball.shape(mat,[red,ivory,gold,'#00cdc3'][j],cx+.054*cos(ang),h+.054*sin(ang),z,.079,.031,.012,0,0,ang+.56)
+        }
+        ball.shape(mat,gold,cx,h,z+.016,.02,.02,.02)
+      }else{
+        ball.shape(mat,'#ef1538',cx,h,z,.064,.067,.064)
+        ball.shape(mat,ivory,cx-.027,h+.025,z+.052,.011,.015,.007)
+      }
+    }else if(id==='drink'){
+      roll.shape(mat,'#45cfd3',x,y+.045,z,.042,.067,.042)
+      ball.shape(mat,'#6cdfe2',x,y+.111,z,.042,.046,.042)
+      roll.shape(mat,navy,x,y+.057,z,.044,.025,.044)
+      roll.shape(mat,'#99eeee',x,y+.157,z,.023,.028,.023)
+      roll.shape(mat,navy,x,y+.191,z,.03,.011,.03)
+    }else if(id==='ice'){
+      roll.shape(mat,'#43badd',x,y+.053,z,.077,.048,.077)
+      roll.shape(mat,ivory,x,y+.094,z,.085,.009,.085)
+      ball.shape(mat,ivory,x,y+.112,z,.079,.071,.077)
+      ball.shape(mat,red,x,y+.143,z,.071,.047,.068)
+      roll.shape(mat,ivory,x+.052,y+.166,z,.006,.084,.006,0,0,-.37)
+    }else if(id==='lottery'||id==='shoot'){
+      cube.shape(mat,id==='shoot'?navy:red,x,y+.085,z,.137,.13,.13)
+      cube.shape(mat,gold,x,y+.085,z,.026,.132,.134)
+      cube.shape(mat,gold,x,y+.099,z,.139,.025,.134)
+      for(const s of [-1,1])ball.shape(mat,gold,x+s*.026,y+.166,z,.036,.016,.017,0,0,s*.46)
+    }else{
+      const r=id==='cans'?.068:.047
+      ball.shape(mat,id==='cans'?red:ivory,x,y+r+.014,z,r,r,r)
+      band.shape(mat,id==='cans'?ivory:red,x,y+r+.014,z,r,r,r*.54,1.27,.29,.75)
+    }
+  }
+  function arm(side,pose,u,t,hello){
     const n=side>0?0:1
     let swing=0,wave=0
+    const showing=shop?side!==shop.side:guest&&side===1&&guest[3]!=='fan'
     if(shop){
       // Behind the counter, keep the wrists high enough to clear the worktop.
       if(side===shop.side){
-        wave=.5+.5*cos(t*1.36)
-        wrist.set(.276+.058*wave*sin(6*t),1.225+.243*wave,.315-.097*wave)
+        wave=.18+.26*(1+cos(t*1.36))+.29*hello
+        wrist.set(.303+.036*wave*sin(6*t),1.296+.16*wave,.241-.071*wave)
       }else{
-        wrist.set(.145+.05*sin(t*1.56),1.206+.028*cos(3*t),.315)
+        wrist.set(.315+.028*sin(t*1.56),1.267+.019*cos(3*t)+.036*hello,.235)
       }
     }else if(guest){
       const gesture=.5+.5*sin(t*2.3)
-      if(guest[3]==='fan'&&side===1){
+      if(showing){
+        wrist.set(.209,1.002+.063*gesture,.251)
+      }else if(guest[3]==='fan'&&side===1){
         swing=sin(t*6.6)
         wrist.set(.176,1.073+.037*gesture,.29+.022*swing)
       }else if(guest[3]==='talk'&&side===(index%2?1:-1)){
@@ -307,22 +411,39 @@ function dancer(surface,n,index,ball,cube,roll,shade,guest,shop,portrait){
     sleeve(person.sleeves[n],side)
     roll.link(mat,skin,a.copy(elbow).lerp(wrist,.55),wrist,.028)
     fore.subVectors(wrist,elbow).normalize()
-    if(shop){
-      // In the close view use an open palm and separate, slightly splayed fingers.
-      const curl=1-wave, tilt=wave*.38*sin(t*6.0), hand=joint
-      const tx=(dx,dy,dz,p)=>p.set(wrist.x+dx*cos(tilt)-dy*sin(tilt),wrist.y+dx*sin(tilt)+dy*cos(tilt)*wave+dz*curl,wrist.z+dy*curl+dz*wave)
-      const lightSkin=skin
-      ball.shape(mat,lightSkin,wrist.x,wrist.y,wrist.z,.029,.029,.03)
-      tx(0,.041,0,hand)
-      ball.shape(mat,lightSkin,hand.x,hand.y,hand.z,.042,.056,.022,Math.atan2(curl,wave),0,tilt)
-      for(let j=0;j<4;j++){
-        const len=[.058,.074,.079,.069][j],x=(j-1.5)*.019*side
-        tx(x,.067,0,a)
-        tx(x*1.4,.077+len,-curl*.019,b)
-        ball.link(mat,lightSkin,a,b,.0102)
+    if(showing){
+      offer(side,t)
+      ball.shape(mat,skin,wrist.x,wrist.y+.024,wrist.z+.03,.039,.038,.042)
+      for(let i=0;i<4;i++){
+        ball.shape(mat,skin,wrist.x-side*.009,wrist.y+i*.014,wrist.z+.062,.033,.01,.013,0,0,side*.075)
       }
-      tx(.022*side,.023,0,a);tx(.069*side,.069,.012,b)
-      ball.link(mat,lightSkin,a,b,.014)
+      ball.shape(mat,skin,wrist.x-side*.031,wrist.y+.036,wrist.z+.039,.014,.028,.015,.67)
+      return
+    }
+    if(shop){
+      // Rotate palm and phalanges together from a relaxed cup to a wave.
+      const tilt=wave*.32*sin(t*6),pitch=(1-wave)*1.44
+      const tx=(x,y,z,out)=>{
+        const v=y*cos(pitch)-z*sin(pitch)
+        return out.set(wrist.x+x*cos(tilt)-v*sin(tilt),
+          wrist.y+x*sin(tilt)+v*cos(tilt),wrist.z+y*sin(pitch)+z*cos(pitch))
+      }
+      tx(0,.039,0,joint)
+      ball.shape(mat,skin,joint.x,joint.y,joint.z,.039,.055,.022,pitch,0,tilt)
+      ball.shape(mat,skin,wrist.x,wrist.y,wrist.z,.028,.029,.028)
+      for(let j=0;j<4;j++){
+        const len=[.052,.066,.071,.064][j],x=(j-1.5)*.017*-side
+        const spread=x*(1.09+.32*wave)
+        tx(x,.064,0,a)
+        tx((spread+x)*.5,.068+len*.57,.004,b)
+        tx(spread,.069+len,.006+(1-wave)*.015,joint)
+        roll.link(mat,skin,a,b,.0101)
+        roll.link(mat,skin,b,joint,.0096)
+        ball.shape(mat,skin,joint.x,joint.y,joint.z,.0096,.0098,.0096)
+        ball.shape(mat,skin,b.x,b.y,b.z,.0106,.0106,.0106)
+      }
+      tx(-.016*side,.018,0,a);tx(-.053*side,.072,.014,b)
+      ball.link(mat,skin,a,b,.015)
       return
     }
     const gripping=side===1&&person.fan!==null
@@ -332,6 +453,21 @@ function dancer(surface,n,index,ball,cube,roll,shade,guest,shop,portrait){
     joint.copy(wrist).addScaledVector(fore,.042)
     ball.shape(mat,skin,joint.x-side*.023,joint.y+.023,joint.z,.014,.03,.015,.67)
     if(side===1&&person.fan!==null)fan(swing)
+  }
+  // Folded lapels follow the chest, broadening over the shoulder and
+  // tucking under the obi. One continuous strip per fold, no tube joints.
+  function lapel(side,k){
+    for(let j=0;j<10;j++){
+      const p=j/9, u=side===1?p:p*2.14
+      const x=side*.091*(1-u)
+      const y=1.351-.125*u-(u>1&&boy?(u-1)*.04:0)
+      const z=u<=1?.067+.098*(1-(1-u)**2):.165-.042*(u-1)**1.26
+      for(let i=0;i<6;i++){
+        const dx=(i-1.5)*.009
+        set(xyz,k,mat,x+side*dx,y-.6*dx,z+.005*sin(PI*i/5)-(u<1?1-u:u-1)*dx*.44+(side<0?.008:0))
+        k+=3
+      }
+    }
   }
   function clothes(sway){
     profile(xyz,person.hem,mat,HEM,sway)
@@ -344,14 +480,9 @@ function dancer(surface,n,index,ball,cube,roll,shade,guest,shop,portrait){
         cube.shape(mat,belt,side*.083,.972,-.173,.162,.168,.081,.35,-side*.17,side*.32)
         cube.shape(mat,flower,side*.069,.896,-.172,.089,.17,.043,.23,0,side*.24)
       }
-      const start=a.set(side*.095,1.348,.065)
-      const end=b.set(-side*.094,boy?1.031:1.071,.112)
-      const mid=joint.set(0,1.226,.152+(side<0?.01:0))
-      roll.link(mat,contrast,start,mid,.021)
-      if(side<0)roll.link(mat,contrast,mid,end,.021)
-      roll.link(mat,robe,start.addScaledVector(fore.set(side,0,0),.012),
-        mid.addScaledVector(fore,.014),.018)
-      if(side<0)roll.link(mat,robe,mid,end.addScaledVector(fore,.012),.018)
+      lapel(side,person.collar[side>0?0:1])
+      roll.shape(mat,flower,0,.965+side*(boy?.057:.095),0,.191,.005,.156)
+      ball.shape(mat,belt,side*.022,.961,.161,.024,.013,.008,0,0,side*.4)
     }
     cube.shape(mat,belt,0,.977,-.19,.078,.131,.082,.18)
     roll.shape(mat,skin,0,1.36,0,.061,.09,.066)
@@ -364,12 +495,12 @@ function dancer(surface,n,index,ball,cube,roll,shade,guest,shop,portrait){
       }
     }
   }
-  function foot(side,period,bob) {
+  function foot(side,period,bob,walking) {
     // Each foot plants for half a stride. Its rearward local motion cancels
     // the body's forward travel while planted.
     const part=(period*.5+(side>0?.5:0))%1
-    const lift=!shop&&!guest&&part>.5?.091*sin((part-.5)*tau):0
-    const z=(guest||shop)?.037*side:part<.5?.12-part*.48:-.12*cos((part-.5)*tau)
+    const lift=part>.5?.091*walking*sin((part-.5)*tau):0
+    const z=.037*side*(1-walking)+walking*(part<.5?.12-part*.48:-.12*cos((part-.5)*tau))
     const x=.08*side,base=lift-bob
     roll.link(mat,skin,a.set(x,.253,z*.54),b.set(x,base+.064,z),.037)
     cube.shape(mat,'#49302c',x,base+.024,z+.049,.103,.031,.227,lift*.4)
@@ -378,46 +509,55 @@ function dancer(surface,n,index,ball,cube,roll,shade,guest,shop,portrait){
       roll.link(mat,hair,a.set(x+s*.043,base+.068,z+.019),b.set(x,base+.087,z+.121),.011)
     }
   }
-  return time=>{
+  return (time,current,age)=>{
+    const hello=shop&&current===shop.id&&age<2.3?sin(PI*age/2.3):0
     const period=time/beat+index*.025
     const pos=period%16,pose=Math.floor(pos),fraction=pos-pose
     const u=.5-.5*cos(fraction*PI),phase=period*PI
     const angle=index*tau/9+time*.096
     const t=time*(1+.035*index)+index*1.72
-    const sway=(guest||shop)?.15*sin(t):sin(phase),bob=(guest||shop)?0:.021*(1-cos(phase*2))
+    // Visitors with pinwheels take a few steps between two stalls, slowing
+    // into a turn at either end. Keep the central walking lane clear.
+    const stroll=guest?.[3]==='look', turn=time*.30+index*1.15
+    const walking=stroll?Math.abs(cos(turn)):guest||shop?0:1
+    const gait=stroll?time*2.13:period
+    const sway=(guest||shop)?.15*sin(t)+.38*walking*sin(gait*PI):sin(phase)
+    const bob=.019*walking*(1-cos(gait*tau))
     const radius=4+.049*sway
     if(shop){
       root.position.set(shop.x+shop.side*.46,0,shop.z+14+.032*sin(t))
-      root.rotation.set(.03*cos(t*1.3),-shop.side*PI/2+.09*sin(t*.9),.015*cos(t*.83),'YXZ')
+      root.rotation.set(.014*cos(t*1.3)+.036*hello,-shop.side*PI/2+.045*sin(t*.9),.018*cos(t*.83),'YXZ')
     }else if(guest){
-      root.position.set(guest[0],0,guest[1]+14)
-      root.rotation.set(0,guest[2]+.028*sin(t),0)
+      root.position.set(guest[0],bob*root.scale.y,guest[1]+14+(stroll?1.72*sin(turn):0))
+      const heading=stroll?Math.atan2(-.23*Math.sign(guest[0]),cos(turn)):guest[2]
+      root.rotation.set(0,heading+.028*sin(t),0)
     }else{
       root.position.set(radius*sin(angle),bob*root.scale.y,radius*cos(angle))
       root.rotation.set(0,angle+PI/2+.11+.12*sin(phase*.5),0)
     }
     root.updateMatrix()
     shade.shape(mat,0xffffff,0,.005-bob,0,.44,.44,1,-PI/2)
-    foot(-1,period,bob);foot(1,period,bob)
+    foot(-1,gait,bob,walking);foot(1,gait,bob,walking)
     clothes(sway)
-    head.position.set(.012*sway,1.488,-.004)
+    head.position.set(.012*sway,1.512,.014)
     head.rotation.set(.036*cos(phase*2),.16*sin(phase*.5)+.12,.066*sway)
     if(guest)head.rotation.set((guest[3]==='look'?.23:.03)+.057*sin(t*2.12),.117*sin(t),.041*sin(t*.8))
-    if(shop)head.rotation.set(.025+.075*sin(t*1.4),.155*sin(t*.8),.054*sin(t*.7))
+    if(shop)head.rotation.set(.011+.036*sin(t*1.4)+.052*hello,.086*sin(t*.8),.054*sin(t*.7)+shop.side*.063*hello)
+    head.scale.setScalar(boy?1.047:1.085)
     head.updateMatrix();h.multiplyMatrices(mat,head.matrix)
-    portrait(h,time)
-    arm(-1,pose,u,t);arm(1,pose,u,t)
+    portrait(h,time,hello>.96)
+    arm(-1,pose,u,t,hello);arm(1,pose,u,t,hello)
   }
 }
 
-export function makeDancers(scene) {
+export function makeDancers(scene,camera) {
   const parade=new T.Group()
   parade.position.z=-34;parade.name='盆踊りの輪';scene.add(parade)
   parade.userData.radius=5.5
   const street=new T.Group()
   street.position.z=-14;street.name='夜店の来場者';scene.add(street)
-  street.userData.radius=10.7
-  const cast=portraits()
+  street.userData.radius=14
+  const cast=portraits(camera)
   const map=atlas()
   const cloth=new T.MeshLambertMaterial({map,emissiveMap:map,emissive:0x898389,side:T.DoubleSide})
   const skin=new T.MeshLambertMaterial({emissive:0x36190f})
@@ -430,15 +570,16 @@ export function makeDancers(scene) {
   function collection(parent,visitors,shops,styles=[0,1,2,3,4,5,6,7,8]){
     const surf=surface(parent,cloth,styles,!!shops)
     const parts=[
-      batch(parent,visitors?new T.SphereGeometry(1,8,5):new T.SphereGeometry(1,10,7),skin,240),
+      batch(parent,visitors?new T.SphereGeometry(1,8,5):new T.SphereGeometry(1,10,7),skin,shops?280:240),
       batch(parent,shoe,skin,90),
-      batch(parent,new T.CylinderGeometry(1,1,2,visitors?9:12),skin,180),
-      batch(parent,shadow,floor,9)
+      batch(parent,new T.CylinderGeometry(1,1,2,visitors?9:12),skin,220),
+      batch(parent,shadow,floor,9),
+      batch(parent,new T.TorusGeometry(1,.10,6,32),skin,12)
     ]
-    const people=styles.map((style,i)=>dancer(surf,i,style,...parts,visitors?.[i],shops?.[i],cast(parent,style,i+1)))
-    return t=>{
+    const people=styles.map((style,i)=>dancer(surf,i,style,...parts,visitors?.[i],shops?.[i],cast(parent,style,i+1,shops?{...shops[i],rowId:booths.indexOf(shops[i])}:null)))
+    return (t,current,age)=>{
       for(const b of parts)b.start()
-      for(const step of people)step(t)
+      for(const step of people)step(t,current,age)
       surf.flush()
       for(const b of parts)b.end()
     }
@@ -449,14 +590,21 @@ export function makeDancers(scene) {
     group.name=side?'食べ物の店主':'遊びの店主';group.position.z=-14;group.userData.radius=16
     scene.add(group)
     const shops=booths.slice(0,14).filter((_,i)=>i%2===side)
-    return collection(group,null,shops,side?[2,3,1,8,6,0,5]:[0,4,5,6,1,7,2])
+    return {group,shops,step:collection(group,null,shops,side?[2,3,1,8,6,0,5]:[0,4,5,6,1,7,2])}
   })
-  let lastVisit=-1,lastStaff=-1
-  function animate(time){
-    dance(time)
-    if(time<lastStaff||time-lastStaff>=1/30){for(const group of staff)group(time);lastStaff=time}
-    // Smaller, quieter movements at the counters need fewer pose updates.
-    if(time<lastVisit||time-lastVisit>=1/18){visit(time);lastVisit=time}
+  let lastVisit=-1,lastStaff=-1,lastShop
+  function animate(time,current,age){
+    parade.visible=!current||current==='bon'||current==='fire'
+    if(parade.visible)dance(time)
+    street.visible=!current||current==='bon'
+    if(street.visible&&(time<lastVisit||time-lastVisit>=1/24)){visit(time);lastVisit=time}
+    if(lastShop!==current||time<lastStaff||time-lastStaff>=1/30){
+      for(const {group,shops,step} of staff){
+        group.visible=!current||shops.some(shop=>shop.id===current)
+        if(group.visible)step(time,current,age)
+      }
+      lastStaff=time;lastShop=current
+    }
   }
   animate(0)
   return animate

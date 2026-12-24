@@ -1,7 +1,8 @@
+import {readAlbum,medal,register,maximum} from './album.mjs?v=7'
 import {booths,lookup,minimum,reason,pay,finish,timeBonus,newTrip} from './festival.mjs'
-import {createGame,rules} from './games.mjs?v=3'
-import {createFood,foods} from './food.mjs?v=3'
-import {createShow,shows} from './show.mjs?v=5'
+import {createGame,rules} from './games.mjs?v=7'
+import {createFood,foods} from './food.mjs?v=7'
+import {createShow,shows} from './show.mjs?v=7'
 import {unlock,setAudio,sfx,ambience,prepareSong} from './sound.mjs?v=5'
 
 const $=q=>document.querySelector(q), hud=$('#hud'), map=$('#world'), pad=$('#stick')
@@ -9,6 +10,8 @@ const layer=$('#layer'), card=$('#card'), canvas=$('#activity'), ctx=canvas.getC
 const info={...rules,...foods,...shows}
 const read=k=>{try{return localStorage.getItem('yoi.'+k)}catch{return null}}
 function store(k,v){try{localStorage.setItem('yoi.'+k,v);return true}catch{return false}}
+const album=readAlbum(read('album'),booths,info)
+let canSave=true
 const savedAxes=read('reverseAxes')||''
 const reverse={x:savedAxes.includes('x'),y:savedAxes.includes('y')}
 const num=x=>x.toLocaleString('ja-JP')
@@ -32,7 +35,7 @@ function panel(cls,title,content,caption=''){
   layer.classList.toggle('live',cls==='welcome'&&!!world)
   card.innerHTML=`<div class="eyebrow">${caption}</div><h2 id="heading">${title}</h2>`+content
   card.scrollTop=0;layer.scrollTop=0
-  if(cls==='directory')card.querySelector('.dir-top').prepend($('#heading'))
+  if(card.classList.contains('directory'))card.querySelector('.dir-top').prepend($('#heading'))
 }
 function change(name){
   mode=name;document.body.dataset.screen=name
@@ -65,7 +68,7 @@ async function start(){
   loading=true;$('#start').disabled=true;$('#start').textContent='提灯を灯しています…'
   try{
     if(!world){
-      const [,module]=await Promise.all([document.fonts.load('32px Matsuri'),import('./world.mjs?v=5')])
+      const [,module]=await Promise.all([document.fonts.load('32px Matsuri'),import('./world.mjs?v=7')])
       world=await module.createWorld(map)
     }
     world.reset();world.render()
@@ -88,11 +91,12 @@ function help(){
     <p>左下の丸かWASD・矢印キーで歩き、画面をドラッグして見回します。右上のメニューの「操作設定」で左右・上下の視点移動を別々に反転できます。道をタップして移動したり、屋台を直接選んだりできます。「会場案内」からは全店へひとっ飛び。</p>
     <p><em>お腹がすいたら</em><br>食べ物で体力を回復。調理を手伝うと早く食べられます。体力ゼロのときは無料で15秒休んでハートを1個戻せます。</p>
     <p><em>やぐらと川辺</em><br>盆踊りは太鼓に合わせて手拍子。花火は金の輪が重なる瞬間、花の中心をタップ。どちらも何度でも無料で楽しめます。ポイントが入るのはそれぞれ初回だけです。</p>
+    <p><em>縁日手帖</em><br>会場案内から開くと、訪れた屋台の写真と自己ベストを見返せます。全16か所の名人を目指そう。</p>
     <p><em>時間ボーナス</em><br>入場から終了までが短いほど、最大1,200ポイントが加わります。メニューを見ている時間や調理時間も含まれます。</p></div>`+button('cancel','閉じる',true),'宵まつり')
 }
 function options(){
   panel('','ひといき',`<div class="option">
-   ${button('cancel','会場に戻る',true)+button('guideBtn','会場案内')+button('controls','操作設定')+button('more','遊び方')+
+   ${button('cancel','会場に戻る',true)+button('guideBtn','会場案内')+button('book','縁日手帖')+button('controls','操作設定')+button('more','遊び方')+
    button('mute',sound?'音を消す':'音を出す')+(document.fullscreenEnabled?button('fullBtn',document.fullscreenElement?'全画面を終了':'全画面にする'):'')+
    button('exit','タイトルへ')}</div><p class="detail">メニュー中も時計は進みます。</p>`,'宵まつり')
 }
@@ -124,7 +128,7 @@ function setDirection(axis,inverted){
   $('#saveNote').textContent=saved?'このブラウザに保存しました。':'保存できないため、今回はこのページでのみ有効です。'
 }
 function photo(b){
-  const style='background-image:url(art/'+b.photo+'.webp?v=3);background-position:center '+b.row*100/3+'%'
+  const style='background-image:url(art/'+b.photo+'.webp?v=7);background-position:center '+b.row*100/3+'%'
   return '<div class="photo" style="'+style+'"></div>'
 }
 function benefit(b){
@@ -132,10 +136,39 @@ function benefit(b){
   if(b.kind==='food')return '体力 ＋'+b.energy+'　最短'+info[b.id].minDuration+'秒'
   return trip.visits[b.id]?'体験済み ・ もう一度見る':'初回 最大'+info[b.id].max+'pt'
 }
+function seal(rank){
+  return '<i class="seal level'+rank+'">'+['未訪','参加','上手','名人'][rank]+'</i>'
+}
+function recordText(b,n){
+  return b.kind==='food'?'お手伝い '+n+' / '+maximum(b,info):num(n)+' pt'
+}
+function collection(){
+  const count=Object.keys(album).length
+  let masters=0
+  const entries=booths.map(b=>{
+    const cap=maximum(b,info),score=album[b.id],rank=medal(score,cap)
+    if(rank===3)masters++
+    return `<button data-place="${b.id}" class="memory ${rank?'':'unseen'}">
+      ${photo(b)}${seal(rank)}
+      <strong>${b.name}</strong><small>${rank?recordText(b,score):'これから'}</small></button>`
+  })
+  const title=masters===16?'全店名人！':count===16?'全店制覇！':'お祭りの記録'
+  panel('directory album','縁日手帖',`<div class="dir-top">${button('guideBtn','会場案内')}${button('cancel','閉じる')}</div>
+    <div class="collection"><b>${title}</b>　訪問 ${count} / 16　名人 ${masters}</div>
+    <p class="detail">最高得点が満点の半分で「上手」、8割で「名人」。食べ物はお手伝いの成功数で決まります。</p>
+    <div class="memories">${entries.join('')}</div>
+    <p class="detail">写真を選んでお店へ　／　${canSave?'記録はこのブラウザに残ります。':'保存できないため今回はこのページ内だけの記録です。'}</p>`)
+}
+function award(b,record){
+  const {first,high,best}=record
+  const rank=medal(best,maximum(b,info))
+  const note=first?'手帖に初めての一枚！':high?'自己ベスト更新！':'自己ベスト'
+  return `<div class="award">${photo(b)}<span>${note}<b>${recordText(b,best)}</b></span>${seal(rank)}</div>`
+}
 function directory(){
   const places=booths.map(b=>`<button data-place="${b.id}" class="place ${b.kind} ${trip.visits[b.id]?'visited':''}">
     ${photo(b)}<span>${b.name}<small>${benefit(b)}</small></span><b>${b.cost?b.cost+'円':'無料'}</b></button>`)
-  panel('directory','会場案内',`<div class="dir-top">${button(world?'cancel':'menuBtn',world?'閉じる':'メニュー')}</div>
+  panel('directory','会場案内',`<div class="dir-top">${button('book','縁日手帖 '+Object.keys(album).length)}${button(world?'cancel':'menuBtn',world?'閉じる':'メニュー')}</div>
     ${world?'':'<p>3D表示が使えないため、案内図から遊べます。3DはWebGL 2に対応したブラウザでお試しください。</p>'}
     ${trip.energy===0?button('sit','無料で15秒休憩　体力 ＋1'):''}
     <div class="list">${places.join('')}</div><p class="detail">行きたい場所を選んで移動　／　✓ は体験済み</p>`)
@@ -154,6 +187,7 @@ function visit(id){
   const perk=b.kind==='food'?`通常${time}秒　／　最短${info[id].minDuration}秒`:b.kind==='game'?`最大 ${info[id].max} pt`:benefit(b)
   panel('welcome',b.name,`${world?'<div class="perk">'+perk+'</div>':'<div class="preview">'+photo(b)+'<b>'+perk+'</b></div>'}
    <p>${info[id].how}</p>
+   <div class="goal">${album[id]!==undefined?'自己ベスト '+recordText(b,album[id])+'　':''}名人の目標　${recordText(b,Math.ceil(maximum(b,info)*.8))}</div>
    <div class="breakdown"><strong>${cost}</strong><span>${b.kind==='show'?'約'+Math.round(time)+'秒 ・ 得点は初回のみ':b.kind==='food'?'体力 '+trip.energy+' → '+Math.min(3,trip.energy+b.energy):'体力 −'+(-b.energy)}</span></div>
    ${note?'<p class="warning">'+note+'</p>':trip.yen-b.cost<minimum?'<p class="warning">この体験が終わると最終集計です。</p>':''}
    ${action(button('cancel','戻る'),button('begin',prompt,true,!!note))}
@@ -168,29 +202,40 @@ function begin(){
   const fn={game:createGame,food:createFood,show:createShow}[b.kind]
   const liveStage=b.id==='bon'&&!!world
   $('#stall').classList.toggle('live',liveStage)
-  const thisSession=fn(b.id,{sfx,liveStage,finish:(points,line)=>{
+  const live=$('#liveTip')
+  live.hidden=false
+  function hint(text,count){
+    if(live.firstChild.textContent!==text)live.firstChild.textContent=text
+    if(live.lastChild.textContent!==count)live.lastChild.textContent=count
+  }
+  const thisSession=fn(b.id,{sfx,liveStage,hint,finish:(points,line,assists)=>{
     if(session!==thisSession)return
     const result=finish(trip,b,points)
     if(!result)return
+    const record=register(album,b,info,b.kind==='food'?assists:points)
+    if(record.high)canSave=store('album',JSON.stringify(album))
     session.dispose?.();session=null
     status();sfx('win')
-    const reward=b.kind==='food'?'体力 ＋'+result.recovery:result.points?'＋'+num(result.points)+' pt':'体験済み'
-    if(result.ended)return summary(b.name+'　'+reward)
+    const reward=b.kind==='food'?'体力 ＋'+result.recovery:result.points?'＋'+num(result.points)+' pt':record.score+' pt（再挑戦・加点なし）'
+    const memory=award(b,record)
+    if(result.ended)return summary(b.name+'　'+reward,memory)
     change('result')
-    panel('result',b.name,`<p>${line}</p><div class="big">${reward}</div>
-      <p>残り ${num(trip.yen)}円　／　体力 ${trip.energy} / 3</p>
+    panel('result',b.name,`${memory}<p>${line}</p><div class="big${!result.points&&b.kind==='show'?' replay':''}">${reward}</div>
+      <p class="detail">残り ${num(trip.yen)}円　／　体力 ${trip.energy} / 3</p>
+      ${canSave?'':'<p class="warning">このブラウザでは手帖を保存できません。</p>'}
+      ${reason(trip,b)?'':button('retry',b.kind==='food'?'もう一度注文する':b.kind==='show'?'もう一度挑戦する':'もう一度挑戦する　'+b.cost+'円')}
       ${action(button('leave','会場に戻る',true),button('guideBtn','会場案内'))}`,b.kind==='food'?'ごちそうさま！':'お祭りの記録')
   }})
   session=thisSession;started=performance.now()
   session.draw(ctx,0,0)
 }
-function summary(line){
+function summary(line,memory){
   elapsed=Math.max(0,(performance.now()-from)/1000)
   ended=true
   const bonus=timeBonus(elapsed),total=trip.points+bonus,record=total>best
   if(record){best=total;store('best',best)}
   change('summary');$('#time').textContent=stamp(elapsed);ambience(0)
-  panel('result','お祭りの思い出',`<p>${line}</p>
+  panel('result','お祭りの思い出',`${memory}<p>${line}</p>
     <p class="detail">残金${trip.yen}円でお祭り終了　・　${Object.keys(trip.visits).length}か所を訪問</p>
     <div class="breakdown"><span>${num(trip.points)} pt</span><span>＋ 時間ボーナス <b id="bonus">${num(bonus)}</b> pt</span></div>
     <p class="big"><span id="final">${num(total)}</span> <small>pt</small></p>
@@ -327,6 +372,8 @@ document.addEventListener('click',async e=>{
     case 'rest':case 'sit':return rest()
     case 'visit':if(near)visit(near.id);return
     case 'guide':case 'guideBtn':return directory()
+    case 'book':return collection()
+    case 'retry':return visit(attraction.id)
     case 'more':return help()
     case 'cancel':case 'leave':return close()
     case 'begin':return begin()

@@ -13,6 +13,8 @@ const paint={
   pink:['#fff4da','#ff95af','#e14566','#a02756'],
   cream:['#fffef8','#fff3cc','#e7ab83','#aa604d'],
   chestnut:['#f8c486','#bd6942','#803634','#371d34'],
+  lime:['#e4ff8b','#7bcb42','#1f9166','#0f4453'],
+  violet:['#efcdff','#af61e5','#64248c','#331138'],
   ebony:['#673441','#341731','#1a1028','#120b1c']
 }
 function sculpt(kind,suit){
@@ -21,9 +23,51 @@ function sculpt(kind,suit){
     pieces.push({x,y,z,a,b,d,col,r})
   }
   const rabbit=kind===1,bear=kind===2,cat=kind===0
-  const fur=bear?'chestnut':'cream'
+  const frog=kind===4,fox=kind===5,tanuki=kind===6,owl=kind===7
+  const fur=bear?'chestnut':frog?'lime':tanuki?'apricot':'cream'
+  function eye(x,y,z,w,h){
+    add(x,y,z,w,h,3,'ebony')
+    add(x-.26*w,y+.4*h,z+3,.37*w,.29*h,1,'#fffef4')
+    add(x+.4*w,y-.42*h,z+3,.18*w,.17*h,.5,'#ffd893')
+  }
+  function bell(x,y,z,r){
+    add(x,y,z,r,r,r,'amber')
+    add(x,y+r*.2,z+r,r,.83,.8,'#fffab4')
+    add(x,y-r*.24,z+r,r*.26,r*.26,1,'ebony')
+    add(x,y-r*.66,z+r,.8,r*.31,1,'ebony')
+  }
+  function petal(x,y,z,r){
+    for(let i=0;i<5;i++){
+      const a=i*tau/5
+      add(x+cos(a)*r,y+sin(a)*r,z,r*1.2,r*.76,2,'pink',a)
+    }
+    add(x,y,z+3,.68*r,.68*r,1,'amber')
+  }
   add(0,5,0,31,5.6,18,'ebony')
   add(0,9,0,31,5,18,'amber')
+  if(owl){
+    add(0,50,0,43,45,31,suit)
+    add(0,41,16,29,32,18,'cream')
+    for(const k of [-1,1]){
+      add(k*14,13,16,12,8,9,'amber')
+      add(32*k,48,13,12,26,10,suit,k*.27)
+      add(25*k,85,-5,12,17,9,suit,-k*.72)
+      for(let i=0;i<3;i++){
+        const x=k*(6+7*i),z=37-i*2
+        add(x,29+i*2,z,3,4,2,suit,k*.42)
+        add(x,19+i*2,z-1,2.6,3,2,'amber',k*.41)
+      }
+    }
+    add(0,66,2,40,31,28,suit)
+    for(const k of [-1,1]){
+      add(k*16,65,25,20,22,8,'cream')
+      add(k*16,66,32,14.4,14.4,5,'amber')
+      eye(k*16,66,37,10,11)
+      add(k*14,84,28,15,3.4,3,suit,k*.28)
+    }
+    add(0,51,38,5,8,4,'apricot')
+    return pieces
+  }
   if(kind===3){
     add(0,53,0,44,47,36,suit)
     add(0,64,19,37,29,21,'cream')
@@ -35,7 +79,13 @@ function sculpt(kind,suit){
       add(k*9,55,42,11,3.5,3,'ebony',-k*.29)
       for(let j=0;j<3;j++)add(k*(13+j*7),27+j*2,31-2*j,2.1,7,2,'amber',k*.26)
     }
-    add(0,29,32,7,9,3,'amber')
+    add(0,29,32,8,10,3,'amber')
+    add(0,29,36,4,6,2,'lacquer')
+    for(const k of [-1,1]){
+      add(k*24,51,39,9,2,2,'ebony',k*.51)
+      add(k*9,49,38,5,1.3,2,'ebony',-k*.28)
+      add(k*12,89,25,11,2,2,'amber',-k*.22)
+    }
     add(0,51,42,4,1.4,1,'lacquer')
     return pieces
   }
@@ -44,30 +94,75 @@ function sculpt(kind,suit){
   for(const k of [-1,1]){
     add(k*18,15,16,13,10,12,fur)
     add(k*29,cat&&k===1?57:33,20,10,16,10,fur,k*.25)
-    if(bear){
+    if(bear||tanuki){
       add(k*27,85,-6,15,15,9,fur)
       add(k*27,86,-3,9,8,5,'pink')
-    }else{
+    }else if(fox){
+      add(k*26,84,-5,12,21,9,'cream',-k*.42)
+      add(k*28,88,1,7,13,5,'lacquer',-k*.42)
+    }else if(!frog){
       add(k*21,rabbit?86:84,-8,rabbit?9:11,rabbit?24:17,10,fur,-k*.24)
       add(k*22,rabbit?89:86,-4,rabbit?5:7,rabbit?16:10,4,'pink',-k*.24)
     }
   }
-  add(0,46,8,32,7,25,'lacquer')
+  add(0,43,8,31,6,24,frog?'cobalt':'lacquer')
+  for(const k of [-1,1])for(let j=0;j<3;j++)add(k*17+(j-1)*5,14,28,1.35,2.4,1,'#62274088')
+  if(frog){
+    add(0,65,1,42,26,25,fur)
+    add(0,55,17,37,15,12,'cream')
+    for(const k of [-1,1]){
+      add(k*21,83,1,18,18,13,fur)
+      add(k*21,83,14,14,14,7,'cream')
+      eye(k*21,83,21,8,10)
+      add(k*30,61,23,6,4,1,'pink')
+      add(k*11,59,31,12,1.6,1,'ebony',k*.18)
+      add(k*5,68,27,1.2,2,1,'pine')
+      for(let i=0;i<3;i++)add(k*24+i*4,26,30,3,3,3,'lime')
+    }
+    bell(0,36,30,8)
+    return pieces
+  }
   add(0,65,2,36,30,29,fur)
+  if(tanuki){
+    for(const k of [-1,1]){
+      add(k*16,68,25,16,11,6,'chestnut',-k*.25)
+      add(k*14,69,30,7,8.8,3,'cream')
+      add(k*26,58,26,6,3.1,2,'cream',k*.43)
+    }
+    add(6,94,13,13,6,5,'lime',.37)
+    add(1,92,19,14,1,1,'pine',.37)
+  }
+  if(fox){
+    for(const k of [-1,1]){
+      add(k*20,80,24,14,2.3,3,'lacquer',k*.48)
+      add(k*14,78,25,9,1.9,3,'lacquer',k*.43)
+      add(k*25,57,25,11,2.5,2,'lacquer',k*.38)
+      add(k*24,52,24,8,1.5,2,'lacquer',k*.32)
+      add(k*2,85,26,2.3,6,2,'lacquer',k*.39)
+      add(k*21,71,31,7,1.5,1,'ebony',k*.29)
+    }
+    petal(-28,86,24,5.2)
+  }
   if(cat){
-    add(-12,84,22,9,6,4,'apricot',.5)
+    add(-13,84,22,10,6,4,'apricot',.5)
+    add(17,86,20,8,4,4,'ebony',-.36)
+    for(let i=0;i<3;i++)add(25+i*4,61,31,1,3,1,'#74303480')
+    add(-17,31,29,8,14,4,'amber',-.31)
+    for(let i=0;i<4;i++)add(-19+i*1.35,24+i*4,34,4,.95,1,'apricot',-.31)
     for(const k of [-1,1])for(const j of [0,1])add(k*30,62+j*4,22,7,.78,1,'ebony',k*j*.2)
   }
   add(0,57,27,14,9,6,'cream')
   for(const k of [-1,1]){
-    add(k*14,68,29,4.3,6,3,'ebony')
-    add(k*14-1,70,32,1.6,1.7,1,'#ffffff')
-    add(k*22,59,24,5,2.7,2,'pink')
+    eye(k*14,68,tanuki?34:29,fox?4:5.4,fox?5.1:6.8)
+    if(!fox)add(k*22,59,27,5,2.7,2,'pink')
     add(k*3,55,34,3.7,1.1,1,'ebony',k*.31)
   }
   add(0,61,33,4,2.7,2,rabbit?'pink':'ebony')
-  add(0,39,34,7.5,7.5,7.5,'amber')
-  add(0,37,41,2.2,2.4,1,'ebony')
+  if(rabbit)petal(-22,88,13,5.2)
+  if(bear){
+    for(const k of [-1,1])add(k*9,38,30,11,7,4,'lacquer',k*.17)
+  }
+  bell(0,37,34,7.5)
   return pieces
 }
 
@@ -114,7 +209,12 @@ function render(c,o){
     c.fillStyle=colors?radial(c,x-rx*.32,y-ry*.45,rx*1.52,...colors):col
     c.fill()
     if(rx>5){
-      c.strokeStyle='#35152488';c.lineWidth=rx>12?1.5:.78;c.stroke()
+      c.strokeStyle='#35152488';c.lineWidth=rx>12?1.3:.78;c.stroke()
+    }
+    if(ry>8&&colors){
+      // A key light catches glossy lacquer. Correct for the projected ellipse angle.
+      c.beginPath();c.ellipse(x,y,rx*.91,ry*.91,a,-2.35-a,-1.81-a)
+      c.strokeStyle='#fffadc82';c.lineWidth=1.8;c.stroke()
     }
   }
 }
@@ -139,10 +239,10 @@ function inside(p,x,y){
 }
 const gravity=1250
 function prize(i){
-  const row=Math.floor(i/6),kind=[0,3,1,2,3,0,2,0,3,1,0,2,3,2,0,3,1,3][i]
-  const body=['pine','lacquer','pink','cobalt','pine','lacquer'][i%6]
+  const row=Math.floor(i/6),kind=[0,3,5,7,4,6,2,1,4,3,0,5,7,6,0,5,1,3][i]
+  const body=['pine','lacquer','violet','cobalt','pink','lacquer','cobalt','pink','pine','amber','lacquer','pine','violet','pine','amber','cobalt','violet','lacquer'][i]
   const base=kind===3?19:17,center=kind===3?50:52
-  const o={row,x:(i%6-2.5)*119,y:levels[row],z:0,base,center,
+  const o={row,slide:0,x:(i%6-2.5)*119,y:levels[row],z:0,base,center,
     mass:[1.27,1.08,.88][row],inertia:center**2+base**2+815,
     critical:atan2(base,center),pieces:sculpt(kind,body),
     angle:0,omega:0,yaw:0,twist:0,roll:0,sway:0,hop:0,v:0,
@@ -206,6 +306,12 @@ function shelf(c,row){
     const p=project(i*59.5,y,-65)
     circle(c,p.x,p.y,43,'#b43f2e97','#f4d58b',1,4)
   }
+  if(row===0){
+    for(const d of [-13,-5]){
+      line(c,111,a.y+d,849,a.y+d,ink,6)
+      line(c,111,a.y+d-1,849,a.y+d-1,'#d89b72',2)
+    }
+  }
   wood(c,a.x,a.y,b.x-a.x,bottom.y-a.y)
   line(c,a.x,a.y,b.x,b.y,'#fff0ad',3)
   for(let i=0;i<24;i++){
@@ -216,6 +322,105 @@ function shelf(c,row){
   box(c,18,a.y-51,78,44,9,'#221332f7',gold,1.8)
   label(c,values[row]+'点',57,a.y-28,23,gold)
 }
+// Preview the same torque and inertia as an actual shot. No screen-space
+// threshold can account for the extra momentum of a second hit while rocking.
+function predictsFall(hit){
+  if(!hit)return false
+  const body={...hit.o}
+  impulse(body,hit)
+  for(let i=0;i<240&&body.awake;i++){
+    step(body,1/180)
+    if(body.tipped)return true
+  }
+  return false
+}
+
+function scope(c,x,y,focus,active,canTip,prizes,side){
+  const X=x+side*160,Y=clamp(y-51,144,419)
+  const col=focus?(canTip?mint:'#ff9571'):gold
+  line(c,x,y,X,Y,'#291931a6',4)
+  line(c,x,y,X,Y,col,1.8)
+  shadow(c,X+4,Y+17,92,73)
+  circle(c,X,Y,77,radial(c,X-32,Y-33,134,white,gold,'#98533a','#ffdfaf'),ink,3)
+  circle(c,X,Y,70,radial(c,X,Y,82,'#5f3768','#21152f','#090819'),ink,3)
+  c.save();c.clip()
+  c.save()
+  c.translate(X,Y);c.scale(1.92,1.92)
+  c.translate(-x,-y)
+  for(const o of prizes){
+    if(o.tipped||abs(o.x+o.slide+480-x)>94||abs(250-o.y-y)>100)continue
+    c.save();c.translate(o.slide,0);render(c,o);c.restore()
+  }
+  c.restore()
+  circle(c,X,Y,69,radial(c,X,Y,70,'#18265100','#1b283800','#28102855'))
+  for(let i=0;i<32;i++){
+    const a=tau*i/32,r=i%4?63:58
+    line(c,X+cos(a)*68,Y+sin(a)*68,X+cos(a)*r,Y+sin(a)*r,white,i%4?1:3)
+  }
+  c.restore()
+  crosshair(c,X,Y,30,col)
+  box(c,X-73,Y+56,146,38,14,'#150d26f5',col,2.5)
+  const text=!focus?'景品を狙う':canTip?(values[focus.o.row]+(active?30:0))+' 点！':'もっと上！'
+  label(c,text,X,Y+76,24,col)
+}
+function spotlight(c,p,t){
+  const x=p.x,y=p.y
+  const s=.5+.5*sin(t*6)
+  circle(c,x,y-55,87,radial(c,x,y-55,87,'#fff5bd','#ffb636c4','#ff822400'))
+  path(c,[[x-31,y-114],[x+31,y-114],[x+57,y],[x-57,y]],grad(c,y-114,y,'#fff5b45c','#ffe07824','#ffe0785e'))
+  circle(c,x,y-1,54,null,gold,3,8)
+  for(let i=0;i<12;i++){
+    const a=t*1.8+tau*i/12
+    star(c,x+cos(a)*52,y-55+sin(a)*51,6+4*cos(t*6+i),i%2?white:gold,a)
+  }
+  box(c,x-36,y-125,72,25,12,'#ad2638',s>.5?gold:white,2)
+  label(c,'＋30',x,y-112,20,white)
+}
+function fireworks(c,p,t){
+  for(let i=0;i<2;i++){
+    const x=p.x+i*43-17,y=p.y-68-i*22
+    const q=t-i*.14
+    if(q<0||q>.75)continue
+    c.save();c.globalAlpha=clamp(1.45-q*1.9)
+    for(let k=0;k<24;k++){
+      const a=k*tau/24,r=(1-exp(-5*q))*(k%2?87:54)
+      const u=x+r*cos(a),v=y+r*sin(a)+80*q*q
+      const col=[gold,'#ff8885',white,mint][k%4]
+      line(c,u-cos(a)*19,v-sin(a)*19-10*q,u,v,col,2.4)
+      star(c,u,v,5,col,a)
+    }
+    c.restore()
+  }
+}
+function noren(c){
+  for(let j=0;j<6;j++){
+    const x=108+j*124
+    c.save()
+    box(c,x,64,124,431,6,side(c,x,x+124,'#160f2a','#34204c','#4b2253','#35183d','#180f22'))
+    c.clip()
+    for(let y=63;y<514;y+=38)for(let k=0;k<4;k++){
+      const u=x+k*39-((y-63)/38%2)*19
+      for(let r=1;r<=3;r++)circle(c,u,y,r*6,null,'#ffce8922',1.3,r*6)
+    }
+    for(let y=89;y<510;y+=142){
+      circle(c,x+62,y+52,65,radial(c,x+62,y+40,73,'#ffb67994','#ff778533','#ff973600'))
+    }
+    c.restore()
+    for(const d of [6,119])line(c,x+d,68,x+d,482,'#ffd68640',2)
+  }
+  for(const x of [51,909]){
+    for(const y of [340,423]){
+      stamp(c,x,y,()=>{
+        for(let k=0;k<5;k++){
+          stamp(c,0,0,()=>{
+            path(c,[[0,0],[-9,-3,-14,-14,-4,-18],[0,-15],[4,-18],[15,-14,8,-3,0,0]],'#ffad7765','#ffef9d88',.95)
+          },k*tau/5)
+        }
+        circle(c,0,0,3,'#ffe390')
+      },y,.75)
+    }
+  }
+}
 function gun(c,x,y,q){
   const kick=35*(1-clamp(q*4.8))
   stamp(c,480,678,()=>{
@@ -224,30 +429,47 @@ function gun(c,x,y,q){
     for(const d of [-192,-176,-116]){
       box(c,-23,d+kick,46,10,4,side(c,-22,22,'#723132',gold,'#9e4f29'),ink,1.5)
     }
+    for(let j=0;j<6;j++)line(c,-25,-79+kick+j*8,25,-79+kick+j*8,'#511c2d87',2)
+    box(c,-5,-198+kick,10,11,2,gold,ink,2)
+    for(const d of [-164,-158,-137,-131])line(c,-17,d+kick,17,d+kick,'#51253291',2)
+    line(c,-12,-164+kick,-12,-119+kick,'#fffac8a3',3)
     if(q<.12)star(c,0,-198+kick,51*(1-q/.12),gold,0,8)
   },atan2(x-480,740-y))
 }
 export function shoot(g){
   const room=cache(c=>{
     booth(c,'#3c1b40')
-    for(let j=0;j<14;j++){
-      const x=117+j*50
-      box(c,x,68,48,418,7,side(c,x,x+48,'#562134','#86323e','#65212f'))
-      for(let i=0;i<11;i++)star(c,x+24,87+i*37,8,'#ffb57627',.3,5)
-    }
+    noren(c)
     for(let i=0;i<3;i++)shelf(c,i)
   })
   const prizes=Array.from({length:18},(_,i)=>prize(i))
   let x=480,y=290,held=false,fired=-10,shots=6,hits=0,clock=0,shot=null,ended=false
-  let hint='',hintAt=-9
+  let hint='',hintAt=-9,bonusHits=0,lensSide=1
+  // Move to another prize every 2.6 seconds. Freeze the award on the last
+  // rendered frame before release, even if the cork lands after the change.
+  let bonusPrizes=[]
+  function pickLights(t){
+    const slot=Math.floor(t/2.6)
+    bonusPrizes=[]
+    for(const row of [1,2]){
+      for(let i=0;i<6;i++){
+        const o=prizes[6*row+((row===1?slot:5-slot%6)+i)%6]
+        if(!o.tipped){
+          bonusPrizes.push(o)
+          break
+        }
+      }
+    }
+  }
   function query(x,y){
     for(const o of prizes){
-      if(o.tipped||abs(o.x+480-x)>90)continue
+      const localX=x-o.slide
+      if(o.tipped||abs(o.x+480-localX)>90)continue
       for(let i=o.shapes.length-1;i>=0;i--){
         const p=o.shapes[i]
-        if(!inside(p,x,y))continue
+        if(!inside(p,localX,y))continue
         const height=(300-y)/(p.scale*C)+o.z*S/C-o.y
-        return {o,height,dx:(x-480)/p.scale-o.x,slope:(S+(y-300)*C/F)/(C-(y-300)*S/F)}
+        return {o,height,dx:(localX-480)/p.scale-o.x,slope:(S+(y-300)*C/F)/(C-(y-300)*S/F)}
       }
     }
     return null
@@ -261,7 +483,7 @@ export function shoot(g){
     const o=hit.o
     if(o.tipped)return
     impulse(o,hit)
-    o.hitAt=t
+    o.hitAt=t;o.bonus=shot.bonus
     g.sfx('hit')
   }
   function advance(t){
@@ -279,7 +501,10 @@ export function shoot(g){
         step(o,h)
         if(o.tipped&&!tipped){
           hits++
-          g.gain(o.x+480,247-o.y,values[o.row]+(hits===6?30:0),t)
+          const reward=values[o.row]+(hits===6?30:0)+(o.bonus?30:0)
+          o.tippedAt=t
+          if(o.bonus)bonusHits++
+          g.gain(o.x+o.slide+480,247-o.y,reward,t,o.bonus?'大当り +'+reward:null)
           g.sfx('bell')
         }
         if(!o.awake)o.shapes=pose(o)
@@ -289,41 +514,69 @@ export function shoot(g){
     for(const o of prizes){
       if(o.awake&&!o.dropped)o.shapes=pose(o)
       if(!o.tipped&&o.hitAt>0&&t-o.hitAt>.22&&o.omega<=0&&o.angle<o.critical){
-        g.gain(o.x+480,248-o.y,0,t,'ぐらっ')
+        g.gain(o.x+o.slide+480,248-o.y,0,t,'ぐらっ')
         hintAt=t;hint='惜しい！ もっと上を狙おう';o.hitAt=-10
       }
     }
     if(!shots&&!ended&&t-fired>.75&&prizes.every(o=>!o.awake||o.dropped)){
-      ended=true;g.end(t,hits===6?'全部倒した！ ボーナス30点':hits+' 個の景品を倒した！',.72)
+      ended=true
+      const text=hits===6?'全部倒した！ +30点':hits+' 個の景品を倒した！'
+      g.end(t,text+(bonusHits?'　大当り ×'+bonusHits:''),.72)
     }
   }
   return {
     pointer(kind,px,py,t){
       if(kind==='cancel'){held=false;return}
       x=px;y=py
-      if(!shots||t-fired<.44)return
-      if(kind==='down')held=true
+      if(!shots)return
+      if(kind==='down'){held=true;lensSide=x>480?-1:1}
       if(kind!=='up'||!held)return
-      held=false;shots--;fired=t;hintAt=-9
+      held=false
+      if(t-fired<.44){
+        hintAt=t;hint='次のコルクを準備中！';return
+      }
+      shots--;fired=t;hintAt=-9
       const hit=query(x,y),a=atan2(x-480,740-y)
-      shot={x,y,hit,impacted:false,fromX:480+sin(a)*196,fromY:678-cos(a)*196}
+      shot={x,y,hit,bonus:hit&&bonusPrizes.includes(hit.o),impacted:false,fromX:480+sin(a)*196,fromY:678-cos(a)*196}
       g.sfx('shot')
     },
     draw(c,t){
       advance(t);room(c)
-      const focus=query(x,y)
+      if(shots){
+        pickLights(t)
+        // A single motor carries the heavy prizes. One screen-space transform
+        // moves the cached toy, gun sight, hit geometry and lens together.
+        const slide=Math.round(16*sin(t*1.62))
+        for(const o of prizes)if(!o.row&&!o.tipped)o.slide=slide
+      }
+      const focus=query(x,y),canTip=focus&&shots&&predictsFall(focus)
       for(const o of prizes){
         if(o.dropped)continue
         const p=project(o.x,o.y,o.z)
-        shadow(c,p.x,p.y,52,10)
         c.save()
+        c.translate(o.slide,0)
+        shadow(c,p.x,p.y,52,10)
+        if(o.row===0&&!o.tipped){
+          circle(c,p.x,p.y+2,46,'#502537','#190d2a',2,7)
+          circle(c,p.x,p.y,45,grad(c,p.y-7,p.y+7,'#e4644c','#9a1e31'),gold,1.25,6)
+          for(const d of [-1,1])ball(c,p.x+d*27,p.y+6,4,'#f5cc59','#874124')
+        }
         if(o.tipped){
           c.globalAlpha=clamp(1+o.hop/92)
           c.beginPath();c.rect(0,0,960,project(0,o.y,59).y);c.clip()
         }
-        if(focus?.o===o&&shots>0)circle(c,p.x,p.y-54,80,radial(c,p.x,p.y-54,80,'#ffe27cca','#ffc65900'))
+        if(!o.tipped&&bonusPrizes.includes(o)&&shots)spotlight(c,p,t)
+        if(focus?.o===o&&shots>0){
+          circle(c,p.x,p.y-54,74,radial(c,p.x,p.y-54,74,canTip?'#adfff3e6':'#ffc575c2','#ffc65900'))
+          circle(c,p.x,p.y,45,null,canTip?mint:gold,3,7)
+        }
         drawToy(c,o)
         c.restore()
+      }
+      for(const o of prizes)if(o.tipped&&t-o.tippedAt<1){
+        const p=project(o.x,o.y,0)
+        p.x+=o.slide
+        fireworks(c,p,t-o.tippedAt)
       }
       const q=t-fired
       gun(c,x,y,q)
@@ -349,14 +602,38 @@ export function shoot(g){
           circle(c,8,0,4,'#ffe7ad','#a55a3c',1,7)
         },v*15,1+v*.58)
       }
-      box(c,351,10,258,51,16,'#151028ed','#ffdf9977',2)
+      if(shot&&q<.5){
+        c.save()
+        for(let i=0;i<5;i++){
+          const u=shot.fromX+sin(2*i)*q*86,v=shot.fromY-q*(100+i*32),r=5+q*(28+4*i)
+          c.globalAlpha=.76*clamp(1-2*q)
+          circle(c,u,v,r,radial(c,u,v,r,'#fcf7df90','#ffffff00'))
+        }
+        c.restore()
+      }
+      box(c,267,10,426,51,15,grad(c,10,61,'#3e233a','#17142bef'),'#f8ce81',2)
       for(let i=0;i<6;i++){
-        const X=390+i*36
-        if(i<shots)ball(c,X,35,11,'#ffc271','#8c4729')
+        const X=301+i*36
+        if(i<shots)stamp(c,X,35,()=>{
+          box(c,-10,-11,20,23,4,side(c,-10,10,'#8c4936','#fff2b5','#eba455','#9c4829'),ink,2)
+          circle(c,0,-10,10,'#ffd88c','#7d452b',1,4)
+          line(c,-7,4,7,4,'#a4512980',2)
+          for(let j=0;j<5;j++)circle(c,5*cos(3*j),6*sin(j),1.1,'#9c48299a')
+        },.18)
         else circle(c,X,35,10,null,'#fff4aa70',2)
       }
-      if(shots>0)crosshair(c,x,y,held?27:22,focus&&focus.height>72?mint:gold)
-      const msg=t-hintAt<1.2?hint:held?'狙いを合わせて離すと発射！':'頭を狙って倒そう　上段は重いけど高得点！'
+      line(c,515,23,515,49,'#fbd58580',2)
+      label(c,hits+' 個 獲得',606,37,25,gold)
+      if(shots>0){
+        if(held){
+          if(x>706)lensSide=-1
+          if(x<254)lensSide=1
+          scope(c,x,y,focus,bonusPrizes.includes(focus?.o),canTip,prizes,lensSide)
+        }
+        crosshair(c,x,y,held?27:22,canTip?mint:gold)
+      }
+      const msg=held?(!focus?'景品の頭へ動かそう':canTip?'緑で離すと発射！':'揺れるだけかも。もう少し上！'):
+        t-hintAt<1.2?hint:hits&&t%8>4?'動く上段は115点！ 頭の中央を狙おう':'長押しで拡大、緑で離す　光る景品は＋30点'
       return ['残り '+shots+' 発',msg]
     }
   }

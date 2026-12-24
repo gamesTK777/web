@@ -139,7 +139,7 @@ function starSprite(hex){
   oval(c,20,20,2.4,2.4,'#fffdf1')
   return c.canvas
 }
-function fireworks({sfx,finish}){
+function fireworks({sfx,finish,hint}){
   const sky=surface(),water=surface(960,436),trails=surface(960,437),haze=surface(192,88),rnd=seeded(386)
   const light=colors.map(starSprite)
   const flights=[],particles=[],puffs=[]
@@ -394,6 +394,7 @@ function fireworks({sfx,finish}){
     text(c,24,578,(current?shot+1:shot)+' 発目 / 全8発',28,'#ffe6b3',undefined,'left')
     text(c,936,578,points+' pt',32,'#ffe4a1',undefined,'right')
     text(c,480,578,message,30,hue)
+    hint?.(message,'大輪 '+perfect+' / 8 発　'+points+' pt')
   }
   return {
     pointer(kind,x,y,t){
@@ -665,7 +666,7 @@ function dancer(c,x,y,scale,phase,idx,back,heads){
   if(!back){arm(-1);arm(1)}
   c.restore()
 }
-function dance({sfx,finish,liveStage=false}){
+function dance({sfx,finish,hint,liveStage=false}){
   const square=liveStage?null:surface()
   if(square)yagura(square)
   const heads=liveStage?null:Array.from({length:5},(_,i)=>[portrait(i,false),portrait(i,true)])
@@ -693,7 +694,7 @@ function dance({sfx,finish,liveStage=false}){
     }
   }
   const notes=Array.from({length:12},(_,i)=>({t:beat*(4+i*2),points:0}))
-  let done=false,points=60,lastHit=-1,call='',lastTouch=-1
+  let done=false,points=60,lastHit=-1,call='',lastTouch=-1,streak=0,high=0,previous=-2
   return {
     pointer(kind,x,y,t){
       if(done||kind!=='down'||t-lastTouch<.15)return
@@ -702,6 +703,9 @@ function dance({sfx,finish,liveStage=false}){
       if(!n||n.points)return
       const exact=Math.abs(n.t-t)<.125
       n.points=exact?20:10
+      const hitIndex=notes.indexOf(n)
+      streak=previous===hitIndex-1?streak+1:1
+      previous=hitIndex;high=Math.max(high,streak)
       points+=n.points
       call=exact?'あっぱれ！ ＋20':'いいね！ ＋10'
       lastHit=t
@@ -756,12 +760,30 @@ function dance({sfx,finish,liveStage=false}){
         text(c,480,y+39,call,31,'#ffdc74')
         c.globalAlpha=1
       }
+      // A pair of small paper streamers for every third consecutive clap.
+      // Bounded to a single beat and away from the concentric timing cue.
+      const life=t-lastHit
+      if(streak&&streak%3===0&&life<1.1){
+        c.save()
+        c.globalAlpha=clamp(2-life*1.86)
+        for(let j=0;j<48;j++){
+          const s=j%2?1:-1,u=life*(.78+(j%7)*.05),a=j*2.4
+          c.save()
+          c.translate(480+s*(413-u*(78+155*Math.cos(a))),350-u*(720+151*Math.sin(a))+770*u*u)
+          c.rotate(a+u*7)
+          rect(c,0,0,12*Math.cos(a+u*4),6,['#ff808b','#ffa75b','#ffe686','#8cfff2'][j%4])
+          c.restore()
+        }
+        text(c,480,60,streak+' 連続！',31,'#ffdf89')
+        c.restore()
+      }
       const caption=t<1.7?'太鼓と輪が重なったらタップ':t<15.97?'音頭に合わせて手拍子！':'ご参加ありがとう！'
+      hint?.(life<.58?call:caption,'手拍子 '+count+' / 12 回　'+points+' pt')
       hud(c,'成功 '+count+' / 12',points+' pt',caption)
       c.restore()
       if(t>=shows.bon.duration){
         done=true
-        finish(points,'手拍子 '+count+' / 12 回成功')
+        finish(points,'手拍子 '+count+' / 12 回成功　最高 '+high+' 連続')
       }
     }
   }

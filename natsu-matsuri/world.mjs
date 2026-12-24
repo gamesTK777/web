@@ -1,8 +1,9 @@
 import * as T from './vendor/three.module.min.js'
 import {booths,lane,lookup} from './festival.mjs'
 import {rand,texture,shade,haze,lamp,wood,sign,runner,ticket,sky,pavement,tree} from './materials.mjs'
-import {makeDancers} from './dance.mjs?v=5'
-import {pond} from './shoal.mjs'
+import {makeDancers} from './dance.mjs?v=7'
+import {pond} from './shoal.mjs?v=7'
+import {evening} from './evening.mjs?v=7'
 import {stockroom} from './stalls.mjs'
 import {createNight} from './night.mjs?v=5'
 
@@ -27,7 +28,16 @@ function build(scene){
     haze(c,64,64,38,38,'#ff933b72')
     haze(c,64,64,24,24,'#ffcf8578')
   })
-  const flame=new T.SpriteMaterial({map:sprite,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.77})
+  // The lanterns share one camera-facing instanced quad. Their additive glow
+  // doesn't require a separate sorted transparent draw for each light.
+  const lamps=[]
+  const flame=new T.MeshBasicMaterial({map:sprite,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.77})
+  flame.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`
+      vec4 mvPosition = modelViewMatrix * instanceMatrix[3];
+      mvPosition.xy += position.xy * length(instanceMatrix[0].xyz);
+      gl_Position = projectionMatrix * mvPosition;`)
+  }
   const cloth=[runner('#24376a'),runner('#bd2c1c'),runner('#136450')]
   function paint(color){
     if(typeof color!=='string')return color
@@ -55,8 +65,8 @@ function build(scene){
   function light(g,x,y,z,w,red){
     part(g,shadeGeo,paper[+red],x,y,z,w,w*1.30,w)
     for(const f of [-1,1])part(g,rod,'#27121b',x,y+f*w*.58,z,w*.54,w*.13,w*.54)
-    const gl=new T.Sprite(flame)
-    gl.position.set(x,y,z);gl.scale.setScalar(w*3.3);g.add(gl)
+    const gl=new T.Object3D()
+    gl.position.set(x,y,z);gl.scale.setScalar(w*3.3);g.add(gl);lamps.push(gl)
   }
   function rope(a,b,n,sag,size){
     let last=a
@@ -139,8 +149,8 @@ function build(scene){
         part(g,bulb,(i*j)%3?'#ed942a':'#ecae53',x,1.106,z,.16,.14,.16)
         if(i<2){
           part(g,bulb,'#8e321c',x,1.143,z,.142,.074,.142)
-          for(const d of [-1,1])part(g,bulb,ivory,x+.018*d,1.17,z,.017,.013,.101,0,.57,d*.241)
-          part(g,bulb,'#548234',x-.012,1.181,z,.032,.012,.022)
+          for(const d of [-1,0,1])part(g,bulb,ivory,x+.034*d,1.179-.006*Math.abs(d),z,.012,.009,.095,0,.49,d*.24)
+          for(let d=0;d<5;d++)box(g,d%3?'#498b36':'#d29259',x+.037*Math.sin(d*1.8),1.182-.011*(Math.sin(d*1.8)**2+Math.cos(d*7)**2),z+.04*Math.cos(d*7),.008,.004,.017,0,d,d*.1)
         }
       }
       for(let i=0;i<3;i++){
@@ -302,11 +312,9 @@ function build(scene){
     scene.add(mesh)
   }
   // Non-rendered interaction volumes are kept outside the renderer.
-  base.traverse(o=>{if(o.isSprite){
-    const gl=o.clone()
-    gl.position.copy(o.getWorldPosition(new T.Vector3()))
-    scene.add(gl)
-  }})
+  const glow=new T.InstancedMesh(plane,flame,lamps.length)
+  lamps.forEach((light,i)=>glow.setMatrixAt(i,light.matrixWorld))
+  scene.add(glow)
   return clickable
 }
 
@@ -321,9 +329,9 @@ export async function createWorld(canvas){
   const sun=new T.DirectionalLight(0xffd297,2.1)
   sun.position.set(5,10,6);scene.add(sun)
   const places=build(scene),swim=pond(scene,lookup('goldfish'))
-  const dance=makeDancers(scene),night=createNight(scene)
+  const dance=makeDancers(scene,camera),night=createNight(scene),air=evening(scene)
   const ray=new T.Raycaster()
-  let x,z,yaw,pitch,bob,walk,aim,clock=0
+  let greetedAt=0,x,z,yaw,pitch,bob,walk,aim,clock=0
   function reset(){x=0;z=6.25;yaw=0;pitch=.037;walk=0;bob=0;aim=null}
   reset()
   let width=0,height=0,fieldFov=65
@@ -344,7 +352,7 @@ export async function createWorld(canvas){
     camera.position.set(x,1.56+bob,z)
     camera.rotation.set(pitch,-yaw,0,'YXZ')
     if(z>-9)swim(clock)
-    dance(clock);night(clock);renderer.render(scene,camera)
+    dance(clock);night(clock);air(clock);renderer.render(scene,camera)
   }
   // Off-axis projection keeps the counter and the host in the part of the
   // screen not covered by the receipt. Never move the walking camera state.
@@ -368,17 +376,18 @@ export async function createWorld(canvas){
     }else{
       const pan=.19*Math.sin(t*.5)
       camera.position.set(b.x-b.side*1.83,1.59,b.z+pan+.072)
-      camera.lookAt(b.x,1.403,b.z)
-      const visible=Math.max(1.21,1.38*rh/rw)
+      camera.lookAt(b.x,1.435,b.z)
+      const visible=Math.max(1.14,1.35*rh/rw)
       field=2*Math.atan(visible/(2*2.29))*180/PI
     }
     camera.fov=field
     camera.near=id==='bon'?2.6:.045
     camera.setViewOffset(rw,rh,-rect.left,-rect.top,width,height)
     if(id==='goldfish')swim(clock)
-    dance(t);night(clock);renderer.render(scene,camera)
+    dance(t,id,clock-greetedAt);night(clock);air(clock);renderer.render(scene,camera)
   }
   function visit(id){
+    greetedAt=clock
     const b=lookup(id)
     if(b.kind==='show'){
       x=id==='bon'?0:2.1;z=id==='bon'?-26.17:-27.81;pitch=id==='bon'?.085:.14
