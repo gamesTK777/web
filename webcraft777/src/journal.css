@@ -1,0 +1,149 @@
+/* The journal uses the same pine and warm paper as the inventory. */
+#game[data-screen=journal] .overlay {background:#0a252977;backdrop-filter:blur(4px)}
+#game[data-screen=journal] .panel {
+  background:#f9f6e8; border:1px solid #fff7d9; border-radius:18px;
+  width:min(990px,100%); padding:0; overscroll-behavior:contain;
+}
+.book-nav,.book-nav nav,.star-title,.atlas-heading,.pin-line,.camp-actions,.weather-row,.build-intro {
+  display:flex;align-items:center;justify-content:space-between;gap:8px
+}
+.book-nav {
+  position:sticky;top:0;z-index:1;background:linear-gradient(106deg,#103b35,#24574a);
+  padding:13px 22px;box-shadow:0 3px 10px #1836301a
+}
+.book-nav b {font-size:1.34rem;letter-spacing:.05em;color:#fffbe3}
+.book-nav b:before {content:'✦';color:#ffca64;margin-right:9px}
+.book-nav button {color:#fff6d9;background:#113b3499;border:1px solid #d6d6ad61}
+.book-nav button[aria-pressed=true],.book-nav button:hover:enabled {color:#163832;background:#ffda87;border-color:#ffdf9c}
+.book-body {padding:clamp(12px,2vw,25px)}
+.book-body button {border-radius:9px}
+.atlas-grid {display:grid;grid-template-columns:minmax(0,1.04fr) minmax(320px,1fr);gap:clamp(18px,3vw,44px)}
+.atlas-grid>section:first-child {justify-self:center;width:100%;max-width:max(310px,100dvh - 235px)}
+.atlas-heading,.atlas-grid small {color:#587064;font-size:.84rem;font-variant-numeric:tabular-nums}
+.atlas-heading strong,.star-title strong {color:#154940;font-size:1.12rem}
+.star-title b,.book-stats {padding:5px 13px;border-radius:12px;color:#235947;background:#dbead2}
+.atlas-grid .atlas-surface {position:relative;margin:12px 0 6px}
+#atlas-canvas {display:block;width:100%;aspect-ratio:1;cursor:crosshair;border:4px solid #fefbf0;border-radius:11px;
+  box-shadow:0 0 0 1px #d0c9b2,0 5px 12px #5337141f;touch-action:manipulation}
+.atlas-surface span {position:absolute;top:10px;right:12px;background:#153c37df;color:#fff3bc;
+  border-radius:6px;padding:5px 8px;font-weight:bold;pointer-events:none;font-size:.8rem}
+.star-list {display:grid;gap:8px}
+.star-list button {display:flex;align-items:center;gap:10px;padding:8px 13px;min-height:49px;text-align:left}
+.star-list button i {color:#204039;display:grid;place-items:center;width:29px;height:29px;border-radius:50%;font-style:normal;font-size:1.1rem;flex:none}
+.star-list small {margin-left:auto;color:#476459;font-weight:700;white-space:nowrap}
+.pin-line {margin:8px 0;color:#426055;font-size:.88rem;font-weight:700}
+.pin-line button {font-size:.81rem;padding:6px 4px;border:none;background:transparent;text-decoration:underline}
+.camp-actions {margin-bottom:12px}
+.camp-actions button {flex:1;padding:6px 3px;font-size:.92rem}
+.camp-actions button:last-child:enabled,.weather-row button[aria-pressed=true] {background:#20584c;color:#fff8dc}
+.weather-row {border-top:1px dashed #c3c8aa;padding-top:9px;margin-top:10px}
+.weather-row b {font-size:.9rem;margin-right:auto}
+.weather-row button {padding:5px 12px;min-width:49px;font-size:.9rem}
+.book-body .build-intro {line-height:1.6;font-size:.93rem;margin-bottom:13px}
+.build-intro button {padding:5px 11px;flex:none;font-size:.88rem}
+.designs {display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.designs button {display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;white-space:normal;background:#fffef5;
+  border:1px solid #c6cbb4;padding:10px 12px;box-shadow:0 2px #736d4614;transition:background .15s,border-color .15s}
+.designs button:hover:enabled {border-color:#497a66;background:#f2f7e0}
+.designs img {width:100%;height:130px;object-fit:contain;background:linear-gradient(161deg,#dcece3,#e5ebd2);border-radius:7px}
+.designs strong {font-size:1.02rem}
+.designs button>span,.designs small {font-size:.78rem;line-height:1.44;color:#53665b;font-weight:550}
+.designs .bill {display:flex;flex-wrap:wrap;gap:3px;padding-block:2px}
+.designs .bill small {font-size:.72rem;background:#e4edde;padding:2px 5px;border-radius:4px}
+.designs .bill .short {color:#934633;background:#fae6d4}
+.designs b {margin-top:auto;color:#266254;font-size:.88rem}
+.lessons {display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+.lessons section {background:#fffdf4;border-radius:12px;padding:17px;display:flex;gap:14px;border:1px solid #d7d5bd}
+.lessons img {image-rendering:pixelated}
+.lessons section p {font-size:.89rem;line-height:1.6;margin:5px 0 0;color:#546451}
+.book-stats {font-size:.95rem;font-weight:bold;padding:10px 16px}
+#game:not([data-online]) #hud-bar {padding:5px;border-radius:11px;background:#0c2926ce;box-shadow:0 3px 14px #0a242334;border:1px solid #fff2c855;gap:3px}
+#game:not([data-online]) #hud-bar .slot {border-color:#ffffff38;background:#355347ac;box-shadow:inset 0 0 0 2px #051d1c38}
+#game:not([data-online]) #hud-bar .slot.selected {border-color:#ffe19a;background:#7f6939;border-radius:7px;box-shadow:inset 0 0 0 2px #886137,0 0 9px #efc96466}
+#hud #book-open,#hud #designs-open {color:#ffe8a9;border-color:#efcc7899}
+#hud #designs-open[data-building=true] {background:#984833;color:white}
+#mode-tag[data-info]:after {content:attr(data-info);color:#ffdb7c;margin-left:16px;font-variant-numeric:tabular-nums}
+#draft-hud {position:absolute;left:50%;transform:translateX(-50%);top:max(13%,75px);
+  color:#ffedbd;background:#13382eee;box-shadow:0 4px 15px #132a2855;border:1px solid #fed47999;
+  font-size:.89rem;max-width:90%;width:max-content;border-radius:10px;padding:8px 14px;text-align:center;font-weight:750}
+#hud:has(#draft-hud:not([hidden])) .trail {display:none}
+#hud .trail #waypoint {color:#93fff0;font-weight:700}
+@media(max-width:940px){
+  .designs {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #mode-tag[data-info] {font-size:0}
+  #mode-tag[data-info]:after {font-size:.78rem;margin-left:0}
+}
+@media(max-width:760px) {
+  .book-nav {padding:9px}
+  .book-nav button {padding:6px 10px;font-size:.86rem}
+  .book-nav b {font-size:1rem}
+  .atlas-grid {grid-template-columns:1fr}
+  .atlas-grid>section:first-child {max-width:370px}
+  .designs {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .lessons {grid-template-columns:1fr}
+}
+@media(max-width:640px) {
+  #game:not([data-online]) .top-actions {width:100%;justify-content:center;gap:3px}
+  #game:not([data-online]) .top-actions button {padding:3px 6px;font-size:.73rem;min-height:43px}
+  #game:not([data-online]) .top-actions #view-mode {white-space:normal;min-width:0;max-width:9.1em}
+  #game:not([data-online]) #mode-tag {display:none}
+  #game:not([data-online]) #hud-bar {gap:2px;padding:3px}
+  #game:not([data-online]) #hud-bar .slot {width:min(9.9vw,48px)}
+  #draft-hud {font-size:12px;top:65px;max-width:92%}
+  .book-nav b {display:none}
+  .book-nav nav {gap:4px}
+  .designs button {padding:7px}
+  .designs img {height:100px}
+  .designs strong {font-size:.86rem}
+  .build-intro {flex-wrap:wrap}
+  .atlas-grid #atlas-canvas {max-height:46dvh;width:auto;max-width:100%;margin:auto}
+  .weather-row button {padding:4px;min-width:44px}
+  .book-stats {font-size:.81rem}
+}
+@media(max-height:480px) and (orientation:landscape) {
+  .book-nav {padding:6px 12px}
+  .atlas-grid {grid-template-columns:1fr 1.3fr;gap:16px}
+  .book-body {padding:12px}
+  .designs {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .designs img {height:95px}
+  .star-list {gap:4px}
+  .star-list button {min-height:40px;padding:4px 8px;font-size:.82rem}
+  #draft-hud {font-size:.75rem;max-width:58%;top:62px}
+}
+.craft-filters {display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.craft-filters button {font-size:.8rem;padding:6px 10px;border-radius:18px;min-height:37px}
+.craft-filters button[aria-pressed=true] {color:#fff7dc;background:#245847;border-color:#225245}
+#game[data-screen=inventory] .bag-item:hover:enabled {background:#f1f9dc}
+#game[data-screen=inventory] .panel {background:#fcf9ed}
+#game[data-screen=inventory] .panel-head {padding:8px;border-bottom:1px solid #dacfae}
+#game[data-screen=inventory] .recipes li:has(button:not(:disabled)) {background:#ebf1dc;border-left:3px solid #489169;padding-left:8px}
+#hud:has(#draft-hud:not([hidden])) #guide {display:none}
+@media (max-width:440px){
+  .book-nav button {padding:5px 8px;font-size:.8rem}
+  .book-body .atlas-grid p {font-size:.83rem}
+  .book-body .star-list button {padding:5px 8px}
+  .star-list button small {font-size:.76rem}
+  .lessons section {padding:10px;gap:10px}
+  .book-body .designs button {min-width:0}
+  .star-list button {font-size:.88rem}
+}
+@media (max-height:480px) and (orientation:landscape) {
+  .atlas-grid>section:first-child {max-width:min(100%,max(186px,100dvh - 180px))}
+  .atlas-heading {font-size:.69rem}
+  .atlas-heading strong {font-size:.9rem}
+  .atlas-grid .atlas-surface {margin:6px 0}
+  .atlas-grid>section:first-child small {font-size:.71rem}
+  .book-body .atlas-grid p {font-size:.84rem;margin:6px 0;line-height:1.35}
+}
+#draft-map {position:absolute;top:125px;right:max(16px,env(safe-area-inset-right));width:clamp(105px,14vw,172px);height:auto;pointer-events:none;
+ background:#1f3f36;border:2px solid #fff4cf;box-shadow:0 4px 12px #0f2f3355;border-radius:8px}
+@media (max-width:600px) {
+  #draft-map {width:94px;top:125px}
+}
+@media (max-height:580px) {
+  #draft-map {right:auto;left:max(12px,env(safe-area-inset-left));width:min(14vw,24vh);top:max(60px,env(safe-area-inset-top))}
+  #draft-hud {max-width:53%}
+}
+.farm-option {display:flex;align-items:center;gap:10px;cursor:pointer;color:#c3efc5;font-size:15px;font-weight:700;min-height:38px}
+.farm-option input {accent-color:#90df8a;width:19px;height:19px}
+#world-form:has(input[name=stage]:checked:not([value=classic])) .farm-option {display:none}

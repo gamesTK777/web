@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {World, SIZE, chunkKey, inside, isOpaque, scatter, voxelIndex} from "./world";
-import {BLADES, FLOWERS, TILE_COUNT, tileFor, tileUV} from "./textures";
+import {BLADES, FLOWERS, TILE_COUNT, WHEAT_SPRITES, tileFor, tileUV} from "./textures";
 import {isSlide, slideHeight} from "./playground";
 
 type Vec = [number,number,number];
@@ -53,6 +53,22 @@ function sprig(s:Surface,x:number,y:number,z:number,variant:number,flower:boolea
     s.quad(true);
   }
 }
+// Wheat is gameplay information. Draw it even with decorative grass disabled.
+function wheat(s:Surface,x:number,y:number,z:number,variant:number,stage:number) {
+  const uv=uvs[WHEAT_SPRITES+stage];
+  for (let row=0;row<4;row++) {
+    const lane=row%2===0?.29:.71;
+    for(let i=0;i<4;i++) {
+      const [u,v]=corners[i];
+      const px=.10+.8*(row%2?1-u:u);
+      s.position.push(x+(row<2?px:lane),y+v*(.87+lane*.09),z+(row<2?lane:px));
+      s.normal.push(0,1,0);
+      s.uv.push(...uv[i]);
+      s.detail.push(v?.99:.74,variant,40+v);
+    }
+    s.quad(true);
+  }
+}
 // World coordinates are stored directly in the mesh, so texture features and
 // the small wind offset agree at the edge of separately rebuilt chunks.
 export function meshChunk(world:World,cx:number,cy:number,cz:number,vegetation=1) {
@@ -71,6 +87,7 @@ export function meshChunk(world:World,cx:number,cy:number,cz:number,vegetation=1
       const id=world.data[index]; if(!id) continue;
       const s=id===13?water:id===10?glass:solid;
       const ramp=isSlide(id);
+      const plot=id>=39&&id<=41;
       let sample=-1;
       for(const f of faces) {
         const [nx,ny,nz]=f.n, a=x+nx,b=y+ny,c=z+nz;
@@ -99,11 +116,13 @@ export function meshChunk(world:World,cx:number,cy:number,cz:number,vegetation=1
             const corner=side1&&side2?1:occludes(a+ux+vx,b+uy+vy,c+uz+vz);
             ao=1-(side1+side2+corner)*.103;
           }
-          s.detail.push(ao,variant,id);
+          // Kinds 40 and 41 are reserved by the plant cutout/wind shader.
+          s.detail.push(ao,variant,plot?39:id);
         }
         const tail=s.detail.length;
         const flip=s===solid && s.detail[tail-12]+s.detail[tail-6]>s.detail[tail-9]+s.detail[tail-3];
         s.quad(id===13 && (ny===1 || x===0 || z===0 || x===SIZE-1 || z===SIZE-1),flip);
+        if(plot&&ny===1&&read(x,y+1,z)===0)wheat(solid,x,y+1,z,variant,id-39);
         if(vegetation && world.stage!=='flat' && id===1&&ny===1&&world.highest[x+SIZE*z]===y) {
           const patch=scatter(x>>3,z>>3,world.salt^75);
           if(scatter(x,z,world.salt^2534)<(.023+patch*patch*.21)*vegetation)

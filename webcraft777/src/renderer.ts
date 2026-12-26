@@ -2,12 +2,14 @@ import * as T from "three";
 import {World,affectedChunks,chunkKey} from "./world";
 import {makeAtlas} from "./textures";
 import {meshChunk} from "./mesher";
-import {Atmosphere,terrainMaterial} from "./atmosphere";
+import {Atmosphere,lampHalos,terrainMaterial} from "./atmosphere";
+import {RainCurtain,shower,updateColumn,type WeatherMode} from "./weather";
 import {InteractionView,type Presentation} from "./interaction-view";
 import {eyeHeight,type Hit,type Player} from "./physics";
 import {firstPerson,KidsCamera} from "./kids-camera";
 import {KidsAvatar} from "./kids-avatar";
 import {OnlineActors} from "./online-actors";
+import {ITEMS} from "./inventory";
 
 interface Position {x:number;y:number;z:number}
 interface CameraPose extends Position {yaw:number;pitch:number}
@@ -15,8 +17,8 @@ interface Quality {distance:number;scale:number;shadows:boolean;quality?:'low'|'
 type ChunkMeshes=T.Mesh<T.BufferGeometry,T.ShaderMaterial>[];
 interface Task {key:number;priority:number}
 
-const fragments=[0,0x83ac52,0xa87c54,0x929d92,0xdfbf89,0x96784e,0x639c52,0xc7975b,
-  0x929b8e,0x8a9d96,0x9dd7cf,0x65706b,0xf3c572,0x69c8c7,0x59625f];
+const fragments=Object.fromEntries(Object.entries(ITEMS).map(([id,item])=>[id,new T.Color(item.color)]));
+const fallbackChip=new T.Color(0xb4a077);
 
 export class SceneView {
   readonly scene=new T.Scene();
@@ -25,9 +27,18 @@ export class SceneView {
   readonly stats={draws:0,chunks:0,geometries:0,textures:0,fps:0,queued:0,triangles:0,chunkMs:0,rebuilt:0};
   private readonly gl:T.WebGLRenderer;
   private readonly sky:Atmosphere;
+  private readonly halos:ReturnType<typeof lampHalos>;
   private readonly atlas=makeAtlas();
   private readonly heightTexture:T.DataTexture;
-  private readonly heights=new Uint8Array(256*256);
+  private readonly heights=new Uint8Array(256*256*2);
+  private readonly rain:RainCurtain;
+  private weatherMode:WeatherMode='auto';
+  private lastDay=.39;
+  setWeather(mode:WeatherMode) {this.weatherMode=mode;}
+  private get rainAmount() {
+    return this.weatherMode==='auto'?shower(this.lastDay,this.world.salt):Number(this.weatherMode==='rain');
+  }
+  get weather():'rain'|'clear' {return this.rainAmount>.12?'rain':'clear';}
   private readonly uniforms={
     lampPositions:{value:Array.from({length:4},()=>new T.Vector3())},lampCount:{value:0},
     lampColors:{value:Array.from({length:4},()=>new T.Vector3())},
@@ -48,7 +59,6 @@ export class SceneView {
   private readonly chips:T.InstancedMesh<T.BoxGeometry,T.MeshBasicMaterial>;
   private particles:{x:number;y:number;z:number;vx:number;vy:number;vz:number;life:number;id:number}[]=[];
   private readonly dummy=new T.Object3D();
-  private readonly chipColor=new T.Color();
   private quality:Quality={distance:4,scale:1,shadows:true};
   private cx=-100;private cz=-100;private cy=-100;private t=0;
   private wt=0;private ht=0;private lampDue=0;private elapsed=0;private frameCount=0;private totalFrames=0;
@@ -64,11 +74,13 @@ export class SceneView {
     this.atlas.anisotropy=Math.min(4,this.gl.capabilities.getMaxAnisotropy());
     this.gl.setClearColor(0xbcd7cd);
     this.sky=new Atmosphere(this.scene,world.salt);
+    this.halos=lampHalos(this.uniforms,this.sky);this.scene.add(this.halos);
     this.uniforms.schoolLight.value=Number(world.stage==='school');
-    for(let i=0;i<this.heights.length;i++)this.heights[i]=Math.max(0,world.highest[i]);
-    this.heightTexture=new T.DataTexture(this.heights,256,256,T.RedFormat);
+    for(let i=0;i<world.highest.length;i++)updateColumn(world,this.heights,i);
+    this.heightTexture=new T.DataTexture(this.heights,256,256,T.RGFormat);
     this.heightTexture.magFilter=T.NearestFilter;this.heightTexture.minFilter=T.NearestFilter;
     this.heightTexture.needsUpdate=true;
+    this.rain=new RainCurtain(this.scene,this.heightTexture,world.salt);
     this.materials=[terrainMaterial(this.atlas,this.heightTexture,this.sky,this.uniforms,false),
       terrainMaterial(this.atlas,this.heightTexture,this.sky,this.uniforms,true)];
     this.tools=new InteractionView(this.scene,this.camera,this.atlas);
@@ -80,8 +92,7 @@ export class SceneView {
     this.border=this.makeBorder();this.scene.add(this.border);
     this.unsubscribe=world.onEdit((x,y,z)=>{
       for(const key of affectedChunks(x,y,z)) if(this.wanted.has(key))this.dirty.add(key);
-      const col=x+256*z, h=Math.max(0,world.highest[col]);
-      if(this.heights[col]!==h){this.heights[col]=h;this.heightTexture.needsUpdate=true;}
+      if(updateColumn(world,this.heights,x+256*z))this.heightTexture.needsUpdate=true;
       this.lampDue=0;
     });
   }
@@ -201,8 +212,7 @@ export class SceneView {
       const p=this.particles[i];
       this.dummy.position.set(p.x,p.y,p.z);this.dummy.rotation.set(p.life*4,i+p.life*5,i*.8);
       this.dummy.scale.setScalar(Math.min(1,p.life*5));this.dummy.updateMatrix();
-      this.chips.setMatrixAt(i,this.dummy.matrix);this.chips.setColorAt(i,this.chipColor.setHex(fragments[p.id]??
-        (p.id===23||p.id===25||p.id===26?0x91c8bd:0xb4a077)));
+      this.chips.setMatrixAt(i,this.dummy.matrix);this.chips.setColorAt(i,fragments[p.id]??fallbackChip);
     }
     if(this.chips.count){this.chips.instanceMatrix.needsUpdate=true;if(this.chips.instanceColor)this.chips.instanceColor.needsUpdate=true;}
   }
@@ -225,7 +235,9 @@ export class SceneView {
     const eye=eyeHeight(p);
     const thirdPerson=kids ? this.kidsCamera.update(this.camera,this.world,kids.player,kids.hit,dt,this.world.stage==='school') : false;
     if(!kids)firstPerson(this.camera,p);
-    this.sky.update(day,this.camera,this.t);
+    this.lastDay=day;
+    const rain=this.rainAmount;
+    this.sky.update(day,this.camera,this.t,rain,!!this.uniforms.extras.value);
     if(concealNames)this.camera.updateMatrixWorld();
     this.actors.animate(dt,.52+.48*this.sky.day.value,this.world,concealNames?this.camera:undefined);
     this.actionTime=Math.max(0,this.actionTime-dt);
@@ -238,6 +250,8 @@ export class SceneView {
     if(target)this.selection.position.set(target.x+.5,target.y+.5,target.z+.5);
     const waterView=this.camera.position;
     this.uniforms.submerged.value=Number(this.world.get(Math.floor(waterView.x),Math.floor(waterView.y),Math.floor(waterView.z))===13);
+    this.rain.update(this.t,rain,this.sky.day.value,this.quality.effects===false||this.quality.quality==='low'?'low':
+      this.quality.quality==='high'?'high':'standard',!!this.uniforms.submerged.value);
     this.border.visible=Math.min(p.x,p.z,256-p.x,256-p.z)<12;
     this.schedule(p);this.pump();
     this.lampDue-=dt;
@@ -245,6 +259,8 @@ export class SceneView {
       this.lamps(p);this.lampDue=.23;this.lampCamera.copy(this.camera.position);
     }
     this.updateParticles(dt);
+    this.halos.visible=this.uniforms.extras.value>0 && this.uniforms.lampCount.value>0;
+    this.halos.geometry.instanceCount=this.uniforms.lampCount.value;
     const indoors=this.world.highest[(p.x|0)+(p.z|0)*256]>p.y+eye+1.5;
     this.tools.update(this.camera,target,presentation,dt,
       (indoors?.57:.70)+this.sky.day.value*(indoors?.13:.30),this.uniforms.extras.value>0,!thirdPerson);
@@ -266,7 +282,8 @@ export class SceneView {
     this.selection.geometry.dispose();this.selection.material.dispose();
     this.border.geometry.dispose();this.border.material.dispose();
     this.chips.geometry.dispose();this.chips.material.dispose();this.chips.dispose();
-    this.sky.dispose(this.scene);this.materials.forEach(m=>m.dispose());
+    this.rain.dispose();this.sky.dispose(this.scene);this.materials.forEach(m=>m.dispose());
+    this.halos.geometry.dispose();this.halos.material.dispose();
     this.tools.dispose();
     this.atlas.dispose();this.heightTexture.dispose();this.scene.clear();this.gl.dispose();
   }

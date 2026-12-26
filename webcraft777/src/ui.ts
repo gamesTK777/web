@@ -1,3 +1,5 @@
+import {drawGardenIcon} from './garden-art'
+import {isSoloItem} from './inventory'
 import { ITEMS, RECIPES, activeStack, craftable, quantity, craftReason, needsBench, blockItemId, isFrontierEquipment, type CraftContext, type Stack, type Bag, type Mode } from './inventory'
 import { TERRAIN_PRESETS, stageSupportsBots, validTerrainPreset, type TerrainPreset } from './stages'
 
@@ -38,9 +40,9 @@ export function inventoryView(bag:Bag, mode:Mode, selected:number,ctx:CraftConte
     return {id, name:def.name, count:creative ? Infinity : quantity(bag,id), durability:creative ? undefined : activeStack(bag,id)?.durability, maxDurability:def.maxDurability}
   }
   const items = creative
-    ? Object.keys(ITEMS).map(Number).filter(id=>ITEMS[id].block&&blockItemId(id)===id||ctx.frontier&&isFrontierEquipment(id)).map(item).filter((i):i is ItemView=>!!i)
+    ? Object.keys(ITEMS).map(Number).filter(id=>(!ctx.online||!isSoloItem(id))&&(ITEMS[id].block&&blockItemId(id)===id||ctx.frontier&&isFrontierEquipment(id)||id===46)).map(item).filter((i):i is ItemView=>!!i)
     : bag.slots.map(s=>({id:s.id,name:ITEMS[s.id].name,count:s.count,durability:s.durability,maxDurability:ITEMS[s.id].maxDurability}))
-  const recipes = creative ? [] : RECIPES.filter(r=>(!r.legacy||ctx.generator===1)&&(!r.frontier||ctx.frontier)).map(r=>({id:r.id, name:r.name, itemId:r.output.id,
+  const recipes = creative ? [] : RECIPES.filter(r=>(!r.legacy||ctx.generator===1)&&(!r.frontier||ctx.frontier)&&(!ctx.online||!isSoloItem(r.output.id))).map(r=>({id:r.id, name:r.name, itemId:r.output.id,
     ingredients:r.inputs.map(i=>ITEMS[i.id].name+' '+quantity(bag,i.id)+'/'+i.count).join(' ・ '),
     outputs:ITEMS[r.output.id].name+' ×'+r.output.count, craftable:craftable(bag,r,ctx),reason:craftReason(bag,r,ctx),equipment:needsBench(r,ctx.generator)?'作業台':'手作り'}))
   return {items, bar:bag.hotbar.map(item), recipes, mode, selected,frontier:ctx.frontier}
@@ -68,7 +70,7 @@ function stagePicker(selected:TerrainPreset, online=false) {
 }
 const formattedCount=(count:number)=>Number.isFinite(count)?String(count):'∞'
 const icons = new Map<number,string>()
-const toolEffect:Record<number,string>={17:'石や鉱石を素早く掘り、潮晶を採取',18:'石や鉱石をさらに速く掘り、潮晶を採取',19:'原木・木材の採掘を短縮',20:'原木・木材をさらに速く採掘',27:'約3ブロック跳び上がる',28:'約6ブロック跳び上がる',29:'約10ブロック跳び上がる',30:'1ブロックずつ高さを変えてつなぐ'}
+const toolEffect:Record<number,string>={17:'石や鉱石を素早く掘り、潮晶を採取',18:'石や鉱石をさらに速く掘り、潮晶を採取',19:'原木・木材の採掘を短縮',20:'原木・木材をさらに速く採掘',27:'約3ブロック跳び上がる',28:'約6ブロック跳び上がる',29:'約10ブロック跳び上がる',30:'1ブロックずつ高さを変えてつなぐ',39:'上を空けると60秒で実る',45:'小麦3個でパンを作れる',46:'90秒間、採掘速度が1.6倍'}
 
 // The game draws its own low-resolution item stamps on demand and shares them across all slots.
 function icon(id:number):string {
@@ -91,7 +93,8 @@ function icon(id:number):string {
     21:['#eac98f','#a97651','#755040'],22:['#e2ac58','#aa793c','#876137'],23:['#9fc6bd','#689a96','#536f79'],25:['#c2fff1','#6dc7c7','#5aafaf'],26:['#a1c8c1','#668c89','#4e7176'],
     27:['#66d6a9','#338775','#266259'],28:['#7fc9ee','#4e88b8','#325e96'],29:['#d897e5','#9a67ad','#765183']
   }
-  if (palettes[id]) {
+  if (isSoloItem(id)) drawGardenIcon(ctx,id)
+  else if (palettes[id]) {
     const p = palettes[id]
     poly(p[1],[[2,9],[16,16],[16,31],[2,24]])
     poly(p[2],[[16,16],[30,9],[30,24],[16,31]])
@@ -250,7 +253,7 @@ export class GameUI {
     const data=new FormData(form), name=String(data.get('name')??'').trim()
     if(!name){this.toast('ワールド名を入力してください。');form.querySelector('input')?.focus();return}
     const selected=data.get('stage'),stage=validTerrainPreset(selected)?selected:'classic'
-    this.send('start',{name,seed:String(data.get('seed')??'').trim(),mode:data.get('mode')==='creative'?'creative':'explore',stage})
+    this.send('start',{name,seed:String(data.get('seed')??'').trim(),mode:data.get('mode')==='creative'?'creative':'explore',stage,farmstead:stage==='classic'&&data.has('farmstead')})
   }
   private change(event:Event) {
     const input=event.target
@@ -324,6 +327,7 @@ export class GameUI {
   create() {
     this.show('create',sectionHead('ワールドを作る')+'<form id="world-form">'+
       stagePicker('classic')+
+      '<label class="farm-option"><input type="checkbox" name="farmstead" checked>湖畔の家と麦畑を用意する</label>'+
       '<div class="stage-fields"><label class="entry">ワールド名<input name="name" value="はじまりの谷" required maxlength="64" autocomplete="off"></label>'+
       '<label class="entry">地形のシード<input name="seed" placeholder="空欄ならランダム" maxlength="128" autocomplete="off"></label></div>'+
       '<fieldset><legend>ゲームモード</legend><div class="modes"><label><input type="radio" name="mode" value="explore" checked><span><b>探索</b><small>木や石を集め、道具と建材を作る。</small></span></label>'+
@@ -473,7 +477,7 @@ export class GameUI {
       '<div class="pause-actions">'+button('resume',ready?'プレイ開始':'再開','primary')+
       '<p class="control-mode">操作方法　<strong>'+controlChoices[mode].name+'</strong></p>'+alternatives+
       '<button type="button" data-action="view-mode" aria-label="オリジナルモードとキッズモードの切り替え" aria-pressed="false"></button>'+
-      (ready?'':(online?'':button('save','手動保存')+button('export','ファイルへ書き出す'))+button('goto-settings','設定')+button('goto-help','操作説明')+button('diagnostics','入力の診断・復旧'))+
+      (ready?'':(online?'':button('journal','旅の手帳・地図')+button('designs','設計図')+button('save','手動保存')+button('export','ファイルへ書き出す'))+button('goto-settings','設定')+button('goto-help','操作説明')+button('diagnostics','入力の診断・復旧'))+
       (online?button('online-leave','退出してタイトルへ','danger'):button('title','タイトルへ戻る'))+'</div>')
     this.showViewMode(this.kidsView)
     if(online)this.onlineSession(online)
@@ -494,9 +498,10 @@ export class GameUI {
     this.panel.hidden=true;this.panel.replaceChildren();$('hud').hidden=false
     $('fallback').hidden=!fallback
     const guide=$('guide')
-    if(firstGuide)this.guideSeen=false
+    this.guideSeen=!firstGuide
     guide.hidden=!(firstGuide||fallback&&!this.guideSeen)
     guide.innerHTML='<div><b>'+(touch?'タッチ操作':fallback?'ドラッグ操作':'はじめの操作')+'</b>'+button('dismiss-guide','閉じる','guide-close')+'</div>'+
+      (!this.room?'<p>「手帳」で星を探して、「設計図」で家を建てよう。</p>':'')+
       (touch?'<p>左下のスティックで移動し、景色をドラッグして見回します。</p><p>照準を合わせて画面をタップすると設置。「採掘」は長押しします。</p>':
       '<p><kbd>WASD</kbd> 移動　<kbd>Space</kbd> ジャンプ　<kbd>E</kbd> 持ち物</p><p>'+
       (fallback?'画面をドラッグして見回します。「採掘」は長押し、「設置」はクリック。':'左クリック長押しで採掘、右クリックで設置。')+'</p>'+
@@ -505,9 +510,13 @@ export class GameUI {
       if(this.screen==='play' && !guide.hidden){guide.hidden=true;this.guideSeen=true;this.send('dismiss-guide')}
     },10000)
   }
+  journal(content:string) {
+    this.show('journal',content,true)
+    return this.panel.querySelector<HTMLElement>('.panel')!
+  }
   help() {
     this.show('help',sectionHead('操作説明')+'<dl class="keylist">'+[
-      ['W / A / S / D','移動'],['マウス / 矢印キー','視点を変える'],['K / 画面上のモードボタン','オリジナルモードと見下ろし視点のキッズモードを切り替える'],['Space / Shift','ジャンプ・水中で浮上 ／ ダッシュ'],
+      ['W / A / S / D','移動'],['マウス / 矢印キー','視点を変える'],['M / 手帳','ひとり用の地図・星集め・天気・畑の育て方を確認。地図を押して目的地を設定'],['H / 設計図','図面を選び、地面を狙って設置。Rで回転、Hで解除。クリエイティブではCtrl＋Zでまとめて戻す'],['麦畑','金色の穂を右クリックかタップで収穫。小麦3個でパンを作って使うと90秒間採掘が速くなる'],['K / 画面上のモードボタン','オリジナルモードと見下ろし視点のキッズモードを切り替える'],['Space / Shift','ジャンプ・水中で浮上 ／ ダッシュ'],
       ['左クリック長押し','照準のブロックを採掘'],['右クリック','手に持っているブロックを設置'],['1 ～ 9 / ホイール','ホットバーを切り替える'],
       ['C 長押し','しゃがむ。足場の端で踏みとどまり、低い坑道を通れる'],['Q / 中クリック','照準の建材を選ぶ'],['R / 向きボタン','原木や滑り台パーツの向きを切り替える'],
       ['右クリック / V','住民と話す、または作業台・チェストを開く。しゃがんで右クリックすると設備の隣に設置'],['左クリック / X','照準を合わせたサメを攻撃。タッチ操作では画面の「攻撃」ボタン'],['Ctrl + Z','クリエイティブの通常ブロックを最大20回戻す。作業台とチェストは対象外'],
@@ -570,6 +579,7 @@ export class GameUI {
   inventory(view:InventoryView) {
     const same=this.screen==='inventory', scroller=same?this.panel.querySelector('.panel'):null
     const scroll=scroller?.scrollTop??0
+    const lastFilter=scroller?.querySelector<HTMLButtonElement>('[data-filter][aria-pressed=true]')?.dataset.filter??'all'
     const active=document.activeElement as HTMLElement|null
     const data=same&&active?.dataset.action?Object.entries(active.dataset):null
     const paletteOpen=!!this.panel.querySelector('details[open]')
@@ -587,14 +597,40 @@ export class GameUI {
     const supply=view.palette?'<details class="supply" '+(paletteOpen?'open':'')+'><summary>建材を補充</summary><p>クリックで1個、Shift＋クリックで64個を所持品に加えます。</p><div class="bag-grid">'+view.palette.map(item=>'<button class="bag-item" data-action="supply" data-id="'+item.id+'">'+stamp(item.id)+escapeText(item.name)+'</button>').join('')+'</div></details>':''
     const items=view.items.map((i,index)=>'<div class="stack"><button class="bag-item" type="button" data-index="'+index+'" data-action="assign" data-id="'+i.id+'">'+stamp(i.id)+'<b>'+escapeText(i.name)+'</b><small>'+(
       i.durability!==undefined?'耐久 '+i.durability+'/'+i.maxDurability:'× '+formattedCount(i.count))+'</small>'+(toolEffect[i.id]?'<small>'+toolEffect[i.id]+'</small>':'')+this.wear(i)+'</button>'+(view.mode==='explore'||view.chest?controls(index,'bag'):'')+'</div>').join('')
+    const groups=[['all','すべて'],['building','建材'],['tools','道具'],['farm','農業・食事']]
+    if(view.mode==='explore')groups.unshift(['available','作れるもの'])
+    const tabs='<div class="craft-filters">'+groups.filter(([key])=>key!=='farm'||!this.room)
+      .map(([key,label])=>'<button type="button" data-filter="'+key+'">'+label+'</button>').join('')+'</div>'
     const recipes=view.recipes.map(r=>'<li>'+stamp(r.itemId)+'<div><strong>'+escapeText(r.outputs)+'</strong><small>'+escapeText(r.ingredients)+'</small><small>'+r.equipment+'　'+(r.reason|| (r.craftable?'制作可能 '+r.craftable+' 回':'所持品に空きがありません。'))+'</small></div><div class="craft-actions"><button data-action="craft" data-id="'+r.id+'" '+(r.craftable<1?'disabled':'')+'>作る</button>'+
       (r.craftable>1?'<button data-action="craft" data-id="'+r.id+'" data-count="'+r.craftable+'">まとめて ×'+r.craftable+'</button>':'')+'</div></li>').join('')
     this.show('inventory','<header class="panel-head"><h1>'+title+'</h1>'+button('back','閉じる <kbd>E</kbd>','back')+'</header>'+
       '<div class="inventory-bar"><h2>ホットバー</h2><div class="hotbar">'+this.slots(view)+'</div><p>数字1〜9かクリックで枠を選び、アイコンを押すと登録。'+(view.mode==='explore'?' Shift＋クリックで'+(view.chest?'移動':'分割')+'。':'')+(view.benchUses!==undefined?'　この作業台で制作 '+view.benchUses+' 回':'')+'</p></div>'+
       supply+'<div class="inventory-columns'+(view.mode==='creative'&&!view.chest?' palette':'')+'"><section><h2>'+(view.mode==='creative'&&!view.chest?(view.frontier?'建材と道具':'建築ブロック'):'所持品')+'</h2>'+(view.mode==='explore'||view.chest?bagTools('bag'):'')+
-      (items?'<div class="bag-grid">'+items+'</div>':'<p class="empty">'+(view.palette?'「建材を補充」を開くと、ここに素材を用意できます。':'まだ何も持っていません。木や土を採掘して集めましょう。')+'</p>')+'</section>'+
-      (chest|| (view.mode==='creative'?'':'<section><h2>クラフト</h2><p class="ingredient-key">材料は所持数 / 必要数で表示します。</p><ul class="recipes">'+recipes+'</ul></section>'))+'</div>',true)
+      (view.mode==='creative'&&!view.chest?tabs:'')+(items?'<div class="bag-grid">'+items+'</div>':'<p class="empty">'+(view.palette?'「建材を補充」を開くと、ここに素材を用意できます。':'まだ何も持っていません。木や土を採掘して集めましょう。')+'</p>')+'</section>'+
+      (chest|| (view.mode==='creative'?'':'<section><h2>クラフト</h2><p class="ingredient-key">材料は所持数 / 必要数で表示します。</p>'+tabs+'<ul class="recipes">'+recipes+'</ul></section>'))+'</div>',true)
     const fresh=this.panel.querySelector('.panel')
+    if(fresh&&!view.chest){
+      const creative=view.mode==='creative'
+      const cells=Array.from(fresh.querySelectorAll<HTMLElement>(creative?'.bag-grid .stack':'.recipes li'))
+      const buttons=Array.from(fresh.querySelectorAll<HTMLButtonElement>('[data-filter]'))
+      const empty=document.createElement('p')
+      empty.className='empty'
+      empty.textContent='該当するものがありません。ほかの分類を選んでみましょう。'
+      fresh.querySelector(creative?'.bag-grid':'.recipes')?.after(empty)
+      function apply(filter:string){
+        let visible=0
+        buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)))
+        cells.forEach((el,i)=>{
+          const id=creative?view.items[i].id:view.recipes[i].itemId
+          const category=[39,45,46].includes(id)?'farm':ITEMS[id].block&&![21,22,27,28,29,30].includes(id)?'building':'tools'
+          el.hidden=!(filter==='all'||category===filter||filter==='available'&&!creative&&view.recipes[i].craftable>0)
+          if(!el.hidden)visible++
+        })
+        empty.hidden=!!visible
+      }
+      for(const btn of buttons)btn.onclick=()=>apply(btn.dataset.filter!)
+      apply(lastFilter)
+    }
     if(fresh)fresh.scrollTop=scroll
     if(data)Array.from(this.panel.querySelectorAll<HTMLElement>('[data-action]')).find(el=>data.every(([key,value])=>el.dataset[key]===value))?.focus({preventScroll:true})
   }

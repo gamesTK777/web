@@ -1,3 +1,8 @@
+import {buildFarmstead} from './farmstead'
+import {Homestead} from './homestead'
+import {showJournal,weatherName} from './journal'
+import {starsFound,returnSpot} from './atlas'
+import {isSoloItem} from './inventory'
 import { World, emptyFixtures, isSolid, voxelIndex, SEA_LEVEL, type Axis } from './world'
 import { createJourney, currentGoal, homeBearing, bearing, placedDecor, recipeCrafted, visitCave } from './expedition'
 import { presets } from './preferences'
@@ -58,7 +63,7 @@ type SharedRoom = {connection:RoomConnection;sync?:RoomSync;state:OnlineState;
   ready:boolean;ended:boolean;count:number;editing:boolean;versions:Map<number,number>;
   nickname:string;restoring:boolean;pendingExplore?:ExplorationEdit;tagGame?:TagGame}
 type Session = { data: ActiveSave; world: World; player: Player; view: SceneView;
-  kids: boolean; originalPitch: number; kidsPitch: number; online?:SharedRoom; land?:LandLife; aquatic?:AquaticLife; frontier?:FrontierLife }
+  base?:Homestead; kids: boolean; originalPitch: number; kidsPitch: number; online?:SharedRoom; land?:LandLife; aquatic?:AquaticLife; frontier?:FrontierLife }
 let station:Hit|null=null, logAxis:Axis='y', slideFacing=0, progress=0, guideDue=0, tapSound=0
 const slideNames=['北','東','南','西']
 let currentSite=''
@@ -104,8 +109,8 @@ function reason(err:unknown) {
   }
   return err instanceof Error && /[ぁ-龯]/u.test(err.message) ? err.message : '処理を完了できませんでした。ページを開き直してお試しください。'
 }
-function context(s:Session){return {generator:s.world.generator,bench:station?.id===21&&s.world.get(station.x,station.y,station.z)===21,frontier:!!s.frontier}}
-function sharedMaterial(id:number,mode:Mode){return !!ITEMS[id]?.block&&id!==22&&(id!==21||mode==='explore')}
+function context(s:Session){return {online:!!s.online,generator:s.world.generator,bench:station?.id===21&&s.world.get(station.x,station.y,station.z)===21,frontier:!!s.frontier}}
+function sharedMaterial(id:number,mode:Mode){return !isSoloItem(id)&&!!ITEMS[id]?.block&&id!==22&&(id!==21||mode==='explore')}
 function heldForSync(s:Session){return Boolean(s.online?.pendingExplore)}
 function viewInventory() {
   const s=session!, v=inventoryView(s.data.bag,s.data.mode,s.data.selected,context(s))
@@ -118,8 +123,56 @@ function viewInventory() {
   }
   return v
 }
+const byId=(id:string)=>document.getElementById(id)!
+const book=byId('book-open'),designButton=byId('designs-open'),draftHud=byId('draft-hud'),pathLabel=byId('waypoint')
+const footprint=hud.querySelector<HTMLCanvasElement>('#draft-map')!
+const useButton=hud.querySelector<HTMLButtonElement>('#fallback [data-action=place]')!
+function registerHome(){
+  const s=session
+  if(!s)return
+  const {x,y,z}=s.player
+  if(y<0||y>=96){ui.toast('地上の場所を拠点に選んでください。');return}
+  s.data.journey.home={x,y,z};guide();ui.toast('現在地を拠点に登録しました。');void persist(s)
+}
+function occupants(s:Session,x:number,y:number,z:number){
+  return !!(s.land?.occupies(x,y,z)||s.frontier?.occupies(x,y,z))
+}
+function returnHome(s:Session){
+  const home=s.data.journey.home
+  if(!home||s.base?.atlas.stars!==7)return
+  const spot=returnSpot(s.world,home,(x,y,z)=>occupants(s,x,y,z))
+  if(!spot){ui.toast('拠点の周囲に安全な足場がありません。');return}
+  s.base.choose(-1)
+  relocate(s,spot);s.player.vx=s.player.vz=0
+  s.base.atlas.pin=null
+  resume(controlMode)
+  audio.sound('pickup');ui.toast('拠点に帰還しました。');void persist(s)
+}
+function journal(tab:'map'|'build'){
+  const s=session
+  if(!s?.base || !(input.active||ui.screen==='pause'||ui.screen==='journal'))return
+  if(tab==='build'&&s.base.design&&input.active){s.base.choose(-1);ui.toast('設計図をしまいました。');return}
+  stopInput();station=null
+  showJournal(ui,s.base,tab,{
+    play:()=>{resume(controlMode);guide()},
+    save:()=>{void persist(s)},home:registerHome,back:()=>returnHome(s),
+    undo:()=>{s.base?.choose(-1);undo();resume(controlMode)}
+  })
+}
 function guide(){
   if(!session)return
+  const base=session.base
+  if(base){
+    const {atlas:a,garden}=base, pin=a.pin
+    const status=[pin?'目的地 '+bearing({...pin,y:0},session.player):'',
+      garden.boost>0?'採掘 ×1.6　'+Math.ceil(garden.boost)+'秒':''].filter(Boolean).join('　')
+    if(pathLabel.textContent!==status)pathLabel.textContent=status
+    const d=base.data.day,clock=Math.floor(d*1440)
+    const time=String(Math.floor(clock/60)%24).padStart(2,'0')+':'+String(clock%60).padStart(2,'0')
+    const info=time+'　'+weatherName(base.view.weather)+'　★ '+starsFound(a)+'/3'
+    const label=byId('mode-tag')
+    if(label.dataset.info!==info)label.dataset.info=info
+  }
   if(session.online?.tagGame){ui.expedition('','','');return}
   const {world,data,player}=session,j=data.journey,cave=world.landmarks.find(l=>l.kind==='cave')
   if(world.stage==='frontier'){
@@ -149,6 +202,20 @@ function interact(hit: Hit|null, explicit=false){
     if(explicit)ui.toast('共同建築ルームでは、建材を自由に選んで建築できます。')
     return false
   }
+  const base=session.base
+  if(base&&!session.player.crouched){
+    const {bag,selected,mode}=session.data
+    const harvest=hit?.id===41
+    const outcome=harvest?base.garden.harvest(hit!,bag,mode):bag.hotbar[selected]===46?base.garden.eat(bag,mode):null
+    if(outcome){
+      if(outcome.ok){
+        if(!harvest)base.atlas.bread=Math.min(Number.MAX_SAFE_INTEGER,base.atlas.bread+1)
+        if(harvest&&hit)session.view.effect(hit.x,hit.y,hit.z,41,'mine')
+        audio.sound('pickup');refreshBag();resetMining();guide();void persist(session)
+      }
+      ui.toast(outcome.message);return true
+    }
+  }
   const response=session.frontier?.interact(session.player)??session.land?.interact(session.player)
   if(response){ui.toast(response);return true}
   if(!hit||!(hit.id===21||hit.id===22&&!session.online)){
@@ -175,7 +242,7 @@ function undo(){
   if(!session||session.online?.tagGame)return
   if(session.online){ui.toast('共同建築では、置いたブロックを採掘して取り除けます。');return}
   if(session.data.mode!=='creative'){ui.toast('元に戻す操作はクリエイティブで使えます。');return}
-  const s=session,r=s.world.undo((x,y,z)=>overlapsPlayer(s.player,x,y,z));resetMining();ui.toast(r.message)
+  const s=session,r=s.world.undo((x,y,z)=>overlapsPlayer(s.player,x,y,z)||occupants(s,x,y,z));resetMining();ui.toast(r.message)
 }
 function refreshBag() {
   if(!session)return
@@ -204,6 +271,7 @@ function switchViewMode(){
 }
 function select(slot:number) {
   if(!session||session.online?.tagGame||!Number.isInteger(slot)||slot<0||slot>8)return
+  if(session.base?.design)session.base.choose(-1)
   session.data.selected=slot;resetMining(); refreshBag()
   void persistRoomProgress(session)
 }
@@ -214,6 +282,7 @@ function pause() {
 }
 function inventory() {
   if(!session || !input.active || session.online?.tagGame)return
+  session.base?.choose(-1)
   station=null;stopInput(); ui.inventory(viewInventory())
 }
 function showTouchControls(drag:boolean) {
@@ -239,7 +308,7 @@ function showPlay(fallback:boolean){
   ui.play(fallback,firstGuide,input.pending,showTouchControls(fallback));ui.hud(viewInventory());guide()
 }
 function resume(mode:ControlMode) {
-  if(!session || !['ready','pause','inventory'].includes(ui.screen))return
+  if(!session || !['ready','pause','inventory','journal'].includes(ui.screen))return
   if(!graphicsOK){ui.pause(false,controlMode,'描画の復旧を待っています。ワールドを書き出すこともできます。');return}
   if(session.online&&(!session.online.ready||session.online.ended)){
     ui.toast(session.online.ended?'退出してルームに参加し直してください。':'共有ワールドの読み込みが完了するまでお待ちください。');return
@@ -319,6 +388,13 @@ function place() {
   if(!session||!input.active)return
   if(session.online?.tagGame){tryRide();return}
   const {world,player,data,view}=session,hit=raycast(world,player)
+  if(session.base?.design){
+    const r=session.base.confirm(hit)
+    ui.toast(r.message)
+    if(r.ok&&hit){audio.sound('craft');view.effect(hit.x,hit.y+1,hit.z,7,'place');refreshBag();resetMining();void persist(session)}
+    return
+  }
+  if(!player.crouched&&session.base&&hit?.id===41&&interact(hit))return
   if(useFrontierTool()||!player.crouched&&interact(hit))return
   if(hit&&(session.land?.occupies(hit.x+hit.nx,hit.y+hit.ny,hit.z+hit.nz)||
     session.frontier?.occupies(hit.x+hit.nx,hit.y+hit.ny,hit.z+hit.nz))){
@@ -337,7 +413,7 @@ function place() {
     changeSharedBlock(session,hit.x+hit.nx,hit.y+hit.ny,hit.z+hit.nz,placedId,id===5?logAxis:'y',after)
     resetMining();return
   }
-  const result=placeAt(world,player,data.bag,data.mode,data.selected,hit,placedId)
+  const result=placeAt(world,player,data.bag,data.mode,data.selected,hit,id===SLIDE_ITEM?placedId:undefined)
   if(result.ok&&hit){
     const x=hit.x+hit.nx,y=hit.y+hit.ny,z=hit.z+hit.nz
     if(id===5)world.setAxis(x,y,z,logAxis)
@@ -350,6 +426,7 @@ function place() {
 }
 function rotateMaterial(){
   if(!session||!input.active||session.online?.tagGame)return
+  if(session.base?.design){session.base.rotation=(session.base.rotation+1)%4;return}
   if(session.data.bag.hotbar[session.data.selected]===SLIDE_ITEM){
     slideFacing=(slideFacing+1)%4
     ui.toast('滑り台の下り方向　'+slideNames[slideFacing])
@@ -369,7 +446,7 @@ function advanceMine(dt:number) {
   if(hit.id===14){ui.toast('岩盤は掘れません。');input.mining=false;resetMining();return}
   const id=data.bag.hotbar[data.selected]
   const held=data.mode==='creative'||activeStack(data.bag,id)?id:0
-  const duration=miningSeconds(hit.id,held,data.mode)
+  const duration=miningSeconds(hit.id,held,data.mode)*(session.base?.garden.miningFactor??1)
   if(!Number.isFinite(duration)){ui.toast('この素材にはツルハシが必要です。');input.mining=false;resetMining();return}
   mining += dt
   progress=Math.min(1,mining/duration);ui.mining(progress)
@@ -463,11 +540,11 @@ function showWildlife(s:Session,aimedShark:boolean){
 }
 const input=new InputController(canvas,{
   pause,inventory,place,select,look:aim, beginMine:()=>{if(!useFrontierTool()&&!attackShark())advanceMine(0)},pick,undo,viewMode:switchViewMode,
-  tagMap:toggleTagMap,
+  tagMap:toggleTagMap,designs:()=>journal('build'),
   attack:()=>{if(!useFrontierTool()&&!attackShark()&&session?.aquatic)ui.toast('近くのサメに照準を合わせてください。')},
   rotate:rotateMaterial,
   interact:()=>{if(session)interact(raycast(session.world,session.player),true)},
-  home:()=>{if(session){const {x,y,z}=session.player;session.data.journey.home={x,y,z};guide();ui.toast('現在地を拠点に登録しました。')}},
+  home:registerHome,
   guide:()=>{if(session){session.data.journey.hidden=!session.data.journey.hidden;guide()}},
   cycle:d=>{if(session)select((session.data.selected+d+9)%9)},
   fly:toggleFly,
@@ -479,6 +556,7 @@ function snapshot(s:Session): WorldSave {
   const {x,y,z,yaw,pitch}=s.player
   return {...s.data,sharkDefeated:s.aquatic?.sharkDefeated??s.data.sharkDefeated,
     frontier:s.frontier?.save()??s.data.frontier,
+    atlas:s.base?structuredClone(s.base.atlas):undefined,garden:s.base?.garden.snapshot(),
     pose:{x,y,z,yaw,pitch:s.kids?s.originalPitch:pitch,crouched:s.player.crouched},flying:s.player.flying,edits:s.world.exportEdits(),
     fixtures:s.world.exportFixtures(),journey:structuredClone(s.data.journey),settings:{...settings},bag:structuredClone(s.data.bag)}
 }
@@ -517,6 +595,7 @@ async function title() {
   catch(e){if(ui.screen==='title')ui.status('保存領域：'+reason(e))}
 }
 function disposeLife(s:Session){
+  s.base?.dispose()
   s.land?.dispose()
   s.aquatic?.dispose()
   s.frontier?.dispose()
@@ -674,6 +753,7 @@ function applyCopsFrame(s:Session,room:SharedRoom,game:TagGame,state:CopsState,s
   updateTagUI(s,now)
 }
 function toggleTagMap(){
+  if(session?.base){journal("map");return}
   const s=session,game=s?.online?.tagGame
   if(!s||!game||!input.active)return
   game.open=!game.open;game.mapDue=0;updateTagUI(s)
@@ -768,7 +848,7 @@ function connectRoom(s:Session,room:SharedRoom) {
     },
   })
 }
-async function openWorld(id:string|null,args?:{name:string;seed:string;mode:Mode;stage?:TerrainPreset},connect?:()=>Promise<RoomConnection>,retryCode='',nickname='') {
+async function openWorld(id:string|null,args?:{name:string;seed:string;mode:Mode;stage?:TerrainPreset;farmstead?:boolean},connect?:()=>Promise<RoomConnection>,retryCode='',nickname='') {
   if(session || busy)return
   if(!graphicsOK){ui.error(gpuMessage);return}
   busy=true
@@ -787,7 +867,10 @@ async function openWorld(id:string|null,args?:{name:string;seed:string;mode:Mode
       const n=Math.min(10,Math.floor(fraction*10));if(step!==n){ui.loading('地形を生成中　'+n*10+'%');step=n}
     },connection?.room.generator??loaded?.generator??2,stage,cops)
     if(loaded){world.loadEdits(loaded.edits);world.loadFixtures(loaded.fixtures)}
+    const furnished=!loaded&&!connection&&stage==='classic'&&args?.farmstead
+    if(furnished)buildFarmstead(world)
     const start=world.spawn()
+    if(furnished){start.yaw=.225;start.pitch=-.012}
     const tag=connection?.room.mode==='tag'||cops
     const mode=connection?(connection.room.mode==='explore'?'explore':'creative'):args?.mode??loaded?.mode??'creative'
     const profile=connection&&mode==='explore'?readRoomProfile(connection.room.code,nickname):undefined
@@ -828,6 +911,13 @@ async function openWorld(id:string|null,args?:{name:string;seed:string;mode:Mode
       if(stage==='classic')session.land=new LandLife(world,view.scene,player)
       session.aquatic=new AquaticLife(world,view.scene,data.sharkDefeated)
     }
+    if(!connection){
+      const s=session
+      s.base=new Homestead(world,view,data,player,(x,y,z)=>overlapsPlayer(player,x,y,z)||occupants(s,x,y,z))
+    }
+    book.hidden=designButton.hidden=!!connection;draftHud.hidden=footprint.hidden=true
+    pathLabel.textContent=''
+    delete byId('mode-tag').dataset.info
     showWildlife(session,false)
     ui.setWorld(data.name);ui.showViewMode(session.kids);ui.pause(true,controlMode)
     if(!loaded&&!connection)await persist(session)
@@ -889,6 +979,8 @@ async function handle(action:string,value?:any) {
     ui.toast('素材の変更を確認しています。少し待ってください。');return
   }
   switch(action){
+    case 'journal':journal('map');break
+    case 'designs':journal('build');break
     case 'goto-create': ui.create();break
     case 'online-menu':ui.onlineMenu(inviteCode);break
     case 'online-create':audio.unlock();await openWorld(null,undefined,()=>onlineClient.create(value),'',value.nickname);break
@@ -965,6 +1057,9 @@ async function handle(action:string,value?:any) {
 document.addEventListener('keydown',e=>{
   if(e.repeat||e.defaultPrevented||input.active||document.querySelector('dialog[open]'))return
   const slot=/^Digit([1-9])$/.exec(e.code)
+  if(ui.screen==='journal'&&['Escape','KeyM','KeyH'].includes(e.code)){
+    e.preventDefault();resume(controlMode);return
+  }
   if(ui.screen==='inventory'&&slot){e.preventDefault();select(Number(slot[1])-1);return}
   if(ui.screen==='inventory'&&(e.code==='KeyE'||e.code==='Escape')){
     e.preventDefault();if(e.code==='Escape')ui.pause(false,controlMode);else resume(controlMode)
@@ -1042,6 +1137,10 @@ function tick(now:number){
     sprintRequested=sprintRequested&&traveled>dt*.2&&!p.crouched
     sprinting=movement.sprint&&sprintRequested
     audio.environment(s.world,p,dt)
+    if(s.base){
+      const event=s.base.update(dt,true)
+      if(event){audio.sound('pickup');ui.toast(event);void persist(s);guide()}
+    }
     s.land?.update(p,dt,s.data.day)
     const water=s.aquatic
     water?.update(p,dt)
@@ -1064,26 +1163,46 @@ function tick(now:number){
   if(!input.active) {
     const key=canvas.clientWidth+'/'+canvas.clientHeight+'/'+s.data.id
     if(stillFrame===key && !s.view.stats.queued)return
-    stillFrame=key
+    stillFrame=key;s.base?.update(0,false)
   } else stillFrame=''
   const aimedShark=input.active&&!!s.aquatic?.canAttack(s.player)
   const aimedResident=input.active&&!aimedShark?(s.frontier?.targetLabel(s.player)??s.land?.targetLabel(s.player,target?.distance)):null
   if(input.active)showWildlife(s,aimedShark)
   const held=tag?0:s.data.bag.hotbar[s.data.selected]
   const use=target&&!s.player.crouched&&(!s.online?[21,22].includes(target.id):s.data.mode==='explore'&&target.id===21)
+  const base=s.base,draft=base?.design
+  if(base&&input.active){
+    const building=!!draft
+    if(designButton.dataset.building!==String(building)){
+      designButton.dataset.building=String(building)
+      designButton.innerHTML=(building?'解除':'設計図')+' <kbd>H</kbd>'
+    }
+    if(!draft&&!footprint.hidden)footprint.hidden=true
+    if(draftHud.hidden===building)draftHud.hidden=!building
+    if(draft){
+      base.preview(target,footprint)
+      const text=draft.name+' ・ '+slideNames[base.rotation]+'向き　'+base.message+(input.drag?'　「回転」で向き変更':'　右クリックで建築・Rで回転')
+      if(draftHud.textContent!==text)draftHud.textContent=text
+    }
+  }
+  const harvesting=base&&target?.id===41&&!s.player.crouched
+  const eating=base&&held===46&&!s.player.crouched
+  const label=draft?'建てる':harvesting?'収穫':eating?'食べる':use?'開く':'設置'
+  if(useButton.textContent!==label)useButton.textContent=label
   const slide=held===SLIDE_ITEM
-  touchRotate.hidden=!input.active||!input.drag||!slide||aimedShark
-  const rotateLabel='向き '+slideNames[slideFacing]
+  touchRotate.hidden=!input.active||!input.drag||!draft&&(!slide||aimedShark)
+  const rotateLabel=draft?'回転':'向き '+slideNames[slideFacing]
   if(!touchRotate.hidden&&touchRotate.textContent!==rotateLabel)touchRotate.textContent=rotateLabel
-  const preview=target&&!use&&!aimedShark&&!aimedResident&&ITEMS[held]?.block&&!input.mining?{x:target.x+target.nx,y:target.y+target.ny,z:target.z+target.nz,
+  const preview=target&&!draft&&!harvesting&&!use&&!aimedShark&&!aimedResident&&ITEMS[held]?.block&&!input.mining?{x:target.x+target.nx,y:target.y+target.ny,z:target.z+target.nz,
     id:slide?SLIDE_ITEM+slideFacing:held,axis:logAxis,valid:!placementIssue(s.world,s.player,s.data.bag,s.data.mode,s.data.selected,target)&&
-      !s.land?.occupies(target.x+target.nx,target.y+target.ny,target.z+target.nz)}:null
-  const useAction=touchControls.hidden?'右クリック':'タップ'
+      !occupants(s,target.x+target.nx,target.y+target.ny,target.z+target.nz)}:null
+  const useAction=input.drag?touchControls.hidden?'ボタン':'タップ':'右クリック'
   const ammo=held===FRONTIER_ITEMS.revolver?FRONTIER_ITEMS.rounds:held===FRONTIER_ITEMS.torch?FRONTIER_ITEMS.torch:FRONTIER_ITEMS.fireArrow
   const frontierAction=input.active&&s.frontier&&isFrontierEquipment(held)?
     ITEMS[held].name+' ×'+(s.data.mode==='creative'?'∞':quantity(s.data.bag,ammo))+'　'+(input.drag?'使うボタン / X':'左クリック / X'):''
   const rideHint=seated?'前後でこぐ　V またはボタンで降りる':!parkRide.hidden?parkRide.textContent+'　V またはボタン':''
-  ui.target(rideHint|| (aimedShark?(input.drag?'サメ　攻撃ボタン / X':'サメ　左クリック / X'):
+  const cropHint=target&&base?base.garden.describe(target):''
+  ui.target(draft?'':harvesting?useAction+'で麦を収穫':eating?useAction+'でパンを食べる':cropHint||rideHint|| (aimedShark?(input.drag?'サメ　攻撃ボタン / X':'サメ　左クリック / X'):
     frontierAction|| (aimedResident?aimedResident+'　'+(s.frontier?'V / '+useAction:useAction+'で話す'):use?useAction+(target!.id===21?'で作業台':'でチェスト'):''))
   )
   const speed=Math.hypot(s.player.vx,s.player.vz),heldItem=s.data.mode==='creative'||activeStack(s.data.bag,held)?held:0

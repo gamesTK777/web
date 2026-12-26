@@ -22,7 +22,7 @@ export type WorldFixtures = { axes:[number,'x'|'z'][]; chests:[number,Stack[]][]
 type CapturedCell = {x:number;y:number;z:number;id:number;axis:Axis};
 export const emptyFixtures = (): WorldFixtures => ({axes:[],chests:[],benches:[]});
 export function editableId(id: unknown): id is number {
-  return typeof id==="number" && Number.isInteger(id) && (id>=0 && id<=13 || [21,22,23].includes(id) || id>=25 && id<=33);
+  return typeof id==="number" && Number.isInteger(id) && (id>=0 && id<=13 || [21,22,23].includes(id) || id>=25 && id<=33 || id>=39 && id<=44);
 }
 export function validFixtures(value: unknown): value is WorldFixtures {
   if (!value || typeof value!=="object") return false;
@@ -97,7 +97,7 @@ export class World {
   private axes=new Map<number,'x'|'z'>();
   private chests=new Map<number,Stack[]>();
   private benches=new Map<number,number>();
-  private history:{before:CapturedCell;after:CapturedCell}[]=[];
+  private history:{before:CapturedCell;after:CapturedCell}[][]=[];
   private readonly heights = new Uint8Array(AREA);
   private readonly edits = new Map<number, {id: number; base: number}>();
   private readonly listeners = new Set<(x: number, y: number, z: number) => void>();
@@ -422,25 +422,34 @@ export class World {
   capture(x:number,y:number,z:number):CapturedCell {
     return {x,y,z,id:this.get(x,y,z),axis:this.axisAt(x,y,z)};
   }
-  remember(before:CapturedCell) {
-    const after=this.capture(before.x,before.y,before.z);
-    if (before.id===21 || before.id===22 || after.id===21 || after.id===22 ||
-      before.id===after.id && before.axis===after.axis) return;
-    this.history.push({before,after});
+  remember(before:CapturedCell) { this.rememberBatch([before]); }
+  rememberBatch(cells:CapturedCell[]) {
+    const changes=cells.map(before=>({before,after:this.capture(before.x,before.y,before.z)}))
+      .filter(({before,after})=>before.id!==after.id || before.axis!==after.axis);
+    // Blocks containing inventory, workbench usage or crop timers cannot be restored as plain voxels.
+    const reserved=(id:number)=>[21,22,39,40,41].includes(id);
+    if(!changes.length || changes.some(({before,after})=>reserved(before.id)||reserved(after.id)))return;
+    this.history.push(changes);
     if (this.history.length>20) this.history.shift();
   }
   undo(overlaps:(x:number,y:number,z:number)=>boolean):Outcome {
-    const entry=this.history.at(-1);
-    if (!entry) return {ok:false,message:"戻せる通常ブロックの編集がありません。作業台・チェストは対象外です。"};
-    const {before,after}=entry,{x,y,z}=before;
-    if (this.get(x,y,z)!==after.id || this.axisAt(x,y,z)!==after.axis) {
-      this.history.pop();
-      return {ok:false,message:"この場所はすでに変化したため、戻せません。"};
+    const changes=this.history.at(-1);
+    if(!changes)return {ok:false,message:"通常ブロックと設計図を戻せます。作業台・チェスト・畑は対象外です。"};
+    // Validate the whole blueprint before changing any part of it.
+    for(const {before,after} of changes) {
+      const {x,y,z}=before;
+      if(this.get(x,y,z)!==after.id || this.axisAt(x,y,z)!==after.axis || !editableId(before.id)) {
+        this.history.pop();
+        return {ok:false,message:"この場所はすでに変化したため、戻せません。"};
+      }
+      if(isSolid(before.id)&&overlaps(x,y,z))return {ok:false,message:"体と重なります。少し離れてから戻してください。"};
     }
-    if (isSolid(before.id) && overlaps(x,y,z)) return {ok:false,message:"体と重なります。少し離れてから戻してください。"};
-    if (before.id!==after.id && !this.set(x,y,z,before.id)) return {ok:false,message:"この編集は戻せません。"};
-    if (before.id===5) this.setAxis(x,y,z,before.axis);
+    for(const {before,after} of changes){
+      const {x,y,z}=before;
+      if(before.id!==after.id)this.set(x,y,z,before.id);
+      if(before.id===5)this.setAxis(x,y,z,before.axis);
+    }
     this.history.pop();
-    return {ok:true,message:"直前のブロック編集を戻しました。"};
+    return {ok:true,message:changes.length===1?"直前のブロック編集を戻しました。":"設計図の建築をまとめて戻しました。"};
   }
 }

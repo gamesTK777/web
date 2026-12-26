@@ -1,3 +1,5 @@
+import { validGarden, type GardenSave } from './garden'
+import { validAtlas, type AtlasState } from './atlas'
 import { validBag, type Bag, type Mode } from './inventory'
 
 import { defaults, upgradeSettings, validSettings, type Settings } from './preferences'
@@ -10,6 +12,7 @@ export interface WorldSave {
   format: 'webcraft777'; version: 1|2; generator: 1|2; id: string; name: string; seed: string; mode: Mode
   fixtures?: WorldFixtures; journey?: ReturnType<typeof createJourney>; stage?: TerrainPreset; sharkDefeated?: boolean
   frontier?:FrontierState
+  garden?:GardenSave; atlas?:AtlasState
   revision: number; updatedAt: number; pose: { x: number; y: number; z: number; yaw: number; pitch: number; crouched?: boolean }
   flying: boolean; bag: Bag; selected: number; edits: [number, number][]; day: number; settings: Settings; guideSeen: boolean
 }
@@ -37,6 +40,8 @@ export function migrate(value: unknown): ActiveSave {
     (value.frontier!==undefined&&(stage!=='frontier'||!validFrontierState(value.frontier)))||
     (value.sharkDefeated!==undefined&&typeof value.sharkDefeated!=='boolean'))
     throw new Error('ステージまたは生き物の保存情報が正しくありません。')
+  if((value.garden!==undefined&&!validGarden(value.garden)) || (value.atlas!==undefined&&!validAtlas(value.atlas)))
+    throw new Error('麦畑または旅の手帳のデータが正しくありません。')
   if(legacy && (!object(value.settings) || !['distance','scale','shadows','sensitivity','volume','muted'].every(k=>Object.hasOwn(value.settings as object,k))))
     throw new Error('旧ワールドの設定が欠けています。元のバックアップを確認してください。')
   const settings=legacy ? upgradeSettings(value.settings) : value.settings

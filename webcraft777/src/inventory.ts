@@ -3,7 +3,7 @@ export type Amount = { id: number; count: number };
 export type Stack = Amount & { durability?: number };
 export type Bag = { slots: Stack[]; hotbar: number[] };
 export type Outcome = { ok: boolean; message: string };
-export type CraftContext = { bench: boolean; generator: 1 | 2; frontier?:boolean };
+export type CraftContext = { bench: boolean; generator: 1 | 2; frontier?:boolean; online?:boolean };
 export type Recipe = { id: string; name: string; inputs: Amount[]; output: Amount; bench?: boolean; legacy?: boolean; frontier?:boolean };
 type Kind = { name: string; color: string; block: boolean; maxDurability?: number };
 
@@ -14,8 +14,11 @@ export const FRONTIER_ITEMS={revolver:34,fireArrow:35,torch:36,rounds:37,bow:38}
 export function isFrontierEquipment(id:number):boolean {
   return id===FRONTIER_ITEMS.revolver||id===FRONTIER_ITEMS.torch||id===FRONTIER_ITEMS.bow||id===FRONTIER_ITEMS.fireArrow;
 }
+export const GARDEN = { bed:39, green:40, ripe:41, roof:42, frame:43, paving:44, wheat:45, bread:46 } as const;
+export const isSoloItem = (id:number) => Number.isInteger(id) && id>=GARDEN.bed && id<=GARDEN.bread;
 const slidePart = { name: "滑り台パーツ", color: "#e5ab52", block: true };
-export const blockItemId = (id:number) => id>=31&&id<=33 ? SLIDE_ITEM : id;
+export const blockItemId = (id:number) => id>=31&&id<=33 ? SLIDE_ITEM :
+  id===GARDEN.green||id===GARDEN.ripe ? GARDEN.bed : id;
 export const ITEMS: Record<number, Kind> = {
   1: { name: "草地", color: "#89ac57", block: true },
   2: { name: "土", color: "#9a6e4a", block: true },
@@ -52,6 +55,14 @@ export const ITEMS: Record<number, Kind> = {
   36: { name: "たいまつ", color: "#fdb35a", block: false },
   37: { name: "リボルバーの弾", color: "#d8ab66", block: false },
   38: { name: "弓", color: "#a86943", block: false },
+  39: { name: "麦畑", color: "#9e753d", block: true },
+  40: { name: "麦畑（成長中）", color: "#83b446", block: true },
+  41: { name: "麦畑（収穫期）", color: "#e9b537", block: true },
+  42: { name: "赤瓦", color: "#cc6041", block: true },
+  43: { name: "木組みの壁", color: "#d5ac71", block: true },
+  44: { name: "石畳", color: "#8a969a", block: true },
+  45: { name: "小麦", color: "#e6b645", block: false },
+  46: { name: "焼きたてパン", color: "#cf813c", block: false },
 };
 
 const amount = (id: number, count: number): Amount => ({ id, count });
@@ -70,6 +81,13 @@ export const RECIPES: Recipe[] = [
   recipe("lamp", amount(12, 2), amount(7, 2), amount(15, 1)),
   recipe("bench", amount(21, 1), amount(7, 4)),
   recipe("chest", amount(22, 1), amount(7, 6)),
+  recipe("wheat-bed", amount(39, 2), amount(1, 2), amount(7, 1)),
+  recipe("wheat-beach", amount(39, 2), amount(4, 2), amount(7, 1)),
+  recipe("wheat-seed", amount(39, 2), amount(45, 1), amount(7, 1)),
+  recipe("bread", amount(46, 1), amount(45, 3)),
+  recipe("red-roof", amount(42, 12), amount(8, 4), amount(15, 1)),
+  recipe("timber-frame", amount(43, 8), amount(7, 2), amount(8, 2)),
+  recipe("paving", amount(44, 6), amount(8, 4)),
   recipe("jump-small", amount(27, 1), amount(7, 4), amount(16, 2)),
   recipe("jump-medium", amount(28, 1), amount(7, 5), amount(8, 4)),
   recipe("jump-large", amount(29, 1), amount(7, 6), amount(8, 8)),
@@ -113,7 +131,7 @@ export function quantity(bag: Bag, id: number): number {
 }
 export function assignHotbar(bag: Bag, slot: number, id: number, mode: Mode, frontier=false): boolean {
   if (!Number.isInteger(slot) || slot < 0 || slot >= 9 || !itemId(id)) return false;
-  if (mode === "creative" ? !ITEMS[id].block&&!(frontier&&isFrontierEquipment(id)) : !activeStack(bag, id)) return false;
+  if (mode === "creative" ? !ITEMS[id].block&&id!==GARDEN.bread&&!(frontier&&isFrontierEquipment(id)) : !activeStack(bag, id)) return false;
   const prior = bag.hotbar.indexOf(id);
   if (prior >= 0) bag.hotbar[prior] = bag.hotbar[slot];
   bag.hotbar[slot] = id;
@@ -166,6 +184,7 @@ function makeOne(draft: Bag, rec: Recipe) {
   return store(draft, rec.output.id, rec.output.count);
 }
 export function craftReason(bag: Bag, rec: Recipe, ctx?: CraftContext): string {
+  if (ctx?.online && isSoloItem(rec.output.id)) return "ひとり用のワールドで作れます。";
   if (rec.frontier && !ctx?.frontier) return "西部の町で作れます。";
   if (rec.legacy && ctx?.generator !== 1) return "旧ワールド専用の加工です。";
   // The old world's hand recipes are part of its original progression.
@@ -203,12 +222,16 @@ export function miningSeconds(blockId: number, heldItemId: number, mode: Mode): 
   if (!ITEMS[blockId]?.block) return Infinity;
   if (mode === "creative") return 0.12;
   if (blockId === 23 && heldItemId !== 17 && heldItemId !== 18) return Infinity;
-  if ([3, 8, 9, 11, 23, 26].includes(blockId)) {
+  if ([3, 8, 9, 11, 23, 26, GARDEN.roof, GARDEN.paving].includes(blockId)) {
     const time = blockId === 11 ? 2.6 : 1.85;
     return time * (heldItemId === 18 ? 0.19 : heldItemId === 17 ? 0.34 : 1);
   }
-  if ([5,7,21,22].includes(blockId)) return heldItemId === 20 ? .29 : heldItemId === 19 ? .48 : 1.12;
+  if ([5,7,21,22,GARDEN.frame].includes(blockId)) return heldItemId === 20 ? .29 : heldItemId === 19 ? .48 : 1.12;
   return blockId === 6 || blockId === 10 ? .24 : .48;
+}
+export function stageHarvest(bag:Bag):Bag|undefined {
+  const draft=copyBag(bag);
+  if (store(draft,GARDEN.wheat,3)) return draft;
 }
 export function stageMining(bag: Bag, block: number, tool: number): { draft?: Bag; message: string } {
   if (!ITEMS[block]?.block) return {message:"この素材は採取できません。"};
@@ -225,7 +248,9 @@ export function stageMining(bag: Bag, block: number, tool: number): { draft?: Ba
   const drop = block === 3 ? 8 : block === 11 ? 15 : block === 23 ? 24 : blockItemId(block);
   const count = block === 11 || block === 23 ? 2 : 1;
   if (!store(draft, drop, count)) return { message: "所持品が満杯です。ブロックを置くか、材料を使って空きを作ってください。" };
-  return { draft, message: ITEMS[drop].name + " +" + count + (broken ? " ／ " + ITEMS[tool].name + "が壊れました。" : "") };
+  if (block===GARDEN.ripe && !store(draft,GARDEN.wheat,3)) return {message:"小麦の分の空きを作ってから、麦畑を回収してください。"};
+  return { draft, message: ITEMS[drop].name + " +" + count + (block===GARDEN.ripe ? " ／ 小麦 +3" : "") +
+    (broken ? " ／ " + ITEMS[tool].name + "が壊れました。" : "") };
 }
 export function consumeBlock(bag: Bag, id: number): boolean {
   return !!ITEMS[id]?.block&&consumeItem(bag,id);

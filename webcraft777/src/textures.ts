@@ -5,7 +5,8 @@ import {scatter} from "./world";
 // power-of-two cells keep the complete visible mip chain inside its own tile.
 const CELL=64, ART=32, PAD=16, GRID=8, SIZE=CELL*GRID;
 export const FLOWERS=18, BLADES=19;
-export const TILE_COUNT=47;
+export const WHEAT_SPRITES=51;
+export const TILE_COUNT=57;
 export type Axis='x'|'y'|'z';
 export function tileFor(id:number, ny:number, nx=0, nz=0, axis:Axis='y', variation=0) {
   if(id===1) return ny>0?[0,20,21][variation]:ny<0?[2,24,25][variation]:[1,22,23][variation];
@@ -19,6 +20,10 @@ export function tileFor(id:number, ny:number, nx=0, nz=0, axis:Axis='y', variati
   if(id===26) return ny===0?38:37;
   if(id>=27&&id<=29)return (ny>0?39:42)+id-27;
   if(id>=30&&id<=33)return ny>0?45:46;
+  if(id>=39&&id<=41)return ny>0?48+id-39:ny<0?8:47;
+  if(id===42)return 54;
+  if(id===43)return ny===0?55:8;
+  if(id===44)return 56;
   return [0,0,2,3,4,5,7,8,9,10,11,12,13,14,15][id] ?? 3;
 }
 export function tileUV(tile:number, u:number, v:number) {
@@ -218,6 +223,87 @@ function pigment(tile:number,x:number,y:number):[number,number,number,number] {
       const edge=Math.min(x,31-x);
       rgb=y<=2||y>28?0x744f39:edge<3?0xb0784c:0xd69a56;
       if(y%7===0)shade-=19;
+      break;
+    }
+    case 47: {
+      // Oak planter, copper corner hardware and a wheat seal on each side.
+      const rail=y<4||y>=27, edge=Math.min(x,31-x);
+      rgb=rail?0x855133:y%8===3?0x67452b:y%8===2?0xd09953:0xb27a47;
+      if(rail&&(y===2||y===30))rgb=0xe7ae69;
+      if(!rail && mod(y+Math.floor(x/8),4)===1)shade-=11;
+      if(edge<4)rgb=edge===3?0x4f3d30:0x76553a;
+      if(edge===1&&(y===5||y===24))rgb=0xffd88a;
+      const dx=x-16;
+      if(Math.abs(dx)+Math.abs(y-15)<9)rgb=0x66452c;
+      if((dx===0&&y>=10&&y<=20)||(Math.abs(dx)===1||Math.abs(dx)===2)&&
+         y>=13&&y<=19&&mod(y-Math.abs(dx),3)<2)rgb=0xffd467;
+      break;
+    }
+    case 48:case 49:case 50:{
+      const rim=Math.min(x,y,31-x,31-y);
+      const ridge=mod(x-3,8);
+      rgb=rim===0?0x795133:rim<3?0xe4ae6e:rim===3?0x693d24:
+        ridge<=2?0x654430:ridge===3?0xa06e43:0x805032;
+      if(rim>3 && ridge>=3 && ridge<=6 && (y+Math.floor(x/8)*3)%6<2)
+        rgb=tile===48?0xabc954:tile===49?0x719637:0xe3ad31;
+      break;
+    }
+    case 51:case 52:case 53:{
+      const phase=tile-WHEAT_SPRITES;
+      rgb=phase===2?0xf2c454:0x81ad38;
+      alpha=0;
+      for(const [root,offset,lean] of [[4,3,-1],[9,0,2],[15,4,-2],[21,1,1],[27,5,2]]) {
+        const h=[7,17,29][phase]-Math.floor(offset*(phase===0?.4:1));
+        if(y>h)continue;
+        const dx=x-root-Math.round(lean*y/h), dist=Math.abs(dx);
+        if(dx===0||dx===1&&y<5) {
+          rgb=y<3?0x526d2b:phase===2?0xd09a2d:0x709334;
+          alpha=255;
+        }
+        // Two pairs of leaves, then alternating awns and a bright golden tip.
+        const leaf=y-Math.floor(h*.18)-dist-(dx>0?2:0);
+        if(dist>0&&dist<4&&leaf>=0&&(leaf===0||leaf===1||phase>0&&leaf>=5&&leaf<7)) {
+          rgb=phase===2?(dx>0?0xe6ba34:0xadb43b):(dx>0?0x8cbd37:0xb6d75f);
+          alpha=255;
+        }
+        if(phase===2&&h-y<10&&dist<=2) {
+          const d=h-y;
+          if(d>1&&d<9&&dist>0&&mod(d+(dx<0?1:0)+dist,3)<2 || dx===0&&d<3) {
+            rgb=dx<0?0xffe887:dx>0?0xf9b62d:0xfff1ad;
+            alpha=255;
+          }
+        }
+      }
+      break;
+    }
+    case 54:{
+      // Overlapping kiln-fired shingles, staggered to tile across cube edges.
+      const row=Math.floor(y/8), v=y%8;
+      const u=mod(x+4*(row%2),8);
+      const arc=v-(u===0||u===7?2:u===1||u===6?1:0);
+      rgb=arc<0?0x933721:arc===0?0x752e25:arc===1?0xff9862:
+        u===0?0x9e4132:u===2||u===3?0xe5754b:u>=6?0xb14a37:0xce5839;
+      shade+=17*(scatter(Math.floor((x+4*(row%2))/8)%4,row,524)-.5);
+      break;
+    }
+    case 55:{
+      const vx=Math.min(x,31-x),vy=Math.min(y,31-y);
+      const brace=Math.min(Math.abs(x-y),Math.abs(31-x-y));
+      const beam=Math.min(vx,vy,brace);
+      rgb=beam<3?0x74452d:beam===3?0x482e21:beam===4?0xc99660:0xffe2b0;
+      if(beam<3&&((vx<=vy?x:y)%3)===1)rgb=0x8c5a36;
+      if(vx<4&&vy<4)rgb=vx===1&&vy===1?0xdbac69:0x4c3931;
+      break;
+    }
+    case 56:{
+      const row=Math.floor(y/8),shift=x+row*4;
+      const u=shift%16,v=y%8;
+      const dx=Math.min(u,15-u),dy=Math.min(v,7-v);
+      const tone=scatter(Math.floor(shift/16)%2,row,296);
+      rgb=dx===0||dy===0||dx+dy<=2?0x58645d:
+        (u===1||v===6)?0xc1c7b6:(u===14||v===1)?0x778688:
+        tone<.3?0x89979d:tone<.7?0x9da6a1:0xa3aba0;
+      if(dx===0&&grain>.76)rgb=0x748158;
       break;
     }
     default: rgb=0x979d92;
