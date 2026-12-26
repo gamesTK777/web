@@ -241,11 +241,13 @@ export class SceneView {
     if(concealNames)this.camera.updateMatrixWorld();
     this.actors.animate(dt,.52+.48*this.sky.day.value,this.world,concealNames?this.camera:undefined);
     this.actionTime=Math.max(0,this.actionTime-dt);
-    if(thirdPerson&&kids){
+    const acting=this.actionTime>0||!!presentation?.mining,daylight=.52+.48*this.sky.day.value;
+    const party=this.actors.drawLocal(thirdPerson?kids?.player:undefined,dt,daylight,presentation?.held,acting,kids?.seated);
+    if(thirdPerson&&kids&&!party){
       if(!this.avatar){this.avatar=new KidsAvatar();this.scene.add(this.avatar.group);}
-      this.avatar.update(kids.player,dt,this.actionTime>0||!!presentation?.mining,.52+.48*this.sky.day.value,kids.seated);
+      this.avatar.update(kids.player,dt,acting,daylight,kids.seated);
     }
-    if(this.avatar)this.avatar.group.visible=thirdPerson;
+    if(this.avatar)this.avatar.group.visible=thirdPerson&&!party;
     this.selection.visible=Boolean(target);
     if(target)this.selection.position.set(target.x+.5,target.y+.5,target.z+.5);
     const waterView=this.camera.position;

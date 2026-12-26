@@ -2,7 +2,10 @@ import {buildFarmstead} from './farmstead'
 import {Homestead} from './homestead'
 import {showJournal,weatherName} from './journal'
 import {starsFound,returnSpot} from './atlas'
-import {isSoloItem} from './inventory'
+import {stageHarvest} from './inventory'
+import {RallyFlag} from './rally-flag'
+import {Crew,roomPlan} from './coop'
+import {showParty,PARTY_PHRASES} from './party'
 import { World, emptyFixtures, isSolid, voxelIndex, SEA_LEVEL, type Axis } from './world'
 import { createJourney, currentGoal, homeBearing, bearing, placedDecor, recipeCrafted, visitCave } from './expedition'
 import { presets } from './preferences'
@@ -59,7 +62,7 @@ const inviteCode=(new URLSearchParams(location.search).get('room')??'').trim().t
 type TagGame = {map:TagMap;stamina:ReturnType<typeof createStamina>;status?:TagState;receivedAt:number;remaining?:number;hideRemaining?:number;
   peers:RoomPlayer[];started:boolean;open:boolean;mapDue:number;uiKey:string;copsMode?:boolean;cops?:CopsState;
   rides?:ParkRides;seats?:RideSeat[];rideCommand?:RideRequest|null;rideUntil?:number;pump?:number}
-type SharedRoom = {connection:RoomConnection;sync?:RoomSync;state:OnlineState;
+type SharedRoom = {crew?:Crew;flag?:RallyFlag;connection:RoomConnection;sync?:RoomSync;state:OnlineState;
   ready:boolean;ended:boolean;count:number;editing:boolean;versions:Map<number,number>;
   nickname:string;restoring:boolean;pendingExplore?:ExplorationEdit;tagGame?:TagGame}
 type Session = { data: ActiveSave; world: World; player: Player; view: SceneView;
@@ -109,12 +112,12 @@ function reason(err:unknown) {
   }
   return err instanceof Error && /[ぁ-龯]/u.test(err.message) ? err.message : '処理を完了できませんでした。ページを開き直してお試しください。'
 }
-function context(s:Session){return {online:!!s.online,generator:s.world.generator,bench:station?.id===21&&s.world.get(station.x,station.y,station.z)===21,frontier:!!s.frontier}}
-function sharedMaterial(id:number,mode:Mode){return !isSoloItem(id)&&!!ITEMS[id]?.block&&id!==22&&(id!==21||mode==='explore')}
+function context(s:Session){return {online:!!s.online,cooperative:!!s.online?.crew,generator:s.world.generator,bench:station?.id===21&&s.world.get(station.x,station.y,station.z)===21,frontier:!!s.frontier}}
+function sharedMaterial(id:number,mode:Mode){return !!ITEMS[id]?.block&&id!==22&&(id!==21||mode==='explore')}
 function heldForSync(s:Session){return Boolean(s.online?.pendingExplore)}
 function viewInventory() {
   const s=session!, v=inventoryView(s.data.bag,s.data.mode,s.data.selected,context(s))
-  if(s.online&&s.data.mode==='creative')v.items=v.items.filter(item=>sharedMaterial(item.id,'creative'))
+  if(s.online&&s.data.mode==='creative')v.items=v.items.filter(item=>item.id===46||sharedMaterial(item.id,'creative'))
   if(s.online&&s.data.mode==='explore')v.recipes=v.recipes.filter(recipe=>recipe.id!=='chest')
   if(station?.id===21)v.benchUses=s.world.benchUses(station.x,station.y,station.z)
   if(station?.id===22){
@@ -135,7 +138,7 @@ function registerHome(){
   s.data.journey.home={x,y,z};guide();ui.toast('現在地を拠点に登録しました。');void persist(s)
 }
 function occupants(s:Session,x:number,y:number,z:number){
-  return !!(s.land?.occupies(x,y,z)||s.frontier?.occupies(x,y,z))
+  return !!(s.online?.crew?.occupied(x,y,z)||s.land?.occupies(x,y,z)||s.frontier?.occupies(x,y,z))
 }
 function returnHome(s:Session){
   const home=s.data.journey.home
@@ -148,6 +151,68 @@ function returnHome(s:Session){
   resume(controlMode)
   audio.sound('pickup');ui.toast('拠点に帰還しました。');void persist(s)
 }
+function openCrew(){
+  const s=session,room=s?.online,crew=room?.crew,base=s?.base
+  if(!s||!room||!crew||!base||!room.ready)return
+  stopInput();station=null
+  const play=()=>{resume(controlMode);guide()}
+  showParty(ui,s.world,()=>({
+    self:s.player,peers:crew.peers,pin:crew.signal.pin??null,allowWarp:!!crew.signal.allowWarp,
+    tracking:crew.tracking,stars:starsFound(base.atlas),harvests:crew.totals.harvests,builds:crew.totals.builds,
+    connected:room.state==='connected',revision:crew.revision,starsOnMap:base.stars,starMask:base.atlas.stars
+  }),{
+    play,invite:copyInvitation,journal:()=>journal('build'),
+    pin:value=>{crew.mark(value);room.sync?.wake();guide()},
+    track:id=>{crew.tracking=id;guide()},
+    allowWarp:value=>{crew.signal.allowWarp=value;room.sync?.wake()},
+    warp:id=>{
+      if(room.state!=='connected'||room.editing||heldForSync(s)){ui.toast('通信の完了をお待ちください。');return}
+      const spot=crew.meeting(s.world,id)
+      if(!spot){ui.toast('合流の許可か、足元の空き場所を確認してください。');return}
+      base.choose(-1);relocate(s,spot);s.player.vx=s.player.vz=0
+      crew.tracking=null
+      play();audio.sound('pickup');room.sync?.wake();void persist(s);ui.toast('仲間の近くへ移動しました。')
+    },
+    say:key=>{
+      if(!crew.speak(key)){ui.toast('少し待ってから送れます。');return}
+      room.sync?.wake();audio.sound('pickup');ui.toast('送信　'+PARTY_PHRASES[key])
+    },
+  })
+}
+function partyOrBook(){
+  if(session?.online?.crew)openCrew()
+  else journal('map')
+}
+function growInRoom(s:Session,x:number,y:number,z:number,block:number){
+  const r=s.online
+  if(!r?.crew||!r.sync||!r.ready||r.ended||r.state!=='connected'||r.editing||r.pendingExplore||input.mining)return
+  const key=voxelIndex(x,y,z),fromRevision=r.versions.get(key)
+  if(!fromRevision||!r.crew.readyToGrow())return
+  r.editing=true
+  void r.sync.edit({key,fromRevision,before:s.world.get(x,y,z),axis:'y',block,actionId:crypto.randomUUID()})
+    .catch(error=>{if(s===session)ui.toast(reason(error))}).finally(()=>{r.editing=false})
+}
+function confirmSharedDesign(s:Session,hit:Hit|null){
+  const r=s.online!
+  if(!r.ready||r.ended||r.state!=='connected'||!r.sync){ui.toast(editMessages.offline);return}
+  if(r.editing||r.pendingExplore){ui.toast('直前の変更を確認中です。');return}
+  const plan=roomPlan(s.base!,hit,r.versions)
+  if(!plan.ok){ui.toast(plan.message);return}
+  r.crew?.swing()
+  const {edit,after,message}=plan
+  resetMining()
+  if(s.data.mode==='explore'){
+    r.pendingExplore={edit,after,message}
+    void persist(s);flushExplorationEdit(s)
+    return
+  }
+  r.editing=true
+  void r.sync.edit(edit).then(result=>{
+    if(session!==s)return
+    if(result.ok)announceSharedEdit(s,edit,message)
+    else ui.toast(editMessages[result.reason??'']??editMessages.invalid)
+  }).catch(error=>{if(session===s)ui.toast(reason(error))}).finally(()=>{r.editing=false})
+}
 function journal(tab:'map'|'build'){
   const s=session
   if(!s?.base || !(input.active||ui.screen==='pause'||ui.screen==='journal'))return
@@ -156,7 +221,7 @@ function journal(tab:'map'|'build'){
   showJournal(ui,s.base,tab,{
     play:()=>{resume(controlMode);guide()},
     save:()=>{void persist(s)},home:registerHome,back:()=>returnHome(s),
-    undo:()=>{s.base?.choose(-1);undo();resume(controlMode)}
+    undo:()=>{s.base?.choose(-1);undo();resume(controlMode)},party:s.online?.crew?openCrew:undefined
   })
 }
 function guide(){
@@ -164,8 +229,9 @@ function guide(){
   const base=session.base
   if(base){
     const {atlas:a,garden}=base, pin=a.pin
-    const status=[pin?'目的地 '+bearing({...pin,y:0},session.player):'',
-      garden.boost>0?'採掘 ×1.6　'+Math.ceil(garden.boost)+'秒':''].filter(Boolean).join('　')
+    const crew=session.online?.crew, destination=crew?.destination
+    const status=[crew?.master?'★ 採掘 ×2':'',destination?(crew?.tracked?.nickname??'集合')+' '+bearing({...destination,y:0},session.player):'',pin?'目的地 '+bearing({...pin,y:0},session.player):'',
+      garden.boost>0?(crew?.master?'パン ×1.6　':'採掘 ×1.6　')+Math.ceil(garden.boost)+'秒':''].filter(Boolean).join('　')
     if(pathLabel.textContent!==status)pathLabel.textContent=status
     const d=base.data.day,clock=Math.floor(d*1440)
     const time=String(Math.floor(clock/60)%24).padStart(2,'0')+':'+String(clock%60).padStart(2,'0')
@@ -198,14 +264,18 @@ function guide(){
 function interact(hit: Hit|null, explicit=false){
   if(!session||!input.active)return false
   if(session.online?.tagGame)return tryRide()
-  if(session.online&&session.data.mode==='creative'){
-    if(explicit)ui.toast('共同建築ルームでは、建材を自由に選んで建築できます。')
-    return false
-  }
+
   const base=session.base
   if(base&&!session.player.crouched){
     const {bag,selected,mode}=session.data
     const harvest=hit?.id===41
+    if(session.online&&heldForSync(session)&&(harvest||bag.hotbar[selected]===46))return true
+    if(session.online&&harvest){
+      const after=mode==='explore'?stageHarvest(bag):undefined
+      if(mode==='explore'&&!after){ui.toast('小麦3個分の空きが必要です。麦は畑に残っています。');return true}
+      changeSharedBlock(session,hit.x,hit.y,hit.z,39,'y',after,after?'小麦 +3　種をまき直しました。':'みんなの麦を収穫しました。')
+      resetMining();return true
+    }
     const outcome=harvest?base.garden.harvest(hit!,bag,mode):bag.hotbar[selected]===46?base.garden.eat(bag,mode):null
     if(outcome){
       if(outcome.ok){
@@ -216,6 +286,7 @@ function interact(hit: Hit|null, explicit=false){
       ui.toast(outcome.message);return true
     }
   }
+  if(session.online&&session.data.mode==='creative')return false
   const response=session.frontier?.interact(session.player)??session.land?.interact(session.player)
   if(response){ui.toast(response);return true}
   if(!hit||!(hit.id===21||hit.id===22&&!session.online)){
@@ -336,6 +407,14 @@ const editMessages:Record<string,string>={
 function announceSharedEdit(s:Session,edit:RoomEdit,message?:string){
   const {key,block,before}=edit
   const x=key&255,y=key>>>16,z=(key>>>8)&255
+  if(edit.batch){
+    s.base?.choose(-1)
+    for(const [k,,,id] of edit.batch.slice(0,7))s.view.effect(k&255,k>>>16,(k>>>8)&255,id,'place')
+    audio.sound('craft');resetMining();ui.toast(message??'共同建築が完成しました！');return
+  }
+  if(block===39&&before===41){
+    audio.sound('pickup');s.view.effect(x,y,z,41,'mine');ui.toast(message??'収穫しました。');return
+  }
   const mining=block===0,id=mining?before:block
   s.view.effect(x,y,z,id,mining?'mine':'place');audio.sound(mining?'mine':'place',id)
   if(mining&&s.data.mode==='explore')audio.sound('pickup')
@@ -369,7 +448,9 @@ function changeSharedBlock(s:Session,x:number,y:number,z:number,block:number,axi
   if(!room?.ready||room.ended||room.state!=='connected'||!room.sync){ui.toast(editMessages.offline);return}
   if(room.editing||room.pendingExplore)return
   const before=s.world.get(x,y,z),key=voxelIndex(x,y,z)
-  const edit={key,before,fromRevision:room.versions.get(key)??0,block,axis}
+  room.crew?.swing()
+  const edit={key,before,fromRevision:room.versions.get(key)??0,block,axis,
+    ...(before===41&&block===39?{actionId:crypto.randomUUID()}:{})}
   if(after){
     room.pendingExplore={edit:{...edit,actionId:crypto.randomUUID()},after,message}
     void persist(s)
@@ -380,7 +461,7 @@ function changeSharedBlock(s:Session,x:number,y:number,z:number,block:number,axi
   void room.sync.edit(edit).then(result=>{
     if(session!==s)return
     if(!result.ok){ui.toast(editMessages[result.reason??'']??'共同建築の変更を確認できませんでした。');return}
-    announceSharedEdit(s,edit)
+    announceSharedEdit(s,edit,message)
   }).catch(error=>{if(session===s)ui.toast(reason(error))})
     .finally(()=>{room.editing=false})
 }
@@ -389,6 +470,7 @@ function place() {
   if(session.online?.tagGame){tryRide();return}
   const {world,player,data,view}=session,hit=raycast(world,player)
   if(session.base?.design){
+    if(session.online){confirmSharedDesign(session,hit);return}
     const r=session.base.confirm(hit)
     ui.toast(r.message)
     if(r.ok&&hit){audio.sound('craft');view.effect(hit.x,hit.y+1,hit.z,7,'place');refreshBag();resetMining();void persist(session)}
@@ -446,11 +528,11 @@ function advanceMine(dt:number) {
   if(hit.id===14){ui.toast('岩盤は掘れません。');input.mining=false;resetMining();return}
   const id=data.bag.hotbar[data.selected]
   const held=data.mode==='creative'||activeStack(data.bag,id)?id:0
-  const duration=miningSeconds(hit.id,held,data.mode)*(session.base?.garden.miningFactor??1)
+  const duration=miningSeconds(hit.id,held,data.mode)*(session.base?.garden.miningFactor??1)*(session.online?.crew?.master ? .5 : 1)
   if(!Number.isFinite(duration)){ui.toast('この素材にはツルハシが必要です。');input.mining=false;resetMining();return}
   mining += dt
   progress=Math.min(1,mining/duration);ui.mining(progress)
-  tapSound-=dt;if(tapSound<=0&&dt>0&&progress<.96){audio.sound('tap',hit.id);tapSound=.32}
+  tapSound-=dt;if(tapSound<=0&&dt>0&&progress<.96){audio.sound('tap',hit.id);session.online?.crew?.swing();tapSound=.32}
   if(mining<duration && !(data.mode==='creative' && dt===0)) return
   if(session.online){
     if(!sharedMaterial(hit.id,data.mode)){ui.toast('このブロックは共有ワールドで取り除けません。');input.mining=false;resetMining();return}
@@ -565,7 +647,7 @@ function persist(s:Session) {
     if(s.data.mode==='explore'){
       const {x,y,z,yaw,pitch,crouched}=s.player
       writeRoomProfile(s.online.connection.room.code,s.online.nickname,{bag:s.data.bag,selected:s.data.selected,
-        journey:s.data.journey,pose:{x,y,z,yaw,pitch:s.kids?s.originalPitch:pitch,crouched},pending:s.online.pendingExplore})
+        journey:s.data.journey,pose:{x,y,z,yaw,pitch:s.kids?s.originalPitch:pitch,crouched},pending:s.online.pendingExplore,boost:s.base?.garden.boost})
     }
     return Promise.resolve(true)
   }
@@ -595,6 +677,7 @@ async function title() {
   catch(e){if(ui.screen==='title')ui.status('保存領域：'+reason(e))}
 }
 function disposeLife(s:Session){
+  s.online?.flag?.dispose()
   s.base?.dispose()
   s.land?.dispose()
   s.aquatic?.dispose()
@@ -753,7 +836,7 @@ function applyCopsFrame(s:Session,room:SharedRoom,game:TagGame,state:CopsState,s
   updateTagUI(s,now)
 }
 function toggleTagMap(){
-  if(session?.base){journal("map");return}
+  if(session?.base){partyOrBook();return}
   const s=session,game=s?.online?.tagGame
   if(!s||!game||!input.active)return
   game.open=!game.open;game.mapDue=0;updateTagUI(s)
@@ -782,6 +865,11 @@ function applyRoomFrame(s:Session,room:SharedRoom,frame:RoomFrame) {
     Object.assign(player,{x,y,z,vy:0});resetPlayerInput(player)
   }
   const peers=frame.players.filter(peer=>peer.id!==room.connection.id)
+  if(room.crew&&s.base){
+    const note=room.crew.update(frame,peers,s.base)
+    if(note&&ui.screen!=='journal'){ui.toast(note);if(note.includes('達成'))audio.sound('craft')}
+    if(room.ready&&frame.cells.some(c=>c.block===41))ui.toast('黄金の麦が実りました！')
+  }
   const game=room.tagGame
   if(game&&frame.cops){
     game.peers=peers
@@ -814,6 +902,7 @@ function applyRoomFrame(s:Session,room:SharedRoom,frame:RoomFrame) {
   }
   const blinded=game?.status?.phase==='hiding'&&game.status.it===room.connection.id||
     game?.cops?.phase==='hiding'&&game.cops.policeIds.includes(room.connection.id)
+  s.view.actors.localPlayer(room.connection.id,room.crew?.master,room.crew?.signal.emoteSeq)
   s.view.actors.setPlayers(blinded?[]:peers,game?.status?.it,game?.cops?.policeIds)
   if(room.count!==peers.length+1){room.count=peers.length+1;showRoom(room)}
   room.ready=true;stillFrame=''
@@ -830,8 +919,10 @@ function connectRoom(s:Session,room:SharedRoom) {
     pose:()=>{
       if(session!==s||(room.tagGame&&!room.tagGame.started))return null
       const {x,y,z,yaw,crouched,flying,vx,vz}=s.player
-      return {x,y,z,yaw,crouched,flying,moving:Math.hypot(vx,vz)>.18}
+      const social=room.crew?{...room.crew.signal,held:s.data.bag.hotbar[s.data.selected]}:undefined
+      return {x,y,z,yaw,crouched,flying,moving:Math.hypot(vx,vz)>.18,...(social?{social}:{})}
     },
+    stars:()=>s.base?(s.base.atlas.stars&~(room.crew?.totals.stars??0)):0,
     ride:()=>{
       const game=room.tagGame
       if(!game?.rides)return undefined
@@ -892,9 +983,16 @@ async function openWorld(id:string|null,args?:{name:string;seed:string;mode:Mode
     if(session.kids)player.pitch=session.kidsPitch
     view.configure(settings);stillFrame='';moveReticle(50)
     input.rememberView(player);frameHalted=false;controlMode=loadControlMode()
+    if(!tag){
+      const s=session
+      if(profile?.boost)data.garden={boost:profile.boost,beds:[],harvests:0}
+      s.base=new Homestead(world,view,data,player,(x,y,z)=>overlapsPlayer(player,x,y,z)||occupants(s,x,y,z))
+      if(connection)s.base.garden.onGrowth=(x,y,z,id)=>growInRoom(s,x,y,z,id)
+    }
     if(connection){
       const room:SharedRoom={connection,state:'connecting',count:1,ready:false,ended:false,editing:false,versions:new Map(),
-        nickname,restoring:!!profile,pendingExplore:profile?.pending}
+        nickname,restoring:!!profile,pendingExplore:profile?.pending,crew:tag?undefined:new Crew()}
+      if(room.crew)room.flag=new RallyFlag(view.scene)
       session.online=room
       if(tag){
         room.tagGame={map:new TagMap(tagCanvas,world,tagMapLevel,cops),stamina:createStamina(),receivedAt:performance.now(),peers:[],started:false,
@@ -911,11 +1009,8 @@ async function openWorld(id:string|null,args?:{name:string;seed:string;mode:Mode
       if(stage==='classic')session.land=new LandLife(world,view.scene,player)
       session.aquatic=new AquaticLife(world,view.scene,data.sharkDefeated)
     }
-    if(!connection){
-      const s=session
-      s.base=new Homestead(world,view,data,player,(x,y,z)=>overlapsPlayer(player,x,y,z)||occupants(s,x,y,z))
-    }
-    book.hidden=designButton.hidden=!!connection;draftHud.hidden=footprint.hidden=true
+    book.firstChild!.textContent=connection?'仲間 ':'手帳 '
+    book.hidden=designButton.hidden=tag;draftHud.hidden=footprint.hidden=true
     pathLabel.textContent=''
     delete byId('mode-tag').dataset.info
     showWildlife(session,false)
@@ -979,7 +1074,7 @@ async function handle(action:string,value?:any) {
     ui.toast('素材の変更を確認しています。少し待ってください。');return
   }
   switch(action){
-    case 'journal':journal('map');break
+    case 'journal':partyOrBook();break
     case 'designs':journal('build');break
     case 'goto-create': ui.create();break
     case 'online-menu':ui.onlineMenu(inviteCode);break
@@ -1019,7 +1114,7 @@ async function handle(action:string,value?:any) {
     case 'touch-fly':if(!touchControls.hidden)toggleFly();break
     case 'inventory':inventory();break
     case 'select':select(value);break
-    case 'assign':if(session&&(!session.online||sharedMaterial(value.id,session.data.mode))&&assignHotbar(session.data.bag,value.slot,value.id,session.data.mode,!!session.frontier)){refreshBag();void persistRoomProgress(session);ui.toast('ホットバーに登録しました。')}break
+    case 'assign':if(session&&(!session.online||sharedMaterial(value.id,session.data.mode)||value.id===46||value.id>=17&&value.id<=20)&&assignHotbar(session.data.bag,value.slot,value.id,session.data.mode,!!session.frontier)){refreshBag();void persistRoomProgress(session);ui.toast('ホットバーに登録しました。')}break
     case 'craft':if(session&&session.data.mode==='explore'&&ui.screen==='inventory'){
       const count=value.count??1, recipe=value.id??value
       if(session.online&&recipe==='chest'){ui.toast('共有ワールドでは作業台を使えます。');break}
@@ -1152,13 +1247,14 @@ function tick(now:number){
     if(guideDue<=0){guideDue=.24;if(s.data.mode==='explore'&&s.world.stage==='classic')visitCave(s.data.journey,s.world,p,s.data.bag);guide()}
     stepDistance+=traveled
     if(stepDistance>1.8){stepDistance=0;if(p.grounded&&!p.flying)audio.sound('step',s.world.get(Math.floor(p.x),Math.floor(p.y-.05),Math.floor(p.z)))}
-    s.data.day=s.online ? (.39+Math.max(0,Date.now()-s.online.connection.room.createdAt)/600_000)%1 : (s.data.day+dt/600)%1
+    s.data.day=s.online ? (.39+Math.max(0,(s.online.crew?.now()??Date.now())-s.online.connection.room.createdAt)/600_000)%1 : (s.data.day+dt/600)%1
     cooldown=Math.max(0,cooldown-dt);advanceMine(dt)
   }
   if(tag){
     advanceStamina(tag.stamina,sprintRequested,dt)
     showStamina(tag,sprinting)
   }
+  if(s.online?.crew)s.online.flag?.update(s.world,s.player,s.online.crew.signal.pin??null,dt)
   const target=input.active&&!tag?raycast(s.world,s.player):null
   if(!input.active) {
     const key=canvas.clientWidth+'/'+canvas.clientHeight+'/'+s.data.id

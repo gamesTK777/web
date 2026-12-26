@@ -18,10 +18,10 @@ const sketch=(id:number)=>{
 }
 const button=(act:string,text:string)=>'<button type="button" data-book="'+act+'">'+text+'</button>'
 export const weatherName=(w:Weather)=>weatherNames[w]
-export function showJournal(ui:GameUI,s:Homestead,tab:Tab,actions:{play:()=>void;save:()=>void;home:()=>void;back:()=>void;undo:()=>void}){
+export function showJournal(ui:GameUI,s:Homestead,tab:Tab,actions:{play:()=>void;save:()=>void;home:()=>void;back:()=>void;undo:()=>void;party?:()=>void}){
   const {world,player:p,atlas:a,data,stars}=s
-  const creative=data.mode==='creative'
-  const page=ui.journal('<div class="book-nav"><b>旅の手帳</b><nav>'+
+  const creative=data.mode==='creative',coop=!!actions.party
+  const page=ui.journal('<div class="book-nav"><b>'+(coop?button('crew','仲間'):'旅の手帳')+'</b><nav>'+
     (Object.entries({map:'地図',build:'設計図',farm:'畑と暮らし'}) as [Tab,string][]).map(([t,label])=>
       '<button type="button" data-book="'+t+'" aria-pressed="'+(tab===t)+'">'+label+'</button>').join('')+
     '</nav>'+button('play','閉じる')+'</div><div class="book-body"></div>')
@@ -31,11 +31,12 @@ export function showJournal(ui:GameUI,s:Homestead,tab:Tab,actions:{play:()=>void
     if(btn)btn.onclick=fn
   }
   bind('play',actions.play)
+  if(actions.party)bind('crew',actions.party)
   for(const t of ['map','build','farm'] as const)bind(t,()=>showJournal(ui,s,t,actions))
   if(tab==='build'){
     body.innerHTML='<div class="build-intro"><span>図面を選び、入口にする地面に照準を合わせて設置。向きは R で変更。'+
       (creative?'':' 整地に支柱が必要な場合は原木を追加で使います。')+'</span>'+
-      (creative?button('undo','直前の編集を戻す'):'')+'</div><div class="designs">'+BLUEPRINTS.map((d,i)=>{
+      (creative&&!coop?button('undo','直前の編集を戻す'):'')+'</div><div class="designs">'+BLUEPRINTS.map((d,i)=>{
         const enough=creative||d.cost.every(item=>quantity(data.bag,item.id)>=item.count)
         return '<button data-book="design-'+i+'"><img src="'+blueprintIcon(d)+'" alt=""><strong>'+d.name+'</strong>'+
           '<small>'+d.width+' × '+d.depth+'　高さ '+d.height+'</small><span>'+d.description+'</span>'+
@@ -71,15 +72,15 @@ export function showJournal(ui:GameUI,s:Homestead,tab:Tab,actions:{play:()=>void
       '<i style="background:'+starColors[star.index]+'">'+(a.stars&(1<<star.index)?'✓':'★')+'</i>'+star.name+'<small>'+bearing(star,p)+'</small>')).join('')+'</div>'+
     '<div class="pin-line"><span id="pin-info"></span>'+button('clear','目印を消す')+'</div>'+
     '<div class="camp-actions">'+button('home','現在地を拠点に')+button('return','拠点へ帰還')+'</div>'+
-    '<div class="weather-row"><b>天気</b>'+Object.entries(weatherNames).map(([key,label])=>button('sky'+key,label)).join('')+'</div>'+
-    (creative?'<div class="weather-row"><b>時刻</b>'+['朝','昼','夕方','夜'].map((label,k)=>button('day'+k,label)).join('')+'</div>':'')+'</section></div>'
+    (coop?'<p>ルームの時刻と天気は仲間と共通です。</p>':'<div class="weather-row"><b>天気</b>'+Object.entries(weatherNames).map(([key,label])=>button('sky'+key,label)).join('')+'</div>')+
+    (creative&&!coop?'<div class="weather-row"><b>時刻</b>'+['朝','昼','夕方','夜'].map((label,k)=>button('day'+k,label)).join('')+'</div>':'')+'</section></div>'
   const pixels=terrainMap(world),canvas=page.querySelector('canvas')!
   const draw=()=>{
     drawMap(canvas,pixels,p,home,stars,a)
     const pin=a.pin
     page.querySelector('#pin-info')!.textContent=pin?'目印　'+bearing({...pin,y:0},p):'目印なし'
     page.querySelector<HTMLButtonElement>('[data-book=clear]')!.disabled=!pin
-    for(const k of Object.keys(weatherNames))page.querySelector('[data-book=sky'+k+']')!.setAttribute('aria-pressed',String(a.weather===k))
+    for(const k of Object.keys(weatherNames))page.querySelector('[data-book=sky'+k+']')?.setAttribute('aria-pressed',String(a.weather===k))
   }
   const mark=(x:number,z:number)=>{a.pin={x:Math.floor(x),z:Math.floor(z)};draw();actions.save()}
   canvas.onclick=e=>{

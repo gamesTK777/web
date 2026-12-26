@@ -53,6 +53,9 @@ export class Garden {
       } else this.growing.delete(key)
     })
   }
+  // In shared rooms only authoritative updates may change the voxel or harvest totals.
+  onGrowth?: (x:number,y:number,z:number,id:number)=>void
+  setTeamHarvests(n:number){this.picked=n}
   get harvests() {return this.picked}
   get boost() {return this.remaining}
   get miningFactor() {return this.remaining>0?1/1.6:1}
@@ -91,6 +94,12 @@ export class Garden {
       p.at=this.clock
       if (this.world.get(x,y+1,z)!==0) continue
       p.age+=dt*(this.moisture(p)?2:1)
+      if(this.onGrowth){
+        const cur=this.world.get(x,y,z)
+        if(cur===GARDEN.bed&&p.age>=GREEN_AT)this.onGrowth(x,y,z,GARDEN.green)
+        else if(cur===GARDEN.green&&p.age>=RIPE_AT)this.onGrowth(x,y,z,GARDEN.ripe)
+        continue
+      }
       if (p.age+1e-8>=RIPE_AT) {
         if (this.world.set(x,y,z,GARDEN.ripe)) fresh++
       } else if (p.age+1e-8>=GREEN_AT && this.world.data[key]===GARDEN.bed) {

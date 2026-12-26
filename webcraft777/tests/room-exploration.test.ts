@@ -5,8 +5,12 @@ import { createJourney } from '../src/expedition'
 import { createExplorationBag, readRoomProfile, writeRoomProfile, type RoomProfile } from '../src/room-exploration'
 
 test('木のないステージでも各参加者の初期素材から道具と作業台を作れる',()=>{
-  assert.deepEqual(createExplorationBag('classic'),createBag('explore'))
-  assert.deepEqual(createExplorationBag('frontier'),createBag('explore'))
+  for(const stage of ['classic','frontier'] as const){
+    const start=createExplorationBag(stage)
+    assert.deepEqual(start.slots,[{id:39,count:2}])
+    assert.equal(start.hotbar[1],39)
+    assert(validBag(start))
+  }
   for(const stage of ['flat','lake','school','park','crossing'] as const){
     const host=createExplorationBag(stage),guest=createExplorationBag(stage)
     assert(validBag(host))

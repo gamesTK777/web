@@ -57,9 +57,9 @@
 .lessons img {image-rendering:pixelated}
 .lessons section p {font-size:.89rem;line-height:1.6;margin:5px 0 0;color:#546451}
 .book-stats {font-size:.95rem;font-weight:bold;padding:10px 16px}
-#game:not([data-online]) #hud-bar {padding:5px;border-radius:11px;background:#0c2926ce;box-shadow:0 3px 14px #0a242334;border:1px solid #fff2c855;gap:3px}
-#game:not([data-online]) #hud-bar .slot {border-color:#ffffff38;background:#355347ac;box-shadow:inset 0 0 0 2px #051d1c38}
-#game:not([data-online]) #hud-bar .slot.selected {border-color:#ffe19a;background:#7f6939;border-radius:7px;box-shadow:inset 0 0 0 2px #886137,0 0 9px #efc96466}
+#game:not([data-tag-play]) #hud-bar {padding:5px;border-radius:11px;background:#0c2926ce;box-shadow:0 3px 14px #0a242334;border:1px solid #fff2c855;gap:3px}
+#game:not([data-tag-play]) #hud-bar .slot {border-color:#ffffff38;background:#355347ac;box-shadow:inset 0 0 0 2px #051d1c38}
+#game:not([data-tag-play]) #hud-bar .slot.selected {border-color:#ffe19a;background:#7f6939;border-radius:7px;box-shadow:inset 0 0 0 2px #886137,0 0 9px #efc96466}
 #hud #book-open,#hud #designs-open {color:#ffe8a9;border-color:#efcc7899}
 #hud #designs-open[data-building=true] {background:#984833;color:white}
 #mode-tag[data-info]:after {content:attr(data-info);color:#ffdb7c;margin-left:16px;font-variant-numeric:tabular-nums}
@@ -87,8 +87,8 @@
   #game:not([data-online]) .top-actions button {padding:3px 6px;font-size:.73rem;min-height:43px}
   #game:not([data-online]) .top-actions #view-mode {white-space:normal;min-width:0;max-width:9.1em}
   #game:not([data-online]) #mode-tag {display:none}
-  #game:not([data-online]) #hud-bar {gap:2px;padding:3px}
-  #game:not([data-online]) #hud-bar .slot {width:min(9.9vw,48px)}
+  #game:not([data-tag-play]) #hud-bar {gap:2px;padding:3px}
+  #game:not([data-tag-play]) #hud-bar .slot {width:min(9.9vw,48px)}
   #draft-hud {font-size:12px;top:65px;max-width:92%}
   .book-nav b {display:none}
   .book-nav nav {gap:4px}

@@ -40,9 +40,9 @@ export function inventoryView(bag:Bag, mode:Mode, selected:number,ctx:CraftConte
     return {id, name:def.name, count:creative ? Infinity : quantity(bag,id), durability:creative ? undefined : activeStack(bag,id)?.durability, maxDurability:def.maxDurability}
   }
   const items = creative
-    ? Object.keys(ITEMS).map(Number).filter(id=>(!ctx.online||!isSoloItem(id))&&(ITEMS[id].block&&blockItemId(id)===id||ctx.frontier&&isFrontierEquipment(id)||id===46)).map(item).filter((i):i is ItemView=>!!i)
+    ? Object.keys(ITEMS).map(Number).filter(id=>(!ctx.online||ctx.cooperative||!isSoloItem(id))&&(ITEMS[id].block&&blockItemId(id)===id||ctx.frontier&&isFrontierEquipment(id)||id===46)).map(item).filter((i):i is ItemView=>!!i)
     : bag.slots.map(s=>({id:s.id,name:ITEMS[s.id].name,count:s.count,durability:s.durability,maxDurability:ITEMS[s.id].maxDurability}))
-  const recipes = creative ? [] : RECIPES.filter(r=>(!r.legacy||ctx.generator===1)&&(!r.frontier||ctx.frontier)&&(!ctx.online||!isSoloItem(r.output.id))).map(r=>({id:r.id, name:r.name, itemId:r.output.id,
+  const recipes = creative ? [] : RECIPES.filter(r=>(!r.legacy||ctx.generator===1)&&(!r.frontier||ctx.frontier)&&(!ctx.online||ctx.cooperative||!isSoloItem(r.output.id))).map(r=>({id:r.id, name:r.name, itemId:r.output.id,
     ingredients:r.inputs.map(i=>ITEMS[i.id].name+' '+quantity(bag,i.id)+'/'+i.count).join(' ・ '),
     outputs:ITEMS[r.output.id].name+' ×'+r.output.count, craftable:craftable(bag,r,ctx),reason:craftReason(bag,r,ctx),equipment:needsBench(r,ctx.generator)?'作業台':'手作り'}))
   return {items, bar:bag.hotbar.map(item), recipes, mode, selected,frontier:ctx.frontier}
@@ -338,7 +338,7 @@ export class GameUI {
     if(code)this.onlineDraft.code=code.trim().toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8)
     const draft=this.onlineDraft
     const nickname='<label class="entry">プレイヤー名<input name="nickname" value="'+escapeText(draft.nickname)+'" placeholder="ワールド内に表示される名前" maxlength="24" required autocomplete="nickname"></label>'
-    const modes=([['creative','建材を自由に使って建築する。'],['explore','素材を集めて道具や建材を作る。'],['tag','仲間と追いかけっこをする。'],['cops','ケイは確保、ドロは仲間を救出。']] as const)
+    const modes=([['creative','設計図で街をつくり、みんなで星を探す。'],['explore','仲間と採掘、農業、クラフトに挑戦。'],['tag','仲間と追いかけっこをする。'],['cops','ケイは確保、ドロは仲間を救出。']] as const)
       .map(([mode,detail])=>'<label><input type="radio" name="mode" value="'+mode+'"'+(draft.mode===mode?' checked':'')+
         '><span><b>'+(mode==='cops'?'ドロケイ':mode==='tag'?'鬼ごっこ':modeName(mode))+'</b><small>'+detail+'</small></span></label>').join('')
     const tagTime='<div id="tag-time-option" class="entry"'+(chaseMode(draft.mode)?'':' hidden')+'><label for="tag-minutes">制限時間</label>'+
@@ -362,7 +362,7 @@ export class GameUI {
       '<label class="entry">ルームコード<input id="online-code" name="code" value="'+escapeText(draft.code)+'" placeholder="8文字の英数字" minlength="8" maxlength="8" pattern="[A-Za-z0-9]{8}" title="8文字の英数字" required autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false"></label>'+
       '<button type="submit" class="full">ルームに参加</button></form>'
     this.show('online',sectionHead('マルチプレイ')+
-      '<p class="online-description">最大6人が同じワールドで遊べます。探索では持ち物を各自で管理し、掘った場所や設置した作業台は仲間と共有されます。</p>'+
+      '<p class="online-description">最大6人で遊べます。探索の初期装備には麦畑が2つ入っています。クリエイティブ・探索では「仲間」を開くと、集合場所や合図を送れます。星集め・収穫・建築の3つの目標を達成して、全員の採掘速度を2倍にしよう！</p>'+
       (error?'<p class="online-error" role="alert">'+escapeText(error)+'</p>':'')+
       '<div class="online-forms"'+(code?' data-invited':'')+'>'+(code?join+create:create+join)+'</div>',true)
   }
@@ -466,6 +466,7 @@ export class GameUI {
   pause(ready=false,mode:ControlMode='lock',message='') {
     const online=this.room
     const tagReady=ready&&$('game').hasAttribute('data-tag-play')
+    const coop=online&&!$('book-open').hidden
     const joinHint=tagReady?(online?.tagBots?'「プレイ開始」を押すとCPUも参加します。':'遊ぶ人がそろってから「プレイ開始」を押してください。'):''
     const alternatives=Object.entries(controlChoices).filter(([choice])=>choice!==mode)
       .map(([choice,{label}])=>button('resume-'+choice,label)).join('')
@@ -473,11 +474,11 @@ export class GameUI {
       (message?'<p class="input-message" role="status">'+escapeText(message)+'</p>':'')+
       (online?'<div class="room-actions"><p>ルーム <strong>'+escapeText(online.code)+'</strong> <span data-online-status role="status"></span>'+
         '<small data-online-stage hidden></small></p>'+
-        button('online-copy','招待リンクをコピー')+(joinHint?'<p>'+joinHint+'</p>':'')+'</div>':'')+
+        button('online-copy','招待リンクをコピー')+(joinHint?'<p>'+joinHint+'</p>':coop&&ready?'<p>「仲間」で集合場所を共有できます。設計図を使い、星集めと麦の収穫にも挑戦しよう。</p>':'')+'</div>':'')+
       '<div class="pause-actions">'+button('resume',ready?'プレイ開始':'再開','primary')+
       '<p class="control-mode">操作方法　<strong>'+controlChoices[mode].name+'</strong></p>'+alternatives+
       '<button type="button" data-action="view-mode" aria-label="オリジナルモードとキッズモードの切り替え" aria-pressed="false"></button>'+
-      (ready?'':(online?'':button('journal','旅の手帳・地図')+button('designs','設計図')+button('save','手動保存')+button('export','ファイルへ書き出す'))+button('goto-settings','設定')+button('goto-help','操作説明')+button('diagnostics','入力の診断・復旧'))+
+      (ready?'':(online?(coop?button('journal','仲間・みんなの地図')+button('designs','設計図'):''):button('journal','旅の手帳・地図')+button('designs','設計図')+button('save','手動保存')+button('export','ファイルへ書き出す'))+button('goto-settings','設定')+button('goto-help','操作説明')+button('diagnostics','入力の診断・復旧'))+
       (online?button('online-leave','退出してタイトルへ','danger'):button('title','タイトルへ戻る'))+'</div>')
     this.showViewMode(this.kidsView)
     if(online)this.onlineSession(online)
@@ -527,6 +528,8 @@ export class GameUI {
     '<h2>探索のはじめ方</h2><p>木の幹に近づいて採掘し、持ち物を開いて原木から木材と棒を作ります。木のツルハシで石を掘り、石の道具や建材を作りましょう。持ち物のアイコンを選ぶと、選択中のホットバー枠に登録できます。</p>'+
     '<h2>西部の町</h2><p>案内に沿って作業場や建築区画に行けます。道具をホットバーで選び、左クリック、X、または画面の「使う」で使用します。探索でリボルバーを使うには弾、弓を使うには火矢が必要です。Vで町の人に話しかけたり、狙った炎を消したりできます。</p>'+
     '<h2>マルチプレイ</h2><p>ルームを作るときにステージと遊び方を選び、ルームコードを仲間に知らせます。探索では持ち物はプレイヤーごとに管理され、掘った場所や建物、設置した作業台は仲間と共有されます。</p>'+
+    '<h3>みんなで開拓</h3><p>「仲間」（M）で地図に集合場所を置いたり、合図を送ったりできます。「合流OK」をオンにすると、仲間があなたの近くに移動できます。探索では最初の麦畑2つを2番の枠から設置できます。</p>'+
+    '<p>設計図（H）での建築3回、麦の収穫5回、星集め3つを協力して達成すると、全員の採掘速度が2倍になります。設計図の地図タブでは自分の拠点を登録できます。合流や建築は鬼ごっこ・ドロケイでは使えません。</p>'+
     '<h2>鬼ごっこ</h2><p>最初と鬼が交代するたびに、20秒の隠れる時間が始まります。鬼はその場で待機し、逃げ役は移動できます。画面のカウントダウンが終わると追跡が始まり、制限時間の計測も進みます。時間切れのときに鬼だった人が負けです。</p><p>Mキーや画面上の「地図」で、地形とエリアごとの人数を確認できます。学校では、自分がいる階の地図を表示します。</p>'+
     '<h2>対戦中のダッシュ</h2><p>移動しながら Shift または画面の「ダッシュ」を長押しします。走るとスタミナが減り、ダッシュをやめて少し経つと回復します。ダッシュの速さは鬼ごっこでは鬼と逃げ役で10対7、ドロケイでは両チーム同じです。</p>'+
     '<h2>拠点と遠征</h2><p>木材4個で作業台、6個でチェストを作れます。床に置き、照準を合わせて右クリックで開きます。木の道具と灯晶ブロックを用意したら、拠点をBで登録して岩窟へ。潮晶を持ち帰ると、作業台で青緑色のランタンや象眼タイルを作れます。旧ワールドでは朝霧ガラスと石炭から潮晶を作れます。</p>'+

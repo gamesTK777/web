@@ -3,7 +3,7 @@ export type Amount = { id: number; count: number };
 export type Stack = Amount & { durability?: number };
 export type Bag = { slots: Stack[]; hotbar: number[] };
 export type Outcome = { ok: boolean; message: string };
-export type CraftContext = { bench: boolean; generator: 1 | 2; frontier?:boolean; online?:boolean };
+export type CraftContext = { bench: boolean; generator: 1 | 2; frontier?:boolean; online?:boolean; cooperative?:boolean };
 export type Recipe = { id: string; name: string; inputs: Amount[]; output: Amount; bench?: boolean; legacy?: boolean; frontier?:boolean };
 type Kind = { name: string; color: string; block: boolean; maxDurability?: number };
 
@@ -184,7 +184,7 @@ function makeOne(draft: Bag, rec: Recipe) {
   return store(draft, rec.output.id, rec.output.count);
 }
 export function craftReason(bag: Bag, rec: Recipe, ctx?: CraftContext): string {
-  if (ctx?.online && isSoloItem(rec.output.id)) return "ひとり用のワールドで作れます。";
+  if (ctx?.online && !ctx.cooperative && isSoloItem(rec.output.id)) return "ひとり用のワールドで作れます。";
   if (rec.frontier && !ctx?.frontier) return "西部の町で作れます。";
   if (rec.legacy && ctx?.generator !== 1) return "旧ワールド専用の加工です。";
   // The old world's hand recipes are part of its original progression.

@@ -4,7 +4,18 @@ import { stageSupportsBots, validTerrainPreset, type TerrainPreset } from './sta
 export type OnlineMode = Mode|'tag'|'cops'
 export type TagMinutes = 1|3|5|10|15
 
+export interface PartySignal {
+  held?:number
+  swing?:number
+  emote?:string
+  emoteSeq?:number
+  allowWarp?:boolean
+  pin?:{x:number;z:number}|null
+  pinAt?:number
+}
+export interface CoopTotals { stars:number; harvests:number; builds:number }
 export interface NetPose {
+  social?:PartySignal
   x: number
   y: number
   z: number
@@ -21,6 +32,7 @@ export interface RoomEdit {
   block: number
   axis: Axis
   actionId?: string
+  batch?:[number,number,number,number,Axis][]
 }
 
 export interface RoomCell {
@@ -30,7 +42,8 @@ export interface RoomCell {
   revision: number
 }
 
-export interface RoomPlayer {
+export interface RoomPlayer extends PartySignal {
+  master?:boolean
   id: string
   nickname: string
   pose: NetPose
@@ -58,6 +71,8 @@ export interface RoomConnection {
 }
 
 export interface RoomFrame {
+  serverNow?:number
+  coop?:CoopTotals
   revision: number
   cells: RoomCell[]
   players: RoomPlayer[]
@@ -97,6 +112,7 @@ export interface EditOutcome {
 export type OnlineState = 'connecting' | 'connected' | 'reconnecting'
 
 export interface RoomHooks {
+  stars?:()=>number
   pose: () => NetPose | null
   ride?:()=>RideRequest|null|undefined
   onFrame: (frame: RoomFrame) => void
@@ -104,7 +120,7 @@ export interface RoomHooks {
   onEnd?: (error: OnlineError) => void
 }
 
-const POLL_INTERVAL = 900
+const POLL_INTERVAL = 440
 const TAG_POLL_INTERVAL = 260
 const EDIT_INTERVAL = 300
 const REQUEST_TIMEOUT = 7_000
@@ -112,7 +128,7 @@ const MAX_BACKOFF = 12_000
 const CLOCK_SAMPLE_LIFETIME = 12_000
 const MAX_CLOCK_SAMPLE_RTT = 1_400
 const MAX_ROOM_CELLS = 10_000
-const PROTOCOL = 10
+const PROTOCOL = 11
 
 const timedMode=(mode:OnlineMode)=>mode==='tag'||mode==='cops'
 
@@ -195,7 +211,17 @@ function parsePlayer(value: unknown): RoomPlayer | undefined {
       !isNumber(pose.yaw, -Math.PI * 2, Math.PI * 2) ||
       typeof pose.moving !== 'boolean' || typeof pose.crouched !== 'boolean' || typeof pose.flying !== 'boolean') return undefined
   const {x, y, z, yaw, moving, crouched, flying} = pose
-  return { id: member.id, nickname: member.nickname, pose: { x, y, z, yaw, moving, crouched, flying },
+  const info=asRecord(pose.social),pin=asRecord(info?.pin)
+  const social:PartySignal=info?{
+    held:isInteger(info.held,0,46)?info.held:0,
+    swing:isInteger(info.swing,0,Number.MAX_SAFE_INTEGER)?info.swing:0,
+    allowWarp:info.allowWarp===true,
+    pinAt:isInteger(info.pinAt,0,Number.MAX_SAFE_INTEGER)?info.pinAt:0,
+    pin:pin&&isInteger(pin.x,0,SIZE-1)&&isInteger(pin.z,0,SIZE-1)?{x:pin.x,z:pin.z}:null,
+    ...(isText(info.emote,8)&&/^(hello|come|build|food|nice|help)$/.test(info.emote)&&
+      isInteger(info.emoteSeq,1,Number.MAX_SAFE_INTEGER)?{emote:info.emote,emoteSeq:info.emoteSeq}:{})
+  }:{}
+  return { ...social,id: member.id, nickname: member.nickname, pose: { x, y, z, yaw, moving, crouched, flying },
     ...(member.cpu===true?{cpu:true}:{}),
     ...(isInteger(member.poseAt,1,Number.MAX_SAFE_INTEGER)?{poseAt:member.poseAt}:{}) }
 }
@@ -203,7 +229,7 @@ function parsePlayer(value: unknown): RoomPlayer | undefined {
 function parseCell(value: unknown, since: number, total: number): RoomCell {
   const cell = asRecord(value)
   if (!cell || !isInteger(cell.key, SIZE * SIZE, SIZE * SIZE * HEIGHT - 1) ||
-      !isInteger(cell.block, 0, 33) || (cell.block > 12 && cell.block !== 21 && cell.block !== 23 && cell.block < 25) ||
+      !isInteger(cell.block, 0, 44) || (cell.block>33 && cell.block<39) || (cell.block > 12 && cell.block !== 21 && cell.block !== 23 && cell.block < 25) ||
       (cell.axis !== 'y' && !(cell.block === 5 && (cell.axis === 'x' || cell.axis === 'z'))) ||
       !isInteger(cell.revision, since + 1, total)) return invalidResponse()
   return { key: cell.key, block: cell.block, axis: cell.axis, revision: cell.revision }
@@ -311,7 +337,15 @@ function parseFrame(value: unknown, since: number, id: string, sentEdit: boolean
   }
   const modeState=room.mode==='tag'?{tag:parseTag(body.tag,!!room.tagMinutes)}:
     room.mode==='cops'?{cops:parseCops(body.cops),rides:parseRides(body.rides)}:{}
-  return { frame: { revision, cells, players, ...modeState }, result }
+  const raw=asRecord(body.coop)
+  let coop:CoopTotals|undefined
+  if(raw && !timedMode(room.mode)){
+    if(!isInteger(raw.stars,0,7)||!isInteger(raw.harvests,0,Number.MAX_SAFE_INTEGER)||
+       !isInteger(raw.builds,0,Number.MAX_SAFE_INTEGER))return invalidResponse()
+    coop={stars:raw.stars,harvests:raw.harvests,builds:raw.builds}
+  }
+  return { frame: { revision, cells, players, ...modeState, ...(coop?{coop}:{}),
+    ...(isInteger(body.serverNow,1,Number.MAX_SAFE_INTEGER)?{serverNow:body.serverNow}:{}) }, result }
 }
 
 function retryDelay(header: string | null) {
@@ -321,6 +355,7 @@ function retryDelay(header: string | null) {
 }
 
 type SyncRequest = {
+  stars?:number
   protocol: typeof PROTOCOL
   code: string
   token: string
@@ -413,6 +448,7 @@ export class RoomSync {
   private finished = false
 
   get state() { return this.currentState }
+  wake(){this.schedule(0)}
 
   constructor(
     private readonly connection: RoomConnection,
@@ -486,7 +522,7 @@ export class RoomSync {
   }
 
   private timeChaseFrame(frame:RoomFrame, sentAt:number, receivedAt:number) {
-    const serverNow=frame.cops?.serverNow??frame.tag?.serverNow
+    const serverNow=frame.cops?.serverNow??frame.tag?.serverNow??frame.serverNow
     if(serverNow===undefined)return
     const rtt=receivedAt-sentAt, previous=this.clockSample
     // The shortest recent round trip is least affected by queuing and stalls.
@@ -511,12 +547,14 @@ export class RoomSync {
     try {
       const pose = this.hooks.pose()
       const ride=this.hooks.ride?.()
+      const stars=this.hooks.stars?.()
       const sampleAt=pose&&timedMode(room.mode)?this.estimatedServerTime(performance.now()):undefined
       attemptedEdit = Boolean(sent && pose)
       if (sent && !attemptedEdit) this.finishEdit({ ok: false, reason: 'offline' })
       const payload = await this.send({
         protocol: PROTOCOL, code: room.code, token, since: this.revision, pose, ...(sent && pose ? { edit: sent.edit } : {}),
         ...(sampleAt!==undefined?{sampleAt}:{}),
+        ...(stars?{stars}:{}),
         ...(ride===undefined?{}:{ride}),
       }, request.signal)
       if (this.closed) return

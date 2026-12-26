@@ -39,7 +39,7 @@ class RoomError extends Error {
 
 const prepared = (db, sql, ...values) => db.prepare(sql).bind(...values)
 const changed = result => result.meta.changes > 0
-const wireProtocol = value => [2,3,4,5,6,7,8,9,10].includes(value) ? value : 1
+const wireProtocol = value => [2,3,4,5,6,7,8,9,10,11].includes(value) ? value : 1
 const publicMode = room => room.cops_stage ? 'cops' : room.tag_enabled ? 'tag' : room.mode
 const publicStage = room => room.world_stage ?? room.cops_stage ?? room.tag_stage ?? room.stage
 const minimumProtocol = `CASE WHEN world_stage IS NOT NULL THEN 10 WHEN cops_bots>0 THEN 9 WHEN cops_stage IS NOT NULL THEN 8
@@ -105,11 +105,11 @@ function checkProtocol(room, protocol) {
   }
 }
 
-async function readJson(request) {
+async function readJson(request, limit=maxBody) {
   const type = request.headers.get('Content-Type')?.split(';', 1)[0].trim().toLowerCase()
   if (type !== 'application/json') throw new RoomError('リクエストの形式が不正です。', 415)
   if (!request.body) throw new RoomError('リクエストが空です。')
-  if (Number(request.headers.get('Content-Length')) > maxBody) {
+  if (Number(request.headers.get('Content-Length')) > limit) {
     throw new RoomError('リクエストが大きすぎます。', 413)
   }
   const reader = request.body.getReader()
@@ -121,7 +121,7 @@ async function readJson(request) {
       const {done, value} = await reader.read()
       if (done) break
       size += value.byteLength
-      if (size > maxBody) {
+      if (size > limit) {
         await reader.cancel()
         throw new RoomError('リクエストが大きすぎます。', 413)
       }
@@ -138,7 +138,19 @@ async function readJson(request) {
   }
 }
 
-function cleanPose(pose) {
+const phrases = new Set(['hello','come','nice','help','build','food'])
+function partyInfo(s,now) {
+  if(!s || typeof s!=='object')return {}
+  const stamp=t=>Number.isSafeInteger(t)&&t>0&&t<=now+30000?t:0
+  const pin=s.pin && [s.pin.x,s.pin.z].every(n=>Number.isInteger(n)&&n>=0&&n<size)?{x:s.pin.x,z:s.pin.z}:null
+  return {social:{
+    held:Number.isInteger(s.held)&&s.held>=0&&s.held<=46?s.held:0,
+    swing:stamp(s.swing),allowWarp:s.allowWarp===true,pin,pinAt:stamp(s.pinAt),
+    ...(phrases.has(s.emote)&&stamp(s.emoteSeq)>now-5200?{emote:s.emote,emoteSeq:s.emoteSeq}:{})
+  }}
+}
+
+function cleanPose(pose,now,protocol) {
   if (pose === null) return null
   if (!pose || ![pose.x, pose.y, pose.z, pose.yaw].every(Number.isFinite) ||
       pose.x < 0 || pose.x >= size || pose.z < 0 || pose.z >= size ||
@@ -148,10 +160,38 @@ function cleanPose(pose) {
   }
   const snap = value => Math.round(value * 10000) / 10000
   return {x:snap(pose.x), y:snap(pose.y), z:snap(pose.z), yaw:snap(pose.yaw),
-    moving:pose.moving, crouched:pose.crouched, flying:pose.flying}
+    moving:pose.moving, crouched:pose.crouched, flying:pose.flying,
+    ...(protocol>=11?partyInfo(pose.social,now):{})}
 }
 
-function cleanEdit(edit) {
+const blueprintMaterials = new Set([5,6,7,8,9,10,12,25,26,42,43,44])
+
+function cleanPlan(edit) {
+  const {key,before,block,axis,fromRevision,batch} = edit
+  const invalid = () => { throw new RoomError('設計図の配置データが正しくありません。') }
+  if (!edit.actionId || !Array.isArray(batch) || batch.length < 2 || batch.length > 220) invalid()
+  const first = batch[0]
+  if (!Array.isArray(first) || first[0] !== key || first[1] !== before || first[2] !== fromRevision ||
+      first[3] !== block || first[4] !== axis) invalid()
+  const seen = new Set()
+  const x = key % size, y = Math.floor(key / area), z = Math.floor(key / size) % size
+  for (const part of batch) {
+    if (!Array.isArray(part) || part.length !== 5) invalid()
+    const [k,old,revision,id,orientation] = part
+    if (!Number.isSafeInteger(k) || k < area || k >= area * height || seen.has(k) || old !== 0 ||
+        !Number.isSafeInteger(revision) || revision < 0 || !blueprintMaterials.has(id) ||
+        (orientation !== 'y' && !(id === 5 && (orientation === 'x' || orientation === 'z')))) invalid()
+    // The longest pier extends ten cells. Footings go down at most two.
+    const dx = Math.abs(k % size - x), dz = Math.abs(Math.floor(k / size) % size - z)
+    const dy = Math.floor(k / area) - y
+    if (dx > 10 || dz > 10 || dx * dx + dz * dz > 109 || dy < -2 || dy > 8) invalid()
+    seen.add(k)
+  }
+  // Only the doorway gets a receipt. Apply it last, at the highest revision.
+  return [...batch.slice(1),first]
+}
+
+function cleanEdit(edit, protocol) {
   if (!edit || !Number.isSafeInteger(edit.key) || edit.key < area ||
       edit.key >= area * height || !Number.isSafeInteger(edit.fromRevision) ||
       edit.fromRevision < 0 || !['x', 'y', 'z'].includes(edit.axis)) {
@@ -160,13 +200,27 @@ function cleanEdit(edit) {
   if (edit.actionId !== undefined && (typeof edit.actionId !== 'string' || !actionPattern.test(edit.actionId))) {
     throw new RoomError('ブロック編集の識別子が不正です。')
   }
-  const mine = edit.block === 0 && (validBlock(edit.before) || edit.before === 21)
-  const place = (validBlock(edit.block) || edit.block === 21) && (edit.before === 0 || edit.before === 13)
-  if ((!mine && !place) || (edit.block !== 5 && edit.axis !== 'y')) {
+  const coop = protocol >= 11
+  if (!coop && edit.batch !== undefined) throw new RoomError('設計図を使うには画面を更新してください。',426)
+  const batch = edit.batch === undefined ? null : cleanPlan(edit)
+  const newBlock = id => coop && Number.isInteger(id) && id >= 39 && id <= 44
+  // Growth is a compare-and-swap on a real, already planted cell. Neither
+  // mature wheat nor a harvest may be created by declaring a pristine cell.
+  const existing = coop && edit.fromRevision > 0
+  const growth = existing && ((edit.before === 39 && edit.block === 40) || (edit.before === 40 && edit.block === 41))
+  const harvest = existing && edit.before === 41 && edit.block === 39 && !!edit.actionId
+  const mine = edit.block === 0 && (validBlock(edit.before) || edit.before === 21 || (existing && newBlock(edit.before)))
+  const place = (validBlock(edit.block) || edit.block === 21 ||
+    (newBlock(edit.block) && edit.block !== 40 && edit.block !== 41)) && (edit.before === 0 || edit.before === 13)
+  if ((!mine && !place && !growth && !harvest) || (edit.block !== 5 && edit.axis !== 'y')) {
     throw new RoomError('このブロックは編集できません。')
   }
+  const rawId = edit.actionId?.toLowerCase() ?? null
+  // Keep user UUIDs unmodified on the wire. Only a committed plan/harvest
+  // creates a classified receipt, so retries cannot inflate the shared goals.
+  const actionId = batch ? 'build:'+rawId : harvest ? 'harvest:'+rawId : rawId
   return {key:edit.key, before:edit.before, fromRevision:edit.fromRevision, block:edit.block, axis:edit.axis,
-    actionId:edit.actionId?.toLowerCase() ?? null, workbench:edit.before === 21 || edit.block === 21,
+    rawId, actionId, batch, growth, harvest, workbench:edit.before === 21 || edit.block === 21,
     x:edit.key % size, y:Math.floor(edit.key / area), z:Math.floor(edit.key / size) % size}
 }
 
@@ -316,7 +370,51 @@ function refreshExpiry(db,code,digest,now,protocol) {
     now + lifetime, code, now, now + lifetime - 60000, protocol, code, digest)
 }
 
+// A UUID is unique within its room, including across kinds of operation.
+const matchesReceipt = "action_id IN (?, 'build:'||?, 'harvest:'||?)"
+
+function planStatement(db, code, digest, edit, since, now) {
+  const {batch,rawId,actionId} = edit
+  // Materialise the revision and validation predicates *before* the first
+  // write. The existing room triggers advance revision and cell_count on
+  // every inserted/updated cell. A failed guard yields zero rows, and any
+  // SQL error rolls back the entire statement, including receipt creation.
+  return prepared(db, `INSERT INTO webcraft_cells(room_code,voxel,block,axis,revision,action_id)
+    WITH parts AS MATERIALIZED (
+      SELECT key+1 AS idx, json_extract(value,'$[0]') AS voxel,
+        json_extract(value,'$[2]') AS prev, json_extract(value,'$[3]') AS block,
+        json_extract(value,'$[4]') AS axis
+      FROM json_each(?)
+    ), permitted AS MATERIALIZED (
+      SELECT r.code,r.revision FROM webcraft_rooms r
+      WHERE r.code=? AND r.expires_at>? AND r.revision>=? AND ${authenticated}
+        AND r.tag_enabled=0 AND r.cops_stage IS NULL
+        AND NOT EXISTS(SELECT 1 FROM webcraft_edit_receipts WHERE room_code=r.code AND ${matchesReceipt})
+        AND r.cell_count+(SELECT count(*) FROM parts WHERE prev=0)<=?
+        AND NOT EXISTS(
+          SELECT 1 FROM parts p LEFT JOIN webcraft_cells c ON c.room_code=r.code AND c.voxel=p.voxel
+          WHERE coalesce(c.revision,0)<>p.prev OR c.block<>0
+        )
+        AND NOT EXISTS(
+          SELECT 1 FROM webcraft_members m CROSS JOIN parts p
+          WHERE m.room_code=r.code AND m.last_seen>? AND m.pose IS NOT NULL
+            AND json_extract(m.pose,'$.x')>(p.voxel & 255)-.31
+            AND json_extract(m.pose,'$.x')<(p.voxel & 255)+1.31
+            AND json_extract(m.pose,'$.z')>((p.voxel >> 8) & 255)-.31
+            AND json_extract(m.pose,'$.z')<((p.voxel >> 8) & 255)+1.31
+            AND json_extract(m.pose,'$.y')<(p.voxel >> 16)+1
+            AND json_extract(m.pose,'$.y')+CASE json_extract(m.pose,'$.crouched') WHEN 1 THEN 1 ELSE 1.82 END>(p.voxel >> 16)
+        )
+    )
+    SELECT r.code,p.voxel,p.block,p.axis,r.revision+p.idx,CASE WHEN p.idx=? THEN ? END
+    FROM permitted r CROSS JOIN parts p WHERE 1 ORDER BY p.idx
+    ON CONFLICT(room_code,voxel) DO UPDATE SET block=excluded.block,axis=excluded.axis,
+      revision=excluded.revision,action_id=excluded.action_id`,
+    JSON.stringify(batch),code,now,since,code,digest,rawId,rawId,rawId,cellsLimit,now-2500,batch.length,actionId)
+}
+
 function editStatement(db, code, digest, edit, since, now, protocol) {
+  if (edit.batch) return planStatement(db,code,digest,edit,since,now)
   const {key, fromRevision, before, block, axis, actionId, workbench, x, y, z} = edit
   // Edit, revision and receipt are committed by the same SQLite statement.
   return prepared(db, `INSERT INTO webcraft_cells(room_code,voxel,block,axis,revision,action_id)
@@ -324,7 +422,7 @@ function editStatement(db, code, digest, edit, since, now, protocol) {
     WHERE r.code=? AND r.expires_at>? AND r.revision>=? AND ${authenticated}
     AND r.tag_enabled=0 AND r.cops_stage IS NULL AND ?>=${minimumProtocol} AND (r.mode='creative' OR ? IS NOT NULL)
     AND (r.mode='explore' OR ?=0)
-    AND (? IS NULL OR NOT EXISTS(SELECT 1 FROM webcraft_edit_receipts WHERE room_code=r.code AND action_id=?))
+    AND (? IS NULL OR NOT EXISTS(SELECT 1 FROM webcraft_edit_receipts WHERE room_code=r.code AND ${matchesReceipt}))
     AND ((?=0 AND r.cell_count<?) OR (? > 0 AND EXISTS(
       SELECT 1 FROM webcraft_cells WHERE room_code=r.code AND voxel=? AND revision=? AND block=?
     )))
@@ -338,9 +436,10 @@ function editStatement(db, code, digest, edit, since, now, protocol) {
     ON CONFLICT(room_code,voxel) DO UPDATE SET block=excluded.block,axis=excluded.axis,
       revision=excluded.revision,action_id=excluded.action_id
     WHERE webcraft_cells.revision=? AND webcraft_cells.block=?`,
-  key, block, axis, actionId, code, now, since, code, digest, protocol, actionId, Number(workbench), actionId, actionId,
+  key, block, axis, actionId, code, now, since, code, digest, protocol, actionId, Number(workbench), actionId,
+  edit.rawId, edit.rawId, edit.rawId,
   fromRevision, cellsLimit, fromRevision, key, fromRevision, before,
-  block, now - 2500, x - .31, x + 1.31, z - .31, z + 1.31, y + 1, y, fromRevision, before)
+  edit.growth || edit.harvest ? 0 : block, now - 2500, x - .31, x + 1.31, z - .31, z + 1.31, y + 1, y, fromRevision, before)
 }
 
 const activePlayers = `SELECT id,nickname,pose,pose_at,previous_pose,previous_pose_at,sample_at,pose_history,${cpuSeat} AS cpu
@@ -633,14 +732,34 @@ async function updateRides(db,room,state,now,digest,memberId,pose,input){
   return remaining.results.map(publicRide)
 }
 
+function teamProgress(db, queries, body, code, digest, now) {
+  const stars = body.stars === undefined ? 0 : body.stars
+  if (!Number.isInteger(stars) || stars < 0 || stars > 7) throw new RoomError('星の記録が不正です。')
+  // One immutable receipt per star survives its discoverer leaving. OR-ing
+  // concurrent discoveries is implicit in the unique primary key.
+  if (stars) queries.push(prepared(db, `INSERT OR IGNORE INTO webcraft_edit_receipts(room_code,action_id,voxel,block)
+    SELECT r.code,'star:'||bit,-1,bit FROM webcraft_rooms r
+    CROSS JOIN (SELECT 1 AS bit UNION ALL SELECT 2 UNION ALL SELECT 4) bits
+    WHERE r.code=? AND r.expires_at>? AND r.revision>=? AND ${authenticated}
+      AND r.tag_enabled=0 AND r.cops_stage IS NULL AND (? & bit)<>0`,
+    code,now,body.since,code,digest,stars))
+  // Prefix ranges use the (room_code,action_id) index, skipping ordinary edits.
+  return queries.push(prepared(db, `SELECT
+    (SELECT count(*) FROM webcraft_edit_receipts WHERE room_code=r.code AND action_id>='build:' AND action_id<'build;') AS builds,
+    (SELECT count(*) FROM webcraft_edit_receipts WHERE room_code=r.code AND action_id>='harvest:' AND action_id<'harvest;') AS harvests,
+    (SELECT coalesce(sum(block),0) FROM webcraft_edit_receipts WHERE room_code=r.code AND action_id IN ('star:1','star:2','star:4')) AS stars
+    FROM webcraft_rooms r WHERE r.code=? AND r.tag_enabled=0 AND r.cops_stage IS NULL AND ${authenticated}`,
+    code,code,digest)) - 1
+}
+
 async function syncRoom(db, body, now) {
   const code = roomCode(body.code)
   const digest = await tokenFor(body)
   if (!Number.isSafeInteger(body.since) || body.since < 0) throw new RoomError('同期カーソルが不正です。')
-  const pose = cleanPose(body.pose)
-  const edit = body.edit === undefined ? null : cleanEdit(body.edit)
-  const canEdit = edit && canReach(pose, edit)
   const protocol = wireProtocol(body.protocol)
+  const pose = cleanPose(body.pose,now,protocol)
+  const edit = body.edit === undefined ? null : cleanEdit(body.edit,protocol)
+  const canEdit = edit && pose && (edit.growth || canReach(pose, edit))
   const poseText = pose === null ? null : JSON.stringify(pose)
   const sampleAt = Number.isSafeInteger(body.sampleAt) && body.sampleAt <= now && body.sampleAt >= now-maxSampleLag
     ? body.sampleAt : now
@@ -650,11 +769,15 @@ async function syncRoom(db, body, now) {
   ]
   const mutationIndex = canEdit ? queries.push(editStatement(db, code, digest, edit, body.since, now, protocol)) - 1 : -1
   const receiptIndex = edit?.actionId ? queries.push(prepared(db,
-    `SELECT voxel,block FROM webcraft_edit_receipts WHERE room_code=? AND action_id=? AND ${authenticated}`,
-    code, edit.actionId, code, digest)) - 1 : -1
-  const cellIndex = edit ? queries.push(prepared(db,
+    `SELECT voxel,block,action_id FROM webcraft_edit_receipts WHERE room_code=? AND ${matchesReceipt} AND ${authenticated}`,
+    code, edit.rawId, edit.rawId, edit.rawId, code, digest)) - 1 : -1
+  const cellIndex = edit?.batch ? queries.push(prepared(db,
+    `SELECT max(coalesce(c.revision,0)<>json_extract(p.value,'$[2]') OR coalesce(c.block,0)<>0) AS stale
+      FROM json_each(?) p LEFT JOIN webcraft_cells c ON c.room_code=? AND c.voxel=json_extract(p.value,'$[0]')
+      WHERE ${authenticated}`,JSON.stringify(edit.batch),code,code,digest)) - 1 : edit ? queries.push(prepared(db,
     `SELECT revision,block FROM webcraft_cells WHERE room_code=? AND voxel=? AND ${authenticated}`,
     code, edit.key, code, digest)) - 1 : -1
+  const coopIndex = protocol >= 11 ? teamProgress(db,queries,body,code,digest,now) : -1
   queries.push(
     prepared(db, roomInfo, code),
     prepared(db, 'SELECT id FROM webcraft_members WHERE room_code=? AND token_hash=?', code, digest),
@@ -669,7 +792,8 @@ async function syncRoom(db, body, now) {
   checkProtocol(room, protocol)
   if (body.since > room.revision) throw new RoomError('同期を最初からやり直してください。')
   // Tabs still on the previous client can keep syncing older materials during rollout.
-  const updates = protocol>=2 ? cells.results : cells.results.map(cell=>cell.block>=27&&cell.block<=33?{...cell,block:8}:cell)
+  const updates = protocol>=11 ? cells.results : cells.results.map(cell=>
+    cell.block>=39 || (protocol<2 && cell.block>=27 && cell.block<=33)?{...cell,block:8}:cell)
   // A concurrent request can record a pose after this request's clock was sampled.
   let frameTime = room.tag_enabled||room.cops_stage ? Math.max(now, ...members.results.map(row => row.pose_at)) : now
   let participants=gatherParticipants(room,members.results,frameTime)
@@ -687,6 +811,10 @@ async function syncRoom(db, body, now) {
     ...(p.cpu?{cpu:true}:{}), ...(p.contactTrack?{poseAt:p.contactTrack.latest}:{})
   }))
   const response = {revision:room.revision,cells:updates,players:[]}
+  if(protocol>=11&&!room.tag_enabled&&!room.cops_stage){
+    response.serverNow=now
+    response.coop=rows[coopIndex].results[0]
+  }
   if(room.cops_stage){
     if(edit)throw new RoomError('ドロケイではブロックを編集できません。',403)
     const ride=publicStage(room)==='park'?cleanRide(body.ride):undefined
@@ -711,14 +839,15 @@ async function syncRoom(db, body, now) {
     if (room.mode === 'explore' && !edit.actionId) throw new RoomError('探索ルームのブロック編集には識別子が必要です。')
     if (room.mode !== 'explore' && edit.workbench) throw new RoomError('作業台は探索ルームでのみ編集できます。')
     const receipt = rows[receiptIndex]?.results[0]
-    if (receipt) response.result = receipt.voxel === edit.key && receipt.block === edit.block
+    if (receipt) response.result = receipt.action_id === edit.actionId && receipt.voxel === edit.key && receipt.block === edit.block
       ? {ok:true} : {ok:false, reason:'conflict'}
     else if (!canEdit) response.result = {ok:false, reason:'range'}
     else if (changed(rows[mutationIndex])) response.result = {ok:true}
     else {
       const current = rows[cellIndex].results[0]
-      const stale = (current?.revision ?? 0) !== edit.fromRevision || (current && current.block !== edit.before)
-      response.result = {ok:false, reason:stale ? 'conflict' : room.cell_count >= cellsLimit && !current ? 'limit' : 'blocked'}
+      const stale = edit.batch ? current.stale : (current?.revision ?? 0) !== edit.fromRevision || (current && current.block !== edit.before)
+      const additions = edit.batch ? edit.batch.filter(c=>c[2]===0).length : Number(!current)
+      response.result = {ok:false, reason:stale ? 'conflict' : room.cell_count + additions > cellsLimit ? 'limit' : 'blocked'}
     }
   }
   return response
@@ -740,7 +869,7 @@ export async function handleWebcraft(request, db, {now:clock} = {}) {
   if (request.method !== 'POST') return json({error:'この操作はPOSTで送信してください。'}, 405)
   if (!db) return json({error:'ルームサーバーに接続できません。'}, 503)
   try {
-    const body = await readJson(request)
+    const body = await readJson(request,path==='sync'?16384:maxBody)
     const now = clock ?? Date.now()
     if (path === 'rooms') return json(await createRoom(db, body, now), 201)
     if (path === 'join') return json(await joinRoom(db, body, now))
